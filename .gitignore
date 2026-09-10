@@ -1,0 +1,17 @@
+# Xcode
+*.xcodeproj/
+*.xcworkspace/
+xcuserdata/
+DerivedData/
+build/
+*.ipa
+*.dSYM.zip
+*.dSYM
+.DS_Store
+
+# Generated project (recreated by `xcodegen generate`)
+Navify.xcodeproj
+
+# Local secrets — never commit
+DevConfig.local.json
+Scripts/.env
