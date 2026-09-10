@@ -201,7 +201,7 @@ struct SearchView: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
                         ForEach(SearchScope.allCases) { option in
-                            FilterChip(title: option.rawValue, isSelected: scope == option) {
+                            FilterChip(title: t(option.rawValue), isSelected: scope == option) {
                                 withAnimation(Theme.Motion.control) { scope = option }
                             }
                         }
@@ -317,7 +317,7 @@ struct SearchView: View {
                                     ResultRow(
                                         coverArt: artist.coverArt,
                                         title: artist.name,
-                                        subtitle: "Artista",
+                                        subtitle: t("Artista"),
                                         artistId: artist.id,
                                         isCircular: true,
                                         placeholderSymbol: "person.fill"
@@ -339,7 +339,7 @@ struct SearchView: View {
                                     ResultRow(
                                         coverArt: album.coverArt,
                                         title: album.name,
-                                        subtitle: "Album • \(album.artist ?? "")"
+                                        subtitle: t("Album • %@", album.artist ?? "")
                                     )
                                 }
                                 .buttonStyle(.plain)
@@ -358,7 +358,7 @@ struct SearchView: View {
                                     ResultRow(
                                         coverArt: playlist.coverArt,
                                         title: playlist.name,
-                                        subtitle: "Playlist • \(playlist.songCount ?? 0) brani",
+                                        subtitle: tCount(playlist.songCount ?? 0, one: "Playlist • 1 brano", many: "Playlist • %lld brani"),
                                         placeholderSymbol: "music.note.list"
                                     )
                                 }
@@ -624,9 +624,9 @@ struct TopResultCard: View {
 
     private var subtitle: String {
         switch result {
-        case .artist: return "Artista"
-        case .album(let album): return "Album • \(album.artist ?? "")"
-        case .song(let song): return "Brano • \(song.artist ?? "")"
+        case .artist: return t("Artista")
+        case .album(let album): return t("Album • %@", album.artist ?? "")
+        case .song(let song): return t("Brano • %@", song.artist ?? "")
         }
     }
 

@@ -181,7 +181,7 @@ struct LikedSongsView: View {
                 .font(Typography.display)
                 .foregroundStyle(Theme.Color.textPrimary)
 
-            Text(source.count == 1 ? "1 brano" : "\(source.count) brani")
+            Text(tCount(source.count, one: "1 brano", many: "%lld brani"))
                 .font(Typography.subtitle)
                 .foregroundStyle(Theme.Color.textSecondary)
         }
@@ -197,7 +197,7 @@ struct LikedSongsView: View {
                         id: Self.collectionId,
                         kind: .liked,
                         title: "Brani che ti piacciono",
-                        subtitle: "\(source.count) brani",
+                        subtitle: tCount(source.count, one: "1 brano", many: "%lld brani"),
                         coverArt: nil,
                         songIds: source.map(\.id)
                     ),

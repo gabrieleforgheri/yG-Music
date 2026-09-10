@@ -42,10 +42,10 @@ struct SettingsView: View {
                             } label: {
                                 HStack(spacing: 12) {
                                     VStack(alignment: .leading, spacing: 2) {
-                                        Text(quality.title)
+                                        Text(t(quality.title))
                                             .font(Typography.rowTitle)
                                             .foregroundStyle(Theme.Color.textPrimary)
-                                        Text(quality.detail)
+                                        Text(t(quality.detail))
                                             .font(Typography.subtitle)
                                             .foregroundStyle(Theme.Color.textSecondary)
                                     }

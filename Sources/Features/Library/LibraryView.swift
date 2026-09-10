@@ -27,6 +27,16 @@ struct LibraryView: View {
         case albums = "Album"
 
         var id: String { rawValue }
+
+        /// In inglese i filtri vanno al plurale, in italiano no: due voci di
+        /// elenco che in italiano coincidono con il nome del tipo.
+        var localizationKey: String {
+            switch self {
+            case .playlists: return "filtro playlist"
+            case .albums: return "filtro album"
+            default: return rawValue
+            }
+        }
     }
 
     enum LibrarySort: String, CaseIterable, Identifiable {
@@ -74,7 +84,7 @@ struct LibraryView: View {
         }
         .confirmationDialog("Ordina per", isPresented: $isSortPresented, titleVisibility: .visible) {
             ForEach(LibrarySort.allCases) { option in
-                Button(option.rawValue) { sort = option }
+                Button(t(option.rawValue)) { sort = option }
             }
         }
     }
@@ -130,7 +140,7 @@ struct LibraryView: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 ForEach(LibraryFilter.allCases) { option in
-                    FilterChip(title: option.rawValue, isSelected: filter == option) {
+                    FilterChip(title: t(option.localizationKey), isSelected: filter == option) {
                         withAnimation(Theme.Motion.control) {
                             // Ritoccare il filtro attivo torna a "Tutto", come nell'originale.
                             filter = (filter == option && option != .all) ? .all : option
@@ -151,7 +161,7 @@ struct LibraryView: View {
                 HStack(spacing: 6) {
                     Image(systemName: "arrow.up.arrow.down")
                         .font(.system(size: 13, weight: .semibold))
-                    Text(sort.rawValue)
+                    Text(t(sort.rawValue))
                         .font(Typography.subtitle)
                 }
                 .foregroundStyle(Theme.Color.textPrimary)
@@ -219,7 +229,7 @@ struct LibraryView: View {
                             .font(Typography.cardTitle)
                             .foregroundStyle(Theme.Color.textPrimary)
                             .lineLimit(2)
-                        Text("Playlist • \(library.likedSongs.count) brani")
+                        Text(tCount(library.likedSongs.count, one: "Playlist • 1 brano", many: "Playlist • %lld brani"))
                             .font(Typography.subtitle)
                             .foregroundStyle(Theme.Color.textSecondary)
                             .lineLimit(1)
@@ -290,7 +300,7 @@ struct LibraryView: View {
                 LibraryEntry(
                     id: "playlist-\($0.id)",
                     title: $0.name,
-                    subtitle: "Playlist • \($0.songCount ?? 0) brani",
+                    subtitle: tCount($0.songCount ?? 0, one: "Playlist • 1 brano", many: "Playlist • %lld brani"),
                     coverArt: $0.coverArt,
                     isCircular: false,
                     placeholderSymbol: "music.note.list",
@@ -304,7 +314,7 @@ struct LibraryView: View {
                 LibraryEntry(
                     id: "artist-\($0.id)",
                     title: $0.name,
-                    subtitle: "Artista",
+                    subtitle: t("Artista"),
                     coverArt: $0.coverArt,
                     artistId: $0.id,
                     isCircular: true,
@@ -319,7 +329,7 @@ struct LibraryView: View {
                 LibraryEntry(
                     id: "album-\($0.id)",
                     title: $0.name,
-                    subtitle: "Album • \($0.artist ?? "")",
+                    subtitle: t("Album • %@", $0.artist ?? ""),
                     coverArt: $0.coverArt,
                     isCircular: false,
                     placeholderSymbol: "music.note",
@@ -346,7 +356,7 @@ struct LibraryView: View {
             LibraryEntry(
                 id: "download-\(collection.id)",
                 title: collection.title,
-                subtitle: "\(collection.kind.label) • Scaricato",
+                subtitle: t("%@ • Scaricato", t(collection.kind.label)),
                 coverArt: collection.coverArt ?? downloads.songs(inCollection: collection.id).first?.coverArt,
                 isCircular: false,
                 placeholderSymbol: collection.kind == .album ? "music.note" : "music.note.list",
@@ -468,7 +478,7 @@ struct LikedSongsRow: View {
                         .font(.system(size: 10))
                         .foregroundStyle(Theme.Color.accent)
                         .rotationEffect(.degrees(45))
-                    Text("Playlist • \(count) brani")
+                    Text(tCount(count, one: "Playlist • 1 brano", many: "Playlist • %lld brani"))
                         .font(Typography.subtitle)
                         .foregroundStyle(Theme.Color.textSecondary)
                 }

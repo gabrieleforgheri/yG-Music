@@ -283,7 +283,7 @@ struct NavifyTabBar: View {
                             Image(systemName: tab == selected ? tab.iconFilled : tab.iconOutline)
                                 .font(.system(size: 22, weight: tab == selected && !tab.isAction ? .semibold : .regular))
                                 .frame(height: 24)
-                            Text(tab.title)
+                            Text(t(tab.title))
                                 .font(Typography.tabLabel)
                                 .lineLimit(1)
                         }

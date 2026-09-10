@@ -78,7 +78,7 @@ struct HomeView: View {
             .accessibilityLabel("Profilo e impostazioni")
 
             ForEach(HomeFilter.allCases) { option in
-                FilterChip(title: option.rawValue, isSelected: filter == option) {
+                FilterChip(title: t(option.rawValue), isSelected: filter == option) {
                     withAnimation(Theme.Motion.control) { filter = option }
                 }
             }

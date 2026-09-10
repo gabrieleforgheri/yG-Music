@@ -128,10 +128,10 @@ struct CreateOptionRow: View {
                 .frame(width: 50, height: 50)
 
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(option.title)
+                    Text(t(option.title))
                         .font(.system(size: 17, weight: .bold))
                         .foregroundStyle(Theme.Color.textPrimary)
-                    Text(option.detail)
+                    Text(t(option.detail))
                         .font(Typography.subtitle)
                         .foregroundStyle(Theme.Color.textSecondary)
                         .lineLimit(2)

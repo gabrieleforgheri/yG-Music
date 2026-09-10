@@ -511,7 +511,7 @@ struct NowPlayingView: View {
 
     private func albumCountText(_ artist: Artist) -> String {
         let count = artist.albumCount ?? 0
-        return count == 1 ? "1 album nella tua libreria" : "\(count) album nella tua libreria"
+        return tCount(count, one: "1 album nella tua libreria", many: "%lld album nella tua libreria")
     }
 
     // MARK: Aggiornamenti
@@ -642,7 +642,7 @@ struct SleepTimerSheet: View {
                         dismiss()
                     } label: {
                         HStack {
-                            Text(option.title)
+                            Text(t(option.title))
                                 .font(.system(size: 17))
                                 .foregroundStyle(player.sleepTimer == option ? Theme.Color.accent : Theme.Color.textPrimary)
                             Spacer(minLength: 8)

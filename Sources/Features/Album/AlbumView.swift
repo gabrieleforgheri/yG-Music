@@ -21,7 +21,6 @@ struct AlbumView: View {
     @State private var songMenuTarget: Song?
     @State private var isSheetPresented = false
     @State private var errorMessage: String?
-    @State private var isFinding = false
     @State private var savedInTarget: Song?
 
     /// Lato della copertina a riposo. Nell'originale occupa circa il 62% della
@@ -51,12 +50,6 @@ struct AlbumView: View {
                 .background(ScrollOffsetReader(offset: $scrollOffset))
             }
             .coordinateSpace(name: ScrollOffsetReader.space)
-            // Tirando giù la pagina si apre la ricerca, come nell'originale.
-            .onChange(of: scrollOffset) { _, offset in
-                if offset < -FindOnPageReveal.pullThreshold, !isFinding {
-                    isFinding = true
-                }
-            }
 
             CollapsingNavBar(
                 title: album?.name ?? placeholderTitle,
@@ -79,14 +72,6 @@ struct AlbumView: View {
         #endif
         .slideUpSheet(isPresented: $isSheetPresented, heightRatio: 0.5) {
             if let album { AlbumActionSheet(album: album) }
-        }
-        .fullScreenCover(isPresented: $isFinding) {
-            FindInListView(
-                title: "Cerca in questo album",
-                songs: allTracks,
-                context: context,
-                rowStyle: .plain
-            )
         }
         .alert("Non è stato possibile caricare l'album", isPresented: .constant(errorMessage != nil)) {
             Button("Riprova") { Task { await load() } }
@@ -150,8 +135,8 @@ struct AlbumView: View {
     /// "Album • 2007". Il server non espone la data di uscita completa
     /// (`releaseDate` arriva vuoto), quindi si mostra l'anno.
     private var metadataLine: String {
-        guard let year = album?.year, year > 0 else { return "Album" }
-        return "Album • \(year)"
+        guard let year = album?.year, year > 0 else { return t("Album") }
+        return t("Album • %@", String(year))
     }
 
     // MARK: Riga di azioni

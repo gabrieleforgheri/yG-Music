@@ -221,7 +221,7 @@ struct PlaylistView: View {
     private var metadataLine: String {
         var parts: [String] = []
         let count = playlist?.songCount ?? allTracks.count
-        parts.append(count == 1 ? "1 brano" : "\(count) brani")
+        parts.append(tCount(count, one: "1 brano", many: "%lld brani"))
         if let duration = playlist?.duration, duration > 0 {
             parts.append(AlbumView.formatTotalDuration(duration))
         }

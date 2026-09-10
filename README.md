@@ -11,6 +11,16 @@ Nessun asset proprietario è incluso: icone da SF Symbols, tipografia
 [Figtree](https://github.com/erikdkennedy/figtree) (licenza SIL OFL, in
 `Resources/Fonts`), simbolo dell'app disegnato per il progetto.
 
+## Lingue
+
+Italiano e inglese. L'app segue la lingua del dispositivo e si può cambiare da
+Impostazioni di iOS → Navify → Lingua. Con una lingua diversa dalle due si usa
+l'inglese.
+
+I testi in italiano nel codice fanno da chiave; le traduzioni stanno in
+`Resources/en.lproj/Localizable.strings`. Dove il testo passa da `Text("…")`
+SwiftUI traduce da sé, altrove si usa `t("…")` (vedi `Sources/DesignSystem/Localization.swift`).
+
 ## Requisiti
 
 - iPhone con iOS 17 o successivo

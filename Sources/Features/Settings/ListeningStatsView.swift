@@ -212,7 +212,7 @@ struct DownloadsView: View {
                             ResultRow(
                                 coverArt: collection.coverArt,
                                 title: collection.title,
-                                subtitle: "\(collection.kind.label) • \(collection.songIds.count) brani",
+                                subtitle: "\(t(collection.kind.label)) • " + tCount(collection.songIds.count, one: "1 brano", many: "%lld brani"),
                                 placeholderSymbol: collection.kind == .album ? "music.note" : "music.note.list"
                             )
                         }

@@ -152,7 +152,7 @@ struct AllArtistsView: View {
 
     private func albumCountText(_ artist: Artist) -> String {
         let count = artist.albumCount ?? 0
-        return count == 1 ? "1 album" : "\(count) album"
+        return tCount(count, one: "1 album", many: "%lld album")
     }
 }
 
@@ -179,7 +179,7 @@ struct AllPlaylistsView: View {
                             ResultRow(
                                 coverArt: playlist.coverArt,
                                 title: playlist.name,
-                                subtitle: "\(playlist.songCount ?? 0) brani",
+                                subtitle: tCount(playlist.songCount ?? 0, one: "1 brano", many: "%lld brani"),
                                 placeholderSymbol: "music.note.list"
                             )
                         }

@@ -42,7 +42,7 @@ struct RecentSearchItem: Codable, Identifiable, Hashable {
         id = song.id
         kind = .song
         title = song.title
-        subtitle = ["Brano", song.artist ?? ""].filter { !$0.isEmpty }.joined(separator: " • ")
+        subtitle = [t("Brano"), song.artist ?? ""].filter { !$0.isEmpty }.joined(separator: " • ")
         coverArt = song.coverArt
     }
 
@@ -50,7 +50,7 @@ struct RecentSearchItem: Codable, Identifiable, Hashable {
         id = album.id
         kind = .album
         title = album.name
-        subtitle = ["Album", album.artist ?? ""].filter { !$0.isEmpty }.joined(separator: " • ")
+        subtitle = [t("Album"), album.artist ?? ""].filter { !$0.isEmpty }.joined(separator: " • ")
         coverArt = album.coverArt
     }
 
@@ -58,7 +58,7 @@ struct RecentSearchItem: Codable, Identifiable, Hashable {
         id = artist.id
         kind = .artist
         title = artist.name
-        subtitle = "Artista"
+        subtitle = t("Artista")
         coverArt = artist.coverArt
     }
 
@@ -66,7 +66,7 @@ struct RecentSearchItem: Codable, Identifiable, Hashable {
         id = playlist.id
         kind = .playlist
         title = playlist.name
-        subtitle = "Playlist"
+        subtitle = t("Playlist")
         coverArt = playlist.coverArt
     }
 

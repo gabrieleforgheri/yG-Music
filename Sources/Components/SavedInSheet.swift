@@ -90,7 +90,7 @@ struct SavedInSheet: View {
                         .font(Typography.rowTitle)
                         .foregroundStyle(Theme.Color.textPrimary)
                         .lineLimit(1)
-                    Text("\(library.likedSongs.count) brani")
+                    Text(tCount(library.likedSongs.count, one: "1 brano", many: "%lld brani"))
                         .font(Typography.subtitle)
                         .foregroundStyle(Theme.Color.textSecondary)
                 }
@@ -119,7 +119,7 @@ struct SavedInSheet: View {
                         .font(Typography.rowTitle)
                         .foregroundStyle(Theme.Color.textPrimary)
                         .lineLimit(1)
-                    Text("\(playlist.songCount ?? 0) brani")
+                    Text(tCount(playlist.songCount ?? 0, one: "1 brano", many: "%lld brani"))
                         .font(Typography.subtitle)
                         .foregroundStyle(Theme.Color.textSecondary)
                 }

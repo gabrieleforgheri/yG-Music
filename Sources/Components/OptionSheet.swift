@@ -16,7 +16,7 @@ struct OptionSheet<Option: Identifiable & Equatable>: View {
             Theme.Color.sheet.ignoresSafeArea()
 
             VStack(alignment: .leading, spacing: 0) {
-                Text(title)
+                Text(t(title))
                     .font(.system(size: 13, weight: .bold))
                     .foregroundStyle(Theme.Color.textSecondary)
                     .padding(.horizontal, Theme.Metric.screenPadding)
@@ -30,7 +30,7 @@ struct OptionSheet<Option: Identifiable & Equatable>: View {
                         dismiss()
                     } label: {
                         HStack {
-                            Text(label(option))
+                            Text(t(label(option)))
                                 .font(.system(size: 17))
                                 .foregroundStyle(option == selection ? Theme.Color.accent : Theme.Color.textPrimary)
                             Spacer(minLength: 8)
