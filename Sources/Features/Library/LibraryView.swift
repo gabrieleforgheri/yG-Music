@@ -253,11 +253,11 @@ struct LibraryView: View {
                                 )
                             }
                         }
-                        Text(entry.title)
+                        Text(t(entry.title))
                             .font(Typography.cardTitle)
                             .foregroundStyle(Theme.Color.textPrimary)
                             .lineLimit(2)
-                        Text(entry.subtitle)
+                        Text(t(entry.subtitle))
                             .font(Typography.subtitle)
                             .foregroundStyle(Theme.Color.textSecondary)
                             .lineLimit(1)
@@ -444,11 +444,11 @@ struct LibraryRow: View {
                 }
             }
             VStack(alignment: .leading, spacing: 3) {
-                Text(entry.title)
+                Text(t(entry.title))
                     .font(Typography.rowTitle)
                     .foregroundStyle(Theme.Color.textPrimary)
                     .lineLimit(1)
-                Text(entry.subtitle)
+                Text(t(entry.subtitle))
                     .font(Typography.subtitle)
                     .foregroundStyle(Theme.Color.textSecondary)
                     .lineLimit(1)

@@ -87,7 +87,7 @@ struct MixView: View {
                 .lineLimit(2)
                 .fixedSize(horizontal: false, vertical: true)
 
-            Text(mix.subtitle)
+            Text(t(mix.subtitle))
                 .font(Typography.subtitle)
                 .foregroundStyle(Theme.Color.textSecondary)
                 .lineLimit(2)

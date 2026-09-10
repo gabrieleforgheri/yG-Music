@@ -398,7 +398,7 @@ struct CommandChip: View {
             HStack(spacing: 6) {
                 Image(systemName: symbol)
                     .font(.system(size: 13, weight: .semibold))
-                Text(title)
+                Text(t(title))
                     .font(Typography.button)
             }
             .foregroundStyle(Theme.Color.textPrimary)

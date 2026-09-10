@@ -309,3 +309,7 @@
 "Playlist • 1 brano" = "Playlist • 1 song";
 "filtro playlist" = "Playlists";
 "filtro album" = "Albums";
+"Riproduzioni" = "Plays";
+"\"%@\" nella ricerca" = "\"%@\" in Search";
+"%lld minuti" = "%lld minutes";
+"%lld ore" = "%lld hr";

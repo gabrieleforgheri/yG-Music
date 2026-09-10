@@ -414,7 +414,7 @@ struct SearchView: View {
         player.play(
             songs: model.songs,
             startAt: index,
-            context: PlaybackContext(kind: .search, title: "\"\(model.query)\" nella ricerca", id: nil)
+            context: PlaybackContext(kind: .search, title: t("\"%@\" nella ricerca", model.query), id: nil)
         )
     }
 }
@@ -586,7 +586,7 @@ struct TopResultCard: View {
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
 
-                Text(subtitle)
+                Text(t(subtitle))
                     .font(Typography.subtitle)
                     .foregroundStyle(Theme.Color.textSecondary)
                     .lineLimit(1)
@@ -666,11 +666,11 @@ struct ResultRow: View {
                 }
             }
             VStack(alignment: .leading, spacing: 2) {
-                Text(title)
+                Text(t(title))
                     .font(Typography.rowTitle)
                     .foregroundStyle(Theme.Color.textPrimary)
                     .lineLimit(1)
-                Text(subtitle)
+                Text(t(subtitle))
                     .font(Typography.subtitle)
                     .foregroundStyle(Theme.Color.textSecondary)
                     .lineLimit(1)
@@ -695,12 +695,12 @@ struct EmptyStateView: View {
             Image(systemName: symbol)
                 .font(.system(size: 34))
                 .foregroundStyle(Theme.Color.textTertiary)
-            Text(title)
+            Text(t(title))
                 .font(.system(size: 17, weight: .bold))
                 .foregroundStyle(Theme.Color.textPrimary)
                 .multilineTextAlignment(.center)
             if let message {
-                Text(message)
+                Text(t(message))
                     .font(Typography.subtitle)
                     .foregroundStyle(Theme.Color.textSecondary)
                     .multilineTextAlignment(.center)

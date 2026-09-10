@@ -32,14 +32,14 @@ struct ShelfCard: View {
             .shadow(color: .black.opacity(0.4), radius: 6, y: 3)
 
             VStack(alignment: isCircular ? .center : .leading, spacing: 2) {
-                Text(title)
+                Text(t(title))
                     .font(Typography.cardTitle)
                     .foregroundStyle(Theme.Color.textPrimary)
                     .lineLimit(isCircular ? 1 : 2)
                     .multilineTextAlignment(isCircular ? .center : .leading)
 
                 if let subtitle, !subtitle.isEmpty {
-                    Text(subtitle)
+                    Text(t(subtitle))
                         .font(Typography.subtitle)
                         .foregroundStyle(Theme.Color.textSecondary)
                         .lineLimit(1)
@@ -67,11 +67,11 @@ struct SectionHeader<Trailing: View>: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(title)
+                Text(t(title))
                     .font(Typography.sectionHeader)
                     .foregroundStyle(Theme.Color.textPrimary)
                 if let subtitle {
-                    Text(subtitle)
+                    Text(t(subtitle))
                         .font(Typography.subtitle)
                         .foregroundStyle(Theme.Color.textSecondary)
                 }
@@ -145,7 +145,7 @@ struct IconButton: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(PressableButtonStyle())
-        .accessibilityLabel(accessibilityText)
+        .accessibilityLabel(t(accessibilityText))
     }
 }
 
@@ -169,7 +169,7 @@ struct PillButton: View {
 
     var body: some View {
         Button(action: action) {
-            Text(title)
+            Text(t(title))
                 .font(Typography.button)
                 .foregroundStyle(isActive ? .black : Theme.Color.textPrimary)
                 .padding(.horizontal, 14)
@@ -198,7 +198,7 @@ struct FilterChip: View {
 
     var body: some View {
         Button(action: action) {
-            Text(title)
+            Text(t(title))
                 .font(Typography.subtitle)
                 .foregroundStyle(isSelected ? .black : Theme.Color.textPrimary)
                 .padding(.horizontal, 13)

@@ -118,7 +118,7 @@ final class HomeViewModel: ObservableObject {
             result.append(
                 Mix(
                     id: "genre-\(genre.value)",
-                    title: "Mix \(genre.value)",
+                    title: t("Mix %@", genre.value),
                     subtitle: mixSubtitle(for: genre.value),
                     source: .genre(genre.value),
                     coverArt: cover,
@@ -132,8 +132,8 @@ final class HomeViewModel: ObservableObject {
             result.append(
                 Mix(
                     id: "artist-\(artist.id)",
-                    title: "Radio di \(artist.name)",
-                    subtitle: "\(artist.name) e artisti simili",
+                    title: t("Radio di %@", artist.name),
+                    subtitle: t("%@ e artisti simili", artist.name),
                     source: .artist(id: artist.id, name: artist.name),
                     coverArt: artist.coverArt,
                     tintHex: Self.mixTints[(offset + 6) % Self.mixTints.count]
@@ -145,8 +145,8 @@ final class HomeViewModel: ObservableObject {
         result.append(
             Mix(
                 id: "discovery",
-                title: "Scoperta settimanale",
-                subtitle: "Brani pescati da tutta la tua libreria",
+                title: t("Scoperta settimanale"),
+                subtitle: t("Brani pescati da tutta la tua libreria"),
                 source: .discovery,
                 coverArt: fallback.last?.coverArt,
                 tintHex: 0x1E3264
@@ -157,6 +157,6 @@ final class HomeViewModel: ObservableObject {
 
     /// Riga sotto il titolo della card mix: i primi artisti del genere, quando si conoscono.
     private func mixSubtitle(for genre: String) -> String {
-        "Il meglio di \(genre) dalla tua libreria"
+        t("Il meglio di %@ dalla tua libreria", genre)
     }
 }

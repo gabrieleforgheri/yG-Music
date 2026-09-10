@@ -29,9 +29,9 @@ enum SleepTimerOption: Identifiable, Hashable {
         switch self {
         case .minutes(let value) where value >= 60:
             let hours = value / 60
-            return hours == 1 ? "1 ora" : "\(hours) ore"
-        case .minutes(let value): return "\(value) minuti"
-        case .endOfTrack: return "Fine del brano"
+            return tCount(hours, one: "1 ora", many: "%lld ore")
+        case .minutes(let value): return t("%lld minuti", value)
+        case .endOfTrack: return t("Fine del brano")
         }
     }
 

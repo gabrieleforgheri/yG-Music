@@ -66,7 +66,7 @@ struct LikedSongsView: View {
     }
 
     private var context: PlaybackContext {
-        PlaybackContext(kind: .liked, title: "Brani che ti piacciono", id: nil)
+        PlaybackContext(kind: .liked, title: t("Brani che ti piacciono"), id: nil)
     }
 
     var body: some View {
@@ -196,7 +196,7 @@ struct LikedSongsView: View {
                     DownloadedCollection(
                         id: Self.collectionId,
                         kind: .liked,
-                        title: "Brani che ti piacciono",
+                        title: t("Brani che ti piacciono"),
                         subtitle: tCount(source.count, one: "1 brano", many: "%lld brani"),
                         coverArt: nil,
                         songIds: source.map(\.id)

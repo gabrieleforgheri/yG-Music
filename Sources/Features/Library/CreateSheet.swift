@@ -80,8 +80,8 @@ struct CreateOptionsList: View {
             onDismiss()
             navigator.open(.mix(Mix(
                 id: "discovery",
-                title: "Scoperta",
-                subtitle: "Brani pescati da tutta la tua libreria",
+                title: t("Scoperta"),
+                subtitle: t("Brani pescati da tutta la tua libreria"),
                 source: .discovery,
                 coverArt: nil,
                 tintHex: 0x1E3264

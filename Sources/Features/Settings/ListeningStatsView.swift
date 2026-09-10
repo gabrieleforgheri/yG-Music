@@ -56,17 +56,17 @@ struct ListeningStatsView: View {
 
                         HStack(alignment: .top, spacing: 12) {
                             VStack(spacing: 12) {
-                                StatTile(label: "Minuti ascoltati", value: "\(estimatedMinutes)")
+                                StatTile(label: t("Minuti ascoltati"), value: "\(estimatedMinutes)")
                                 StatTile(
-                                    label: "Artista più ascoltato",
+                                    label: t("Artista più ascoltato"),
                                     value: topArtistName ?? "—",
                                     artwork: topArtists.first.map { StatTile.TileImage.artist($0.id) }
                                 )
                             }
                             VStack(spacing: 12) {
-                                StatTile(label: "Riproduzioni", value: "\(totalPlays)")
+                                StatTile(label: t("Riproduzioni"), value: "\(totalPlays)")
                                 StatTile(
-                                    label: "Album più ascoltato",
+                                    label: t("Album più ascoltato"),
                                     value: mostPlayed.first?.name ?? "—",
                                     artwork: mostPlayed.first?.coverArt.map { StatTile.TileImage.cover($0) }
                                 )
@@ -74,8 +74,8 @@ struct ListeningStatsView: View {
                         }
 
                         HStack(spacing: 12) {
-                            StatTile(label: "Brani preferiti", value: "\(library.likedSongs.count)", isCompact: true)
-                            StatTile(label: "Artisti seguiti", value: "\(library.followedArtists.count)", isCompact: true)
+                            StatTile(label: t("Brani preferiti"), value: "\(library.likedSongs.count)", isCompact: true)
+                            StatTile(label: t("Artisti seguiti"), value: "\(library.followedArtists.count)", isCompact: true)
                         }
 
                         if !mostPlayed.isEmpty {
@@ -165,12 +165,12 @@ struct StatTile: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(label)
+            Text(t(label))
                 .font(.system(size: 13))
                 .foregroundStyle(Theme.Color.textSecondary)
                 .lineLimit(1)
 
-            Text(value)
+            Text(t(value))
                 .font(.system(size: isCompact ? 24 : 22, weight: .bold))
                 .foregroundStyle(Theme.Color.textPrimary)
                 .lineLimit(2)

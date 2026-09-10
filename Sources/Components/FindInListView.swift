@@ -83,7 +83,7 @@ struct FindInListView: View {
                 TextField(
                     "",
                     text: $query,
-                    prompt: Text(title).foregroundStyle(Theme.Color.textSecondary)
+                    prompt: Text(t(title)).foregroundStyle(Theme.Color.textSecondary)
                 )
                 .font(.system(size: 15))
                 .foregroundStyle(Theme.Color.textPrimary)

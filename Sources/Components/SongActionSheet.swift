@@ -119,7 +119,7 @@ struct SongActionSheet: View {
                 player.play(
                     songs: [song] + similar.filter { $0.id != song.id },
                     startAt: 0,
-                    context: PlaybackContext(kind: .radio, title: "Radio di \(song.title)", id: song.id)
+                    context: PlaybackContext(kind: .radio, title: t("Radio di %@", song.title), id: song.id)
                 )
             }
         }
@@ -153,7 +153,7 @@ struct ActionRowLabel: View {
             Image(systemName: symbol)
                 .font(.system(size: 19))
                 .frame(width: 24)
-            Text(title)
+            Text(t(title))
                 .font(Typography.rowTitle)
             Spacer(minLength: 0)
         }

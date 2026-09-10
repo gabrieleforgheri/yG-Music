@@ -193,7 +193,7 @@ struct HomeView: View {
         }
 
         if filter != .music, !model.mixes.isEmpty {
-            shelf(title: "Fatti per te") {
+            shelf(title: t("Fatti per te")) {
                 Shelf(items: model.mixes) { mix in
                     NavigationLink(value: Route.mix(mix)) {
                         MixCard(mix: mix)
@@ -206,7 +206,7 @@ struct HomeView: View {
         if filter != .mixes {
             if !model.recentlyPlayed.isEmpty {
                 albumShelf(
-                    "Ascoltati di recente",
+                    t("Ascoltati di recente"),
                     albums: model.recentlyPlayed,
                     showAll: .albumCollection(title: "Ascoltati di recente", type: "recent", genre: nil)
                 )
@@ -214,20 +214,20 @@ struct HomeView: View {
 
             if !model.mostPlayed.isEmpty {
                 albumShelf(
-                    "Torna ad ascoltare",
+                    t("Torna ad ascoltare"),
                     albums: model.mostPlayed,
                     showAll: .albumCollection(title: "Torna ad ascoltare", type: "frequent", genre: nil)
                 )
             }
 
             if !model.favouriteArtists.isEmpty {
-                shelf(title: "I tuoi artisti preferiti") {
+                shelf(title: t("I tuoi artisti preferiti")) {
                     Shelf(items: model.favouriteArtists) { artist in
                         NavigationLink(value: Route.artist(id: artist.id, name: artist.name)) {
                             ShelfCard(
                                 coverArt: artist.coverArt,
                                 title: artist.name,
-                                subtitle: "Artista",
+                                subtitle: t("Artista"),
                                 artistId: artist.id,
                                 isCircular: true,
                                 placeholderSymbol: "person.fill"
@@ -240,7 +240,7 @@ struct HomeView: View {
 
             if !model.recentlyAdded.isEmpty {
                 albumShelf(
-                    "Aggiunti di recente",
+                    t("Aggiunti di recente"),
                     albums: model.recentlyAdded,
                     showAll: .albumCollection(title: "Aggiunti di recente", type: "newest", genre: nil)
                 )
@@ -248,7 +248,7 @@ struct HomeView: View {
 
             ForEach(model.genreShelves, id: \.genre) { shelfData in
                 albumShelf(
-                    "Il meglio di \(shelfData.genre)",
+                    t("Il meglio di %@", shelfData.genre),
                     albums: shelfData.albums,
                     showAll: .albumCollection(
                         title: shelfData.genre,
@@ -361,7 +361,7 @@ struct MixCard: View {
             .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
             .shadow(color: .black.opacity(0.4), radius: 6, y: 3)
 
-            Text(mix.subtitle)
+            Text(t(mix.subtitle))
                 .font(Typography.subtitle)
                 .foregroundStyle(Theme.Color.textSecondary)
                 .lineLimit(2)

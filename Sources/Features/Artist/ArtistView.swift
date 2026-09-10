@@ -224,10 +224,10 @@ struct ArtistView: View {
     @ViewBuilder
     private var discography: some View {
         if !fullAlbums.isEmpty {
-            albumShelf("Album", albums: fullAlbums)
+            albumShelf(t("Album"), albums: fullAlbums)
         }
         if !singles.isEmpty {
-            albumShelf("Singoli e EP", albums: singles)
+            albumShelf(t("Singoli e EP"), albums: singles)
         }
     }
 
@@ -283,7 +283,7 @@ struct ArtistView: View {
                         ShelfCard(
                             coverArt: other.coverArt,
                             title: other.name,
-                            subtitle: "Artista",
+                            subtitle: t("Artista"),
                             artistId: other.id,
                             isCircular: true,
                             placeholderSymbol: "person.fill"
@@ -311,7 +311,7 @@ struct ArtistView: View {
             player.play(
                 songs: queue,
                 startAt: 0,
-                context: PlaybackContext(kind: .radio, title: "Radio di \(artist.name)", id: artist.id)
+                context: PlaybackContext(kind: .radio, title: t("Radio di %@", artist.name), id: artist.id)
             )
         }
     }

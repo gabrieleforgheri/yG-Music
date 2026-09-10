@@ -182,7 +182,7 @@ struct SettingsView: View {
     @ViewBuilder
     private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(title)
+            Text(t(title))
                 .font(.system(size: 13, weight: .bold))
                 .foregroundStyle(Theme.Color.textSecondary)
                 .padding(.horizontal, Theme.Metric.screenPadding)
@@ -194,11 +194,11 @@ struct SettingsView: View {
 
     private func row(title: String, value: String, valueColor: Color = Theme.Color.textSecondary) -> some View {
         HStack {
-            Text(title)
+            Text(t(title))
                 .font(Typography.rowTitle)
                 .foregroundStyle(Theme.Color.textPrimary)
             Spacer(minLength: 12)
-            Text(value)
+            Text(t(value))
                 .font(Typography.subtitle)
                 .foregroundStyle(valueColor)
                 .lineLimit(1)
@@ -209,7 +209,7 @@ struct SettingsView: View {
 
     private func toggle(_ title: String, isOn: Binding<Bool>) -> some View {
         Toggle(isOn: isOn) {
-            Text(title)
+            Text(t(title))
                 .font(Typography.rowTitle)
                 .foregroundStyle(Theme.Color.textPrimary)
         }

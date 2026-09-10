@@ -262,7 +262,7 @@ private struct QueueActionButton: View {
             VStack(spacing: 4) {
                 Image(systemName: symbol)
                     .font(.system(size: 19))
-                Text(title)
+                Text(t(title))
                     .font(.system(size: 12, weight: .medium))
                     .lineLimit(1)
             }

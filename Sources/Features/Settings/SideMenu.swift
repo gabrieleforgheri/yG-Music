@@ -149,7 +149,7 @@ struct SideMenuPanel: View {
                 .font(.system(size: 16, weight: .bold))
                 .foregroundStyle(Theme.Color.textPrimary)
                 .monospacedDigit()
-            Text(label)
+            Text(t(label))
                 .font(Typography.caption)
                 .foregroundStyle(Theme.Color.textSecondary)
         }
@@ -175,7 +175,7 @@ private struct SideMenuRow: View {
                 Image(systemName: symbol)
                     .font(.system(size: 21))
                     .frame(width: 26)
-                Text(title)
+                Text(t(title))
                     .font(.system(size: 17))
                     .lineLimit(1)
                 Spacer(minLength: 0)

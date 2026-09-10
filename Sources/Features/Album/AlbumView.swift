@@ -257,7 +257,7 @@ struct AlbumView: View {
 
             if !moreByArtist.isEmpty, let artist = album?.artist {
                 VStack(alignment: .leading, spacing: 14) {
-                    SectionHeader("Altro di \(artist)")
+                    SectionHeader(t("Altro di %@", artist))
                     Shelf(items: moreByArtist) { other in
                         NavigationLink(value: Route.album(id: other.id, title: other.name)) {
                             ShelfCard(
