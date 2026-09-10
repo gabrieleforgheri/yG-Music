@@ -9,6 +9,7 @@ struct AlbumView: View {
     @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var downloads: DownloadManager
     @EnvironmentObject private var connectivity: Connectivity
+    @EnvironmentObject private var navigator: Navigator
     @Environment(\.dismiss) private var dismiss
 
     let albumId: String
@@ -267,6 +268,7 @@ struct AlbumView: View {
                             )
                         }
                         .buttonStyle(PressableButtonStyle(scale: 0.97))
+                        .collectionContextMenu(.album(other), in: navigator)
                     }
                 }
             }

@@ -7,6 +7,7 @@ struct ArtistView: View {
     @EnvironmentObject private var session: AppSession
     @EnvironmentObject private var player: PlayerEngine
     @EnvironmentObject private var library: LibraryStore
+    @EnvironmentObject private var navigator: Navigator
     @Environment(\.dismiss) private var dismiss
 
     let artistId: String
@@ -243,6 +244,7 @@ struct ArtistView: View {
                     )
                 }
                 .buttonStyle(PressableButtonStyle(scale: 0.97))
+                .collectionContextMenu(.album(album), in: navigator)
             }
         }
         .padding(.bottom, Theme.Metric.sectionSpacing)
@@ -290,6 +292,7 @@ struct ArtistView: View {
                         )
                     }
                     .buttonStyle(PressableButtonStyle(scale: 0.97))
+                    .collectionContextMenu(.artist(other), in: navigator)
                 }
             }
         }

@@ -324,6 +324,7 @@ struct SearchView: View {
                                     )
                                 }
                                 .buttonStyle(.plain)
+                                .collectionContextMenu(.artist(artist), in: navigator)
                             }
                         }
                     }
@@ -343,6 +344,7 @@ struct SearchView: View {
                                     )
                                 }
                                 .buttonStyle(.plain)
+                                .collectionContextMenu(.album(album), in: navigator)
                             }
                         }
                     }
@@ -363,6 +365,7 @@ struct SearchView: View {
                                     )
                                 }
                                 .buttonStyle(.plain)
+                                .collectionContextMenu(.playlist(playlist), in: navigator)
                             }
                         }
                     }

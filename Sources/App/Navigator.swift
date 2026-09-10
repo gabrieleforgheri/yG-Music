@@ -22,6 +22,9 @@ final class Navigator: ObservableObject {
     /// Vero mentre è aperto il pannello del profilo, che entra da sinistra.
     @Published var isSideMenuOpen = false
 
+    /// Album, playlist o artista su cui è stata tenuta premuta la copertina.
+    @Published var contextTarget: CollectionTarget?
+
     func open(_ route: Route, closingNowPlaying: Bool = false) {
         shouldCloseNowPlaying = closingNowPlaying
         pendingRoute = route

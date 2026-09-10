@@ -56,6 +56,13 @@ struct HomeView: View {
         }
         .toolbar(.hidden, for: .navigationBar)
         .task { await model.loadIfNeeded(client: session.client) }
+        #if DEBUG
+        .onChange(of: model.quickPicks.count) { _, count in
+            if DebugAutoLogin.opensCollectionMenu, count > 0, navigator.contextTarget == nil {
+                navigator.contextTarget = .album(model.quickPicks[0])
+            }
+        }
+        #endif
     }
 
     // MARK: Sfondo
@@ -234,6 +241,7 @@ struct HomeView: View {
                             )
                         }
                         .buttonStyle(PressableButtonStyle(scale: 0.97))
+                        .collectionContextMenu(.artist(artist), in: navigator)
                     }
                 }
             }
@@ -271,6 +279,7 @@ struct HomeView: View {
                     QuickPickTile(album: album)
                 }
                 .buttonStyle(PressableButtonStyle(scale: 0.97))
+                .collectionContextMenu(.album(album), in: navigator)
             }
         }
         .padding(.horizontal, Theme.Metric.screenPadding)
@@ -288,6 +297,7 @@ struct HomeView: View {
                     )
                 }
                 .buttonStyle(PressableButtonStyle(scale: 0.97))
+                .collectionContextMenu(.album(album), in: navigator)
             }
         }
     }

@@ -1,0 +1,341 @@
+import SwiftUI
+
+/// Elemento su cui è stata tenuta premuta la copertina.
+enum CollectionTarget: Identifiable, Equatable {
+    case album(Album)
+    case playlist(Playlist)
+    case artist(Artist)
+
+    var id: String {
+        switch self {
+        case .album(let album): return "album-\(album.id)"
+        case .playlist(let playlist): return "playlist-\(playlist.id)"
+        case .artist(let artist): return "artist-\(artist.id)"
+        }
+    }
+}
+
+/// Menu che compare tenendo premuta una copertina in Home o in libreria.
+///
+/// Le voci sono quelle che il server può davvero eseguire: mancano condivisione,
+/// Jam e cartelle, che richiedono l'infrastruttura di Spotify.
+struct CollectionActionSheet: View {
+
+    @EnvironmentObject private var session: AppSession
+    @EnvironmentObject private var player: PlayerEngine
+    @EnvironmentObject private var library: LibraryStore
+    @EnvironmentObject private var downloads: DownloadManager
+    @EnvironmentObject private var navigator: Navigator
+    @Environment(\.dismiss) private var dismiss
+
+    let target: CollectionTarget
+
+    @State private var isChoosingPlaylist = false
+    @State private var isConfirmingDelete = false
+    @State private var tracks: [Song] = []
+
+    var body: some View {
+        ZStack {
+            Theme.Color.sheet.ignoresSafeArea()
+
+            ScrollView {
+                VStack(spacing: 0) {
+                    header
+
+                    Divider()
+                        .overlay(Theme.Color.divider)
+                        .padding(.horizontal, Theme.Metric.screenPadding)
+                        .padding(.bottom, 8)
+
+                    switch target {
+                    case .album(let album): albumRows(album)
+                    case .playlist(let playlist): playlistRows(playlist)
+                    case .artist(let artist): artistRows(artist)
+                    }
+                }
+                .padding(.top, 6)
+                .padding(.bottom, 32)
+            }
+        }
+        .task { await loadTracks() }
+        .slideUpSheet(isPresented: $isChoosingPlaylist, heightRatio: 0.8) {
+            PlaylistPickerSheet(songIds: tracks.map(\.id))
+        }
+        .alert("Eliminare la playlist?", isPresented: $isConfirmingDelete) {
+            Button("Annulla", role: .cancel) {}
+            Button("Elimina", role: .destructive) {
+                guard case .playlist(let playlist) = target else { return }
+                Task {
+                    await library.deletePlaylist(playlist.id)
+                    dismiss()
+                }
+            }
+        } message: {
+            Text("L'operazione non si può annullare.")
+        }
+    }
+
+    // MARK: Intestazione
+
+    private var header: some View {
+        HStack(spacing: 12) {
+            Group {
+                if case .artist(let artist) = target {
+                    ArtistAvatar(artistId: artist.id, size: 52)
+                } else {
+                    Artwork(coverArt: coverArt, size: 52, placeholderSymbol: placeholderSymbol)
+                }
+            }
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(.system(size: 16, weight: .bold))
+                    .foregroundStyle(Theme.Color.textPrimary)
+                    .lineLimit(2)
+                Text(t(subtitle))
+                    .font(Typography.subtitle)
+                    .foregroundStyle(Theme.Color.textSecondary)
+                    .lineLimit(1)
+            }
+
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, Theme.Metric.screenPadding)
+        .padding(.vertical, 16)
+    }
+
+    private var coverArt: String? {
+        switch target {
+        case .album(let album): return album.coverArt
+        case .playlist(let playlist): return playlist.coverArt
+        case .artist(let artist): return artist.coverArt
+        }
+    }
+
+    private var placeholderSymbol: String {
+        switch target {
+        case .album: return "music.note"
+        case .playlist: return "music.note.list"
+        case .artist: return "person.fill"
+        }
+    }
+
+    private var title: String {
+        switch target {
+        case .album(let album): return album.name
+        case .playlist(let playlist): return playlist.name
+        case .artist(let artist): return artist.name
+        }
+    }
+
+    private var subtitle: String {
+        switch target {
+        case .album(let album): return album.artist ?? "Album"
+        case .playlist(let playlist): return playlist.owner ?? "Playlist"
+        case .artist: return "Artista"
+        }
+    }
+
+    // MARK: Voci
+
+    @ViewBuilder
+    private func albumRows(_ album: Album) -> some View {
+        ActionRow(symbol: "play.circle", title: "Riproduci") {
+            play(context: PlaybackContext(kind: .album, title: album.name, id: album.id))
+        }
+
+        ActionRow(symbol: "shuffle", title: "Riproduci in ordine casuale") {
+            playShuffled(context: PlaybackContext(kind: .album, title: album.name, id: album.id))
+        }
+
+        ActionRow(
+            symbol: library.isSaved(album) ? "checkmark.circle.fill" : "plus.circle",
+            title: library.isSaved(album) ? "Rimuovi dalla libreria" : "Salva nella libreria",
+            tint: library.isSaved(album) ? Theme.Color.accent : Theme.Color.textPrimary
+        ) {
+            library.toggleSave(album: album)
+            dismiss()
+        }
+
+        downloadRow(
+            id: album.id,
+            record: DownloadedCollection(
+                id: album.id,
+                kind: .album,
+                title: album.name,
+                subtitle: album.artist ?? "",
+                coverArt: album.coverArt,
+                songIds: tracks.map(\.id)
+            )
+        )
+
+        ActionRow(symbol: "plus.circle", title: "Aggiungi a una playlist") {
+            isChoosingPlaylist = true
+        }
+
+        ActionRow(symbol: "list.bullet", title: "Aggiungi alla coda") {
+            player.addToQueue(tracks)
+            dismiss()
+        }
+
+        if let artistId = album.artistId, let artist = album.artist, !artistId.isEmpty {
+            ActionRow(symbol: "person", title: "Vai all'artista") {
+                open(.artist(id: artistId, name: artist))
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func playlistRows(_ playlist: Playlist) -> some View {
+        ActionRow(symbol: "play.circle", title: "Riproduci") {
+            play(context: PlaybackContext(kind: .playlist, title: playlist.name, id: playlist.id))
+        }
+
+        ActionRow(symbol: "shuffle", title: "Riproduci in ordine casuale") {
+            playShuffled(context: PlaybackContext(kind: .playlist, title: playlist.name, id: playlist.id))
+        }
+
+        downloadRow(
+            id: playlist.id,
+            record: DownloadedCollection(
+                id: playlist.id,
+                kind: .playlist,
+                title: playlist.name,
+                subtitle: playlist.owner ?? "",
+                coverArt: playlist.coverArt ?? tracks.first?.coverArt,
+                songIds: tracks.map(\.id)
+            )
+        )
+
+        ActionRow(symbol: "list.bullet", title: "Aggiungi alla coda") {
+            player.addToQueue(tracks)
+            dismiss()
+        }
+
+        ActionRow(symbol: "pencil", title: "Nome e dettagli") {
+            open(.playlist(id: playlist.id, name: playlist.name))
+        }
+
+        ActionRow(symbol: "trash", title: "Elimina playlist") {
+            isConfirmingDelete = true
+        }
+    }
+
+    @ViewBuilder
+    private func artistRows(_ artist: Artist) -> some View {
+        ActionRow(
+            symbol: library.isFollowed(artist) ? "person.badge.minus" : "person.badge.plus",
+            title: library.isFollowed(artist) ? "Smetti di seguire" : "Segui",
+            tint: library.isFollowed(artist) ? Theme.Color.accent : Theme.Color.textPrimary
+        ) {
+            library.toggleFollow(artist: artist)
+            dismiss()
+        }
+
+        ActionRow(symbol: "dot.radiowaves.left.and.right", title: "Vai alla radio dell'artista") {
+            startArtistRadio(artist)
+        }
+
+        ActionRow(symbol: "list.bullet", title: "Aggiungi i popolari alla coda") {
+            player.addToQueue(tracks)
+            dismiss()
+        }
+
+        ActionRow(symbol: "person", title: "Vai all'artista") {
+            open(.artist(id: artist.id, name: artist.name))
+        }
+    }
+
+    /// Riga di scaricamento, con lo stato aggiornato della raccolta.
+    @ViewBuilder
+    private func downloadRow(id: String, record: DownloadedCollection) -> some View {
+        let state = downloads.state(forCollection: id)
+        ActionRow(
+            symbol: state == .completed ? "arrow.down.circle.fill" : "arrow.down.circle",
+            title: state == .completed ? "Rimuovi il download" : "Scarica",
+            tint: state == .completed ? Theme.Color.accent : Theme.Color.textPrimary
+        ) {
+            downloads.toggle(record, songs: tracks)
+            dismiss()
+        }
+        .disabled(tracks.isEmpty)
+        .opacity(tracks.isEmpty ? 0.45 : 1)
+    }
+
+    // MARK: Azioni
+
+    private func play(context: PlaybackContext) {
+        guard !tracks.isEmpty else { return }
+        player.play(songs: tracks, startAt: 0, context: context)
+        dismiss()
+    }
+
+    private func playShuffled(context: PlaybackContext) {
+        guard !tracks.isEmpty else { return }
+        player.playShuffled(songs: tracks, context: context)
+        dismiss()
+    }
+
+    private func open(_ route: Route) {
+        dismiss()
+        navigator.open(route)
+    }
+
+    private func startArtistRadio(_ artist: Artist) {
+        guard let client = session.client else { return }
+        dismiss()
+        Task {
+            var collected = tracks
+            if let info = try? await client.artistInfo(id: artist.id) {
+                for similar in info.similar.prefix(6) {
+                    collected.append(contentsOf: (try? await client.topSongs(artist: similar.name, limit: 5)) ?? [])
+                }
+            }
+            var seen = Set<String>()
+            let queue = collected.filter { seen.insert($0.id).inserted }.shuffled()
+            guard !queue.isEmpty else { return }
+            player.play(
+                songs: queue,
+                startAt: 0,
+                context: PlaybackContext(kind: .radio, title: t("Radio di %@", artist.name), id: artist.id)
+            )
+        }
+    }
+
+    /// I brani servono per riprodurre, scaricare e accodare: si chiedono
+    /// all'apertura, perché la card di partenza non li porta con sé.
+    private func loadTracks() async {
+        guard let client = session.client, tracks.isEmpty else { return }
+        switch target {
+        case .album(let album):
+            tracks = (try? await client.album(id: album.id).tracks) ?? []
+        case .playlist(let playlist):
+            tracks = (try? await client.playlist(id: playlist.id).tracks) ?? []
+        case .artist(let artist):
+            tracks = (try? await client.topSongs(artist: artist.name, limit: 20)) ?? []
+        }
+    }
+}
+
+extension View {
+    /// Apre il menu contestuale tenendo premuto, senza disturbare il tocco
+    /// normale che porta alla pagina.
+    @ViewBuilder
+    func collectionContextMenu(_ target: CollectionTarget?, in navigator: Navigator) -> some View {
+        if let target {
+            simultaneousGesture(
+                LongPressGesture(minimumDuration: 0.4).onEnded { _ in
+                    Haptics.impact()
+                    navigator.contextTarget = target
+                }
+            )
+        } else {
+            self
+        }
+    }
+
+    /// Variante per le voci della libreria, che portano con sé l'elemento.
+    func collectionContextMenu(_ entry: LibraryEntry, in navigator: Navigator) -> some View {
+        collectionContextMenu(entry.target, in: navigator)
+    }
+}

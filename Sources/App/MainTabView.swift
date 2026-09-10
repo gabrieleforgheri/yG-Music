@@ -156,6 +156,9 @@ struct MainTabView: View {
             .animation(Theme.Motion.sheet, value: player.hasActiveTrack)
         }
         .slideUpSheet(item: $savedInTarget, heightRatio: 0.62) { SavedInSheet(song: $0) }
+        .slideUpSheet(item: $navigator.contextTarget, heightRatio: 0.62) {
+            CollectionActionSheet(target: $0)
+        }
         .fullScreenCover(isPresented: $isNowPlayingPresented) {
             NowPlayingView()
         }

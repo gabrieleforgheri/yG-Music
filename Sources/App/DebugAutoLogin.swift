@@ -66,6 +66,11 @@ enum DebugAutoLogin {
         ProcessInfo.processInfo.environment["NAVIFY_LYRICS"] == "1"
     }
 
+    /// Apre il menu contestuale del primo album della Home.
+    static var opensCollectionMenu: Bool {
+        ProcessInfo.processInfo.environment["NAVIFY_HOLD"] == "1"
+    }
+
     /// Apre la tendina del più nella libreria.
     static var opensCreateSheet: Bool {
         ProcessInfo.processInfo.environment["NAVIFY_CREATE"] == "1"

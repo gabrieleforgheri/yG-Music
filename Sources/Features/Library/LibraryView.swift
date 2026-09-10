@@ -202,7 +202,7 @@ struct LibraryView: View {
                     LibraryRow(entry: entry)
                 }
                 .buttonStyle(.plain)
-                .contextMenu { contextMenu(for: entry) }
+                .collectionContextMenu(entry, in: navigator)
             }
 
             if entries.isEmpty && (filter != .all || connectivity.isOffline) {
@@ -265,6 +265,7 @@ struct LibraryView: View {
                     .frame(maxWidth: .infinity, alignment: entry.isCircular ? .center : .leading)
                 }
                 .buttonStyle(.plain)
+                .collectionContextMenu(entry, in: navigator)
             }
         }
         .padding(.horizontal, Theme.Metric.screenPadding)
@@ -272,17 +273,6 @@ struct LibraryView: View {
 
     private var gridItemSize: CGFloat {
         (UIScreen.main.bounds.width - Theme.Metric.screenPadding * 2 - 16) / 2
-    }
-
-    @ViewBuilder
-    private func contextMenu(for entry: LibraryEntry) -> some View {
-        if case .playlist(let id, _) = entry.route {
-            Button(role: .destructive) {
-                Task { await library.deletePlaylist(id) }
-            } label: {
-                Label("Elimina playlist", systemImage: "trash")
-            }
-        }
     }
 
     // MARK: Composizione dell'elenco
@@ -299,6 +289,7 @@ struct LibraryView: View {
             result += library.playlists.map {
                 LibraryEntry(
                     id: "playlist-\($0.id)",
+                    target: .playlist($0),
                     title: $0.name,
                     subtitle: tCount($0.songCount ?? 0, one: "Playlist • 1 brano", many: "Playlist • %lld brani"),
                     coverArt: $0.coverArt,
@@ -313,6 +304,7 @@ struct LibraryView: View {
             result += library.followedArtists.map {
                 LibraryEntry(
                     id: "artist-\($0.id)",
+                    target: .artist($0),
                     title: $0.name,
                     subtitle: t("Artista"),
                     coverArt: $0.coverArt,
@@ -328,6 +320,7 @@ struct LibraryView: View {
             result += library.savedAlbums.map {
                 LibraryEntry(
                     id: "album-\($0.id)",
+                    target: .album($0),
                     title: $0.name,
                     subtitle: t("Album • %@", $0.artist ?? ""),
                     coverArt: $0.coverArt,
@@ -413,6 +406,8 @@ struct LibraryView: View {
 /// Una voce della libreria, indipendentemente dal tipo di contenuto.
 struct LibraryEntry: Identifiable {
     let id: String
+    /// Elemento di partenza, per il menu che si apre tenendo premuto.
+    var target: CollectionTarget?
     let title: String
     let subtitle: String
     let coverArt: String?
