@@ -1,0 +1,231 @@
+import Foundation
+
+// MARK: - Involucro di risposta
+
+/// Ogni risposta Subsonic è annidata sotto la chiave `subsonic-response`.
+struct SubsonicEnvelope<Payload: Decodable>: Decodable {
+    let response: Payload
+
+    private enum CodingKeys: String, CodingKey {
+        case response = "subsonic-response"
+    }
+}
+
+/// Campi comuni a ogni risposta, usati per intercettare gli errori applicativi.
+struct SubsonicStatus: Decodable {
+    let status: String
+    let version: String?
+    let error: SubsonicErrorBody?
+
+    var isFailure: Bool { status == "failed" }
+}
+
+struct SubsonicErrorBody: Decodable {
+    let code: Int
+    let message: String?
+}
+
+// MARK: - Entità
+
+struct Song: Decodable, Identifiable, Hashable {
+    let id: String
+    let title: String
+    let album: String?
+    let albumId: String?
+    let artist: String?
+    let artistId: String?
+    let coverArt: String?
+    let duration: Int?
+    let track: Int?
+    let discNumber: Int?
+    let year: Int?
+    let genre: String?
+    let suffix: String?
+    let contentType: String?
+    let bitRate: Int?
+    let size: Int?
+    let starred: String?
+    let userRating: Int?
+    let playCount: Int?
+    let bpm: Int?
+
+    var isStarred: Bool { starred != nil }
+    /// Durata formattata `m:ss`, come nelle liste tracce.
+    var durationText: String { Self.formatDuration(duration) }
+
+    static func formatDuration(_ seconds: Int?) -> String {
+        guard let seconds, seconds > 0 else { return "0:00" }
+        return String(format: "%d:%02d", seconds / 60, seconds % 60)
+    }
+}
+
+struct Album: Decodable, Identifiable, Hashable {
+    let id: String
+    let name: String
+    let artist: String?
+    let artistId: String?
+    let coverArt: String?
+    let songCount: Int?
+    let duration: Int?
+    let year: Int?
+    let genre: String?
+    let created: String?
+    let starred: String?
+    let playCount: Int?
+    /// Presente solo nella risposta di `getAlbum`.
+    let song: [Song]?
+
+    var isStarred: Bool { starred != nil }
+    var tracks: [Song] { song ?? [] }
+}
+
+struct Artist: Decodable, Identifiable, Hashable {
+    let id: String
+    let name: String
+    let coverArt: String?
+    let albumCount: Int?
+    let artistImageUrl: String?
+    let starred: String?
+    /// Presente solo nella risposta di `getArtist`.
+    let album: [Album]?
+
+    var isStarred: Bool { starred != nil }
+    var albums: [Album] { album ?? [] }
+}
+
+struct ArtistInfo: Decodable, Hashable {
+    let biography: String?
+    let smallImageUrl: String?
+    let mediumImageUrl: String?
+    let largeImageUrl: String?
+    let similarArtist: [Artist]?
+
+    var similar: [Artist] { similarArtist ?? [] }
+}
+
+struct Playlist: Decodable, Identifiable, Hashable {
+    let id: String
+    let name: String
+    let comment: String?
+    let owner: String?
+    let songCount: Int?
+    let duration: Int?
+    let created: String?
+    let changed: String?
+    let coverArt: String?
+    let entry: [Song]?
+
+    var tracks: [Song] { entry ?? [] }
+}
+
+struct Genre: Decodable, Hashable, Identifiable {
+    let value: String
+    let songCount: Int?
+    let albumCount: Int?
+
+    var id: String { value }
+}
+
+// MARK: - Payload dei singoli endpoint
+
+struct ArtistsPayload: Decodable {
+    struct Index: Decodable { let name: String; let artist: [Artist]? }
+    struct Container: Decodable { let index: [Index]? }
+    let artists: Container?
+
+    var flattened: [Artist] { (artists?.index ?? []).flatMap { $0.artist ?? [] } }
+}
+
+struct ArtistPayload: Decodable { let artist: Artist? }
+struct ArtistInfoPayload: Decodable { let artistInfo2: ArtistInfo? }
+struct AlbumPayload: Decodable { let album: Album? }
+struct SongPayload: Decodable { let song: Song? }
+
+struct AlbumListPayload: Decodable {
+    struct Container: Decodable { let album: [Album]? }
+    let albumList2: Container?
+
+    var albums: [Album] { albumList2?.album ?? [] }
+}
+
+struct PlaylistsPayload: Decodable {
+    struct Container: Decodable { let playlist: [Playlist]? }
+    let playlists: Container?
+
+    var items: [Playlist] { playlists?.playlist ?? [] }
+}
+
+struct PlaylistPayload: Decodable { let playlist: Playlist? }
+
+struct SearchPayload: Decodable {
+    struct Result: Decodable {
+        let artist: [Artist]?
+        let album: [Album]?
+        let song: [Song]?
+    }
+    let searchResult3: Result?
+
+    var artists: [Artist] { searchResult3?.artist ?? [] }
+    var albums: [Album] { searchResult3?.album ?? [] }
+    var songs: [Song] { searchResult3?.song ?? [] }
+}
+
+struct GenresPayload: Decodable {
+    struct Container: Decodable { let genre: [Genre]? }
+    let genres: Container?
+
+    var items: [Genre] { genres?.genre ?? [] }
+}
+
+struct StarredPayload: Decodable {
+    struct Container: Decodable {
+        let artist: [Artist]?
+        let album: [Album]?
+        let song: [Song]?
+    }
+    let starred2: Container?
+
+    var artists: [Artist] { starred2?.artist ?? [] }
+    var albums: [Album] { starred2?.album ?? [] }
+    var songs: [Song] { starred2?.song ?? [] }
+}
+
+struct SimilarSongsPayload: Decodable {
+    struct Container: Decodable { let song: [Song]? }
+    let similarSongs2: Container?
+
+    var songs: [Song] { similarSongs2?.song ?? [] }
+}
+
+struct TopSongsPayload: Decodable {
+    struct Container: Decodable { let song: [Song]? }
+    let topSongs: Container?
+
+    var songs: [Song] { topSongs?.song ?? [] }
+}
+
+struct RandomSongsPayload: Decodable {
+    struct Container: Decodable { let song: [Song]? }
+    let randomSongs: Container?
+
+    var songs: [Song] { randomSongs?.song ?? [] }
+}
+
+struct LyricsPayload: Decodable {
+    struct Line: Decodable { let start: Int?; let value: String }
+    struct Lyric: Decodable {
+        let lang: String?
+        let synced: Bool?
+        let line: [Line]?
+    }
+    struct Container: Decodable { let structuredLyrics: [Lyric]? }
+    let lyricsList: Container?
+
+    var best: Lyric? {
+        let all = lyricsList?.structuredLyrics ?? []
+        return all.first(where: { $0.synced == true }) ?? all.first
+    }
+}
+
+/// Risposta senza corpo (star, scrobble, updatePlaylist...).
+struct EmptyPayload: Decodable {}

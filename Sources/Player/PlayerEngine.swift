@@ -1,0 +1,435 @@
+import AVFoundation
+import Combine
+import MediaPlayer
+import SwiftUI
+
+/// Modalità di ripetizione, nello stesso ordine in cui ruota il pulsante di Spotify.
+enum RepeatMode: Int, CaseIterable {
+    case off, all, one
+
+    var next: RepeatMode {
+        RepeatMode(rawValue: (rawValue + 1) % RepeatMode.allCases.count) ?? .off
+    }
+}
+
+/// Da dove è partita la riproduzione: alimenta la riga "In riproduzione da…" del Now Playing.
+struct PlaybackContext: Equatable {
+    enum Kind: Equatable { case album, playlist, artist, search, radio, mix, liked, queue }
+
+    var kind: Kind
+    var title: String
+    /// Identificativo della sorgente, quando esiste (per aprire la pagina dal Now Playing).
+    var id: String?
+
+    static let none = PlaybackContext(kind: .queue, title: "In riproduzione", id: nil)
+}
+
+/// Motore audio: coda, stato di riproduzione, integrazione con schermata di blocco e Control Center.
+@MainActor
+final class PlayerEngine: ObservableObject {
+
+    // MARK: Stato pubblicato
+
+    @Published private(set) var queue: [Song] = []
+    @Published private(set) var currentIndex: Int = 0
+    @Published private(set) var isPlaying: Bool = false
+    /// Vero mentre il brano sta caricando e non è ancora partito.
+    @Published private(set) var isBuffering: Bool = false
+    @Published private(set) var context: PlaybackContext = .none
+
+    @Published var shuffleEnabled: Bool = false { didSet { rebuildOrderForShuffle(wasEnabled: oldValue) } }
+    @Published var repeatMode: RepeatMode = .off
+
+    /// Posizione corrente in secondi. Aggiornata ~4 volte al secondo.
+    @Published private(set) var elapsed: Double = 0
+    @Published private(set) var duration: Double = 0
+    /// Mentre l'utente trascina la barra, l'aggiornamento automatico è sospeso.
+    @Published var isScrubbing: Bool = false
+
+    var currentSong: Song? {
+        queue.indices.contains(currentIndex) ? queue[currentIndex] : nil
+    }
+
+    /// Vero quando c'è qualcosa da mostrare nella mini player.
+    var hasActiveTrack: Bool { currentSong != nil }
+
+    var progress: Double {
+        guard duration > 0 else { return 0 }
+        return min(max(elapsed / duration, 0), 1)
+    }
+
+    var canSkipForward: Bool {
+        repeatMode != .off || currentIndex < queue.count - 1
+    }
+
+    // MARK: Dipendenze
+
+    /// Iniettato dalla sessione una volta effettuato l'accesso.
+    var client: SubsonicClient?
+    var quality: AudioQuality = .high
+
+    // MARK: Interno
+
+    private let player = AVPlayer()
+    private var timeObserver: Any?
+    private var endObserver: NSObjectProtocol?
+    private var statusObservation: NSKeyValueObservation?
+    /// Ordine originale della coda, conservato per poter disattivare lo shuffle.
+    private var unshuffledQueue: [Song] = []
+    /// Evita di inviare due volte lo scrobble per lo stesso brano.
+    private var scrobbledSongId: String?
+
+    init() {
+        configureAudioSession()
+        configureRemoteCommands()
+        observePlayer()
+    }
+
+    deinit {
+        if let timeObserver { player.removeTimeObserver(timeObserver) }
+        if let endObserver { NotificationCenter.default.removeObserver(endObserver) }
+    }
+
+    // MARK: - Avvio riproduzione
+
+    /// Sostituisce la coda e parte dal brano indicato.
+    func play(songs: [Song], startAt index: Int = 0, context: PlaybackContext) {
+        guard !songs.isEmpty else { return }
+        let safeIndex = min(max(index, 0), songs.count - 1)
+
+        unshuffledQueue = songs
+        self.context = context
+
+        if shuffleEnabled {
+            // Il brano scelto resta primo, il resto viene mescolato dietro.
+            let chosen = songs[safeIndex]
+            var rest = songs
+            rest.remove(at: safeIndex)
+            queue = [chosen] + rest.shuffled()
+            currentIndex = 0
+        } else {
+            queue = songs
+            currentIndex = safeIndex
+        }
+
+        loadCurrent(autoplay: true)
+    }
+
+    /// Avvia una coda mescolata (pulsante shuffle grande delle intestazioni).
+    func playShuffled(songs: [Song], context: PlaybackContext) {
+        guard !songs.isEmpty else { return }
+        shuffleEnabled = true
+        unshuffledQueue = songs
+        self.context = context
+        queue = songs.shuffled()
+        currentIndex = 0
+        loadCurrent(autoplay: true)
+    }
+
+    // MARK: - Comandi di trasporto
+
+    func togglePlayPause() {
+        guard hasActiveTrack else { return }
+        isPlaying ? pause() : resume()
+    }
+
+    func resume() {
+        guard hasActiveTrack else { return }
+        player.play()
+        isPlaying = true
+        updateNowPlayingPlaybackState()
+    }
+
+    func pause() {
+        player.pause()
+        isPlaying = false
+        updateNowPlayingPlaybackState()
+    }
+
+    func next() {
+        if repeatMode == .one {
+            // Il pulsante avanti ignora il repeat-one e passa comunque al brano dopo.
+            advance(by: 1, wrap: true, autoplay: true)
+        } else {
+            advance(by: 1, wrap: repeatMode == .all, autoplay: true)
+        }
+    }
+
+    /// Torna indietro solo se sono passati meno di 3 secondi, altrimenti riparte da capo.
+    func previous() {
+        if elapsed > 3 {
+            seek(to: 0)
+            return
+        }
+        advance(by: -1, wrap: repeatMode == .all, autoplay: true)
+    }
+
+    func seek(to seconds: Double) {
+        let target = CMTime(seconds: max(0, seconds), preferredTimescale: 600)
+        player.seek(to: target, toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] _ in
+            Task { @MainActor in
+                self?.elapsed = seconds
+                self?.updateNowPlayingPlaybackState()
+            }
+        }
+    }
+
+    func seek(toFraction fraction: Double) {
+        guard duration > 0 else { return }
+        seek(to: duration * fraction)
+    }
+
+    func cycleRepeatMode() {
+        repeatMode = repeatMode.next
+    }
+
+    // MARK: - Modifica della coda
+
+    /// Inserisce subito dopo il brano corrente ("Aggiungi alla coda" di Spotify mette in fondo,
+    /// "Riproduci dopo" subito dopo).
+    func playNext(_ songs: [Song]) {
+        guard !songs.isEmpty else { return }
+        let insertion = min(currentIndex + 1, queue.count)
+        queue.insert(contentsOf: songs, at: insertion)
+        unshuffledQueue = queue
+    }
+
+    func addToQueue(_ songs: [Song]) {
+        guard !songs.isEmpty else { return }
+        queue.append(contentsOf: songs)
+        unshuffledQueue = queue
+    }
+
+    func removeFromQueue(at offsets: IndexSet) {
+        // Non si rimuove il brano in riproduzione: la coda mostrata parte da quello successivo.
+        let removable = offsets.filter { $0 != currentIndex }
+        for index in removable.sorted(by: >) where queue.indices.contains(index) {
+            queue.remove(at: index)
+            if index < currentIndex { currentIndex -= 1 }
+        }
+        unshuffledQueue = queue
+    }
+
+    func moveInQueue(from source: IndexSet, to destination: Int) {
+        queue.move(fromOffsets: source, toOffset: destination)
+        unshuffledQueue = queue
+    }
+
+    /// Salta direttamente a un brano della coda (tap su una riga della schermata Coda).
+    func jump(to index: Int) {
+        guard queue.indices.contains(index) else { return }
+        currentIndex = index
+        loadCurrent(autoplay: true)
+    }
+
+    func clearQueueAfterCurrent() {
+        guard queue.indices.contains(currentIndex) else { return }
+        queue = Array(queue[0...currentIndex])
+        unshuffledQueue = queue
+    }
+
+    // MARK: - Interno: caricamento
+
+    private func advance(by delta: Int, wrap: Bool, autoplay: Bool) {
+        guard !queue.isEmpty else { return }
+        let target = currentIndex + delta
+
+        if target < 0 {
+            currentIndex = wrap ? queue.count - 1 : 0
+        } else if target >= queue.count {
+            guard wrap else {
+                // Fine della coda: si ferma sull'ultimo brano, come Spotify.
+                pause()
+                seek(to: 0)
+                return
+            }
+            currentIndex = 0
+        } else {
+            currentIndex = target
+        }
+        loadCurrent(autoplay: autoplay)
+    }
+
+    private func loadCurrent(autoplay: Bool) {
+        guard let song = currentSong,
+              let client,
+              let url = client.streamURL(for: song.id, quality: quality)
+        else { return }
+
+        scrobbledSongId = nil
+        isBuffering = true
+        elapsed = 0
+        duration = Double(song.duration ?? 0)
+
+        let item = AVPlayerItem(url: url)
+        statusObservation = item.observe(\.status, options: [.new]) { [weak self] item, _ in
+            Task { @MainActor in
+                guard let self else { return }
+                if item.status == .readyToPlay {
+                    self.isBuffering = false
+                    let assetDuration = item.duration.seconds
+                    if assetDuration.isFinite, assetDuration > 0 {
+                        self.duration = assetDuration
+                    }
+                    self.updateNowPlayingInfo()
+                } else if item.status == .failed {
+                    self.isBuffering = false
+                    // Un brano illeggibile non deve bloccare la coda.
+                    self.next()
+                }
+            }
+        }
+
+        player.replaceCurrentItem(with: item)
+        if autoplay {
+            player.play()
+            isPlaying = true
+        }
+        updateNowPlayingInfo()
+        notifyServerPlaybackStarted(song)
+    }
+
+    private func rebuildOrderForShuffle(wasEnabled: Bool) {
+        guard shuffleEnabled != wasEnabled, !queue.isEmpty else { return }
+        let playing = currentSong
+
+        if shuffleEnabled {
+            var rest = queue
+            if let playing, let index = rest.firstIndex(of: playing) { rest.remove(at: index) }
+            queue = (playing.map { [$0] } ?? []) + rest.shuffled()
+            currentIndex = playing == nil ? 0 : 0
+        } else {
+            queue = unshuffledQueue
+            if let playing, let index = queue.firstIndex(of: playing) { currentIndex = index }
+        }
+    }
+
+    // MARK: - Osservazione del player
+
+    private func observePlayer() {
+        let interval = CMTime(seconds: 0.25, preferredTimescale: 600)
+        timeObserver = player.addPeriodicTimeObserver(forInterval: interval, queue: .main) { [weak self] time in
+            Task { @MainActor in
+                guard let self, !self.isScrubbing else { return }
+                self.elapsed = time.seconds
+                self.maybeScrobble()
+            }
+        }
+
+        endObserver = NotificationCenter.default.addObserver(
+            forName: .AVPlayerItemDidPlayToEndTime,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in
+                guard let self else { return }
+                if self.repeatMode == .one {
+                    self.seek(to: 0)
+                    self.player.play()
+                } else {
+                    self.advance(by: 1, wrap: self.repeatMode == .all, autoplay: true)
+                }
+            }
+        }
+    }
+
+    /// Metà brano ascoltato: si registra l'ascolto sul server.
+    private func maybeScrobble() {
+        guard let song = currentSong,
+              scrobbledSongId != song.id,
+              duration > 0,
+              elapsed > min(duration / 2, 120)
+        else { return }
+
+        scrobbledSongId = song.id
+        let client = self.client
+        Task.detached { try? await client?.scrobble(songId: song.id, submission: true) }
+    }
+
+    private func notifyServerPlaybackStarted(_ song: Song) {
+        let client = self.client
+        Task.detached { try? await client?.scrobble(songId: song.id, submission: false) }
+    }
+
+    // MARK: - Sessione audio
+
+    private func configureAudioSession() {
+        do {
+            let session = AVAudioSession.sharedInstance()
+            try session.setCategory(.playback, mode: .default, options: [])
+            try session.setActive(true)
+        } catch {
+            // Senza sessione audio la riproduzione in background non parte, ma l'app resta usabile.
+        }
+    }
+
+    // MARK: - Schermata di blocco e Control Center
+
+    private func configureRemoteCommands() {
+        let center = MPRemoteCommandCenter.shared()
+
+        center.playCommand.addTarget { [weak self] _ in
+            Task { @MainActor in self?.resume() }
+            return .success
+        }
+        center.pauseCommand.addTarget { [weak self] _ in
+            Task { @MainActor in self?.pause() }
+            return .success
+        }
+        center.togglePlayPauseCommand.addTarget { [weak self] _ in
+            Task { @MainActor in self?.togglePlayPause() }
+            return .success
+        }
+        center.nextTrackCommand.addTarget { [weak self] _ in
+            Task { @MainActor in self?.next() }
+            return .success
+        }
+        center.previousTrackCommand.addTarget { [weak self] _ in
+            Task { @MainActor in self?.previous() }
+            return .success
+        }
+        center.changePlaybackPositionCommand.addTarget { [weak self] event in
+            guard let event = event as? MPChangePlaybackPositionCommandEvent else { return .commandFailed }
+            Task { @MainActor in self?.seek(to: event.positionTime) }
+            return .success
+        }
+    }
+
+    private func updateNowPlayingInfo() {
+        guard let song = currentSong else {
+            MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
+            return
+        }
+
+        var info: [String: Any] = [
+            MPMediaItemPropertyTitle: song.title,
+            MPMediaItemPropertyArtist: song.artist ?? "",
+            MPMediaItemPropertyAlbumTitle: song.album ?? "",
+            MPMediaItemPropertyPlaybackDuration: duration,
+            MPNowPlayingInfoPropertyElapsedPlaybackTime: elapsed,
+            MPNowPlayingInfoPropertyPlaybackRate: isPlaying ? 1.0 : 0.0
+        ]
+        // La copertina arriva in modo asincrono e aggiorna la voce già pubblicata.
+        MPNowPlayingInfoCenter.default().nowPlayingInfo = info
+
+        guard let client, let url = client.coverArtURL(song.coverArt, size: 400) else { return }
+        let songId = song.id
+        Task.detached { [weak self] in
+            guard let (data, _) = try? await URLSession.shared.data(from: url),
+                  let image = UIImage(data: data)
+            else { return }
+            await MainActor.run {
+                guard let self, self.currentSong?.id == songId else { return }
+                info[MPMediaItemPropertyArtwork] = MPMediaItemArtwork(boundsSize: image.size) { _ in image }
+                MPNowPlayingInfoCenter.default().nowPlayingInfo = info
+            }
+        }
+    }
+
+    private func updateNowPlayingPlaybackState() {
+        var info = MPNowPlayingInfoCenter.default().nowPlayingInfo ?? [:]
+        info[MPNowPlayingInfoPropertyElapsedPlaybackTime] = elapsed
+        info[MPNowPlayingInfoPropertyPlaybackRate] = isPlaying ? 1.0 : 0.0
+        MPNowPlayingInfoCenter.default().nowPlayingInfo = info
+    }
+}

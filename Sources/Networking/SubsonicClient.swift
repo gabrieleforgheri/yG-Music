@@ -1,0 +1,422 @@
+import Foundation
+import CryptoKit
+import UIKit
+
+// MARK: - Credenziali
+
+struct Credentials: Codable, Equatable {
+    var baseURL: URL
+    var username: String
+    var password: String
+
+    /// Normalizza quello che l'utente digita: aggiunge lo schema se manca,
+    /// rimuove spazi e slash finali, accetta anche un `/rest` già incollato.
+    static func normalize(server input: String) -> URL? {
+        var text = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return nil }
+        if !text.lowercased().hasPrefix("http://") && !text.lowercased().hasPrefix("https://") {
+            text = "https://" + text
+        }
+        while text.hasSuffix("/") { text.removeLast() }
+        if text.lowercased().hasSuffix("/rest") { text.removeLast(5) }
+        return URL(string: text)
+    }
+}
+
+// MARK: - Errori
+
+enum SubsonicError: LocalizedError, Equatable {
+    case invalidServer
+    case network(String)
+    case server(code: Int, message: String)
+    case decoding(String)
+    case unexpectedPayload
+
+    var errorDescription: String? {
+        switch self {
+        case .invalidServer:
+            return "Indirizzo del server non valido."
+        case .network(let detail):
+            return detail
+        case .server(let code, let message):
+            // 40 = credenziali errate, 70 = risorsa non trovata
+            if code == 40 { return "Nome utente o password non corretti." }
+            return message
+        case .decoding(let detail):
+            return "Risposta del server non leggibile. \(detail)"
+        case .unexpectedPayload:
+            return "Il server ha risposto in un formato inatteso."
+        }
+    }
+
+    /// Vero quando l'errore richiede di rimandare l'utente al login.
+    var requiresReauthentication: Bool {
+        if case .server(let code, _) = self { return code == 40 || code == 41 || code == 50 }
+        return false
+    }
+}
+
+// MARK: - Client
+
+/// Client per l'API Subsonic esposta da Navidrome.
+/// Autenticazione con token salato (mai la password in chiaro nella query).
+final class SubsonicClient: @unchecked Sendable {
+
+    private let credentials: Credentials
+    private let session: URLSession
+
+    /// Nome client inviato a ogni richiesta; compare nei log di Navidrome.
+    private static let clientName = "Navify"
+    private static let apiVersion = "1.16.1"
+
+    init(credentials: Credentials, session: URLSession? = nil) {
+        self.credentials = credentials
+        if let session {
+            self.session = session
+        } else {
+            let config = URLSessionConfiguration.default
+            config.timeoutIntervalForRequest = 25
+            config.waitsForConnectivity = true
+            config.requestCachePolicy = .returnCacheDataElseLoad
+            config.urlCache = URLCache(memoryCapacity: 16 << 20, diskCapacity: 256 << 20)
+            self.session = URLSession(configuration: config)
+        }
+    }
+
+    var server: Credentials { credentials }
+
+    // MARK: Costruzione URL
+
+    /// Parametri di autenticazione, con salt nuovo a ogni chiamata.
+    private func authParameters() -> [URLQueryItem] {
+        let salt = Self.randomSalt()
+        let token = Insecure.MD5
+            .hash(data: Data((credentials.password + salt).utf8))
+            .map { String(format: "%02x", $0) }
+            .joined()
+        return [
+            URLQueryItem(name: "u", value: credentials.username),
+            URLQueryItem(name: "t", value: token),
+            URLQueryItem(name: "s", value: salt),
+            URLQueryItem(name: "v", value: Self.apiVersion),
+            URLQueryItem(name: "c", value: Self.clientName),
+            URLQueryItem(name: "f", value: "json")
+        ]
+    }
+
+    private static func randomSalt() -> String {
+        (0..<16).map { _ in String("0123456789abcdef".randomElement()!) }.joined()
+    }
+
+    /// URL completo per un endpoint, autenticato. Usato anche per stream e copertine.
+    func url(for endpoint: String, parameters: [String: String] = [:]) -> URL? {
+        var components = URLComponents(
+            url: credentials.baseURL.appendingPathComponent("rest/\(endpoint).view"),
+            resolvingAgainstBaseURL: false
+        )
+        var items = authParameters()
+        items.append(contentsOf: parameters.map { URLQueryItem(name: $0.key, value: $0.value) })
+        components?.queryItems = items
+        return components?.url
+    }
+
+    // MARK: Esecuzione
+
+    private func request<P: Decodable>(
+        _ endpoint: String,
+        parameters: [String: String] = [:],
+        as type: P.Type = P.self
+    ) async throws -> P {
+        guard let url = url(for: endpoint, parameters: parameters) else {
+            throw SubsonicError.invalidServer
+        }
+
+        let data: Data
+        do {
+            let (payload, response) = try await session.data(from: url)
+            if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
+                throw SubsonicError.network("Il server ha risposto con codice \(http.statusCode).")
+            }
+            data = payload
+        } catch let error as SubsonicError {
+            throw error
+        } catch {
+            throw SubsonicError.network(Self.friendlyMessage(for: error))
+        }
+
+        // Prima si controlla lo stato applicativo: Subsonic risponde 200 anche sugli errori.
+        if let status = try? JSONDecoder().decode(SubsonicEnvelope<SubsonicStatus>.self, from: data).response,
+           status.isFailure {
+            throw SubsonicError.server(
+                code: status.error?.code ?? -1,
+                message: status.error?.message ?? "Errore del server."
+            )
+        }
+
+        do {
+            return try JSONDecoder().decode(SubsonicEnvelope<P>.self, from: data).response
+        } catch {
+            throw SubsonicError.decoding(error.localizedDescription)
+        }
+    }
+
+    private static func friendlyMessage(for error: Error) -> String {
+        let nsError = error as NSError
+        switch nsError.code {
+        case NSURLErrorNotConnectedToInternet:
+            return "Nessuna connessione a internet."
+        case NSURLErrorTimedOut:
+            return "Il server non ha risposto in tempo."
+        case NSURLErrorCannotFindHost, NSURLErrorCannotConnectToHost:
+            return "Impossibile raggiungere il server."
+        case NSURLErrorSecureConnectionFailed, NSURLErrorServerCertificateUntrusted:
+            return "Connessione sicura non riuscita. Controlla il certificato del server."
+        default:
+            return nsError.localizedDescription
+        }
+    }
+
+    // MARK: - Endpoint
+
+    func ping() async throws {
+        _ = try await request("ping", as: SubsonicStatus.self)
+    }
+
+    // Artisti
+
+    func allArtists() async throws -> [Artist] {
+        try await request("getArtists", as: ArtistsPayload.self).flattened
+    }
+
+    func artist(id: String) async throws -> Artist {
+        guard let artist = try await request("getArtist", parameters: ["id": id], as: ArtistPayload.self).artist
+        else { throw SubsonicError.unexpectedPayload }
+        return artist
+    }
+
+    func artistInfo(id: String) async throws -> ArtistInfo? {
+        try await request("getArtistInfo2", parameters: ["id": id, "count": "12"], as: ArtistInfoPayload.self).artistInfo2
+    }
+
+    func topSongs(artist name: String, limit: Int = 10) async throws -> [Song] {
+        try await request("getTopSongs", parameters: ["artist": name, "count": "\(limit)"], as: TopSongsPayload.self).songs
+    }
+
+    // Album
+
+    func album(id: String) async throws -> Album {
+        guard let album = try await request("getAlbum", parameters: ["id": id], as: AlbumPayload.self).album
+        else { throw SubsonicError.unexpectedPayload }
+        return album
+    }
+
+    /// `type`: newest, recent, frequent, random, starred, alphabeticalByName, byGenre, byYear.
+    func albumList(
+        type: String,
+        size: Int = 20,
+        offset: Int = 0,
+        genre: String? = nil
+    ) async throws -> [Album] {
+        var parameters = ["type": type, "size": "\(size)", "offset": "\(offset)"]
+        if let genre { parameters["genre"] = genre }
+        return try await request("getAlbumList2", parameters: parameters, as: AlbumListPayload.self).albums
+    }
+
+    // Brani
+
+    func song(id: String) async throws -> Song {
+        guard let song = try await request("getSong", parameters: ["id": id], as: SongPayload.self).song
+        else { throw SubsonicError.unexpectedPayload }
+        return song
+    }
+
+    func randomSongs(limit: Int = 50, genre: String? = nil) async throws -> [Song] {
+        var parameters = ["size": "\(limit)"]
+        if let genre { parameters["genre"] = genre }
+        return try await request("getRandomSongs", parameters: parameters, as: RandomSongsPayload.self).songs
+    }
+
+    /// Brani simili: alla base della coda "Radio" e dei mix generati.
+    func similarSongs(to id: String, limit: Int = 50) async throws -> [Song] {
+        try await request("getSimilarSongs2", parameters: ["id": id, "count": "\(limit)"], as: SimilarSongsPayload.self).songs
+    }
+
+    // Ricerca
+
+    func search(
+        _ query: String,
+        artistCount: Int = 10,
+        albumCount: Int = 20,
+        songCount: Int = 30,
+        songOffset: Int = 0
+    ) async throws -> SearchPayload {
+        try await request("search3", parameters: [
+            "query": query,
+            "artistCount": "\(artistCount)",
+            "albumCount": "\(albumCount)",
+            "songCount": "\(songCount)",
+            "songOffset": "\(songOffset)"
+        ], as: SearchPayload.self)
+    }
+
+    // Playlist
+
+    func playlists() async throws -> [Playlist] {
+        try await request("getPlaylists", as: PlaylistsPayload.self).items
+    }
+
+    func playlist(id: String) async throws -> Playlist {
+        guard let playlist = try await request("getPlaylist", parameters: ["id": id], as: PlaylistPayload.self).playlist
+        else { throw SubsonicError.unexpectedPayload }
+        return playlist
+    }
+
+    @discardableResult
+    func createPlaylist(name: String, songIds: [String] = []) async throws -> Playlist? {
+        let parameters = ["name": name]
+        // `songId` va ripetuto una volta per brano, quindi serve il costruttore dedicato.
+        if songIds.isEmpty {
+            return try await request("createPlaylist", parameters: parameters, as: PlaylistPayload.self).playlist
+        }
+        return try await requestRepeating(
+            "createPlaylist",
+            parameters: parameters,
+            repeated: ("songId", songIds),
+            as: PlaylistPayload.self
+        ).playlist
+    }
+
+    func addToPlaylist(_ playlistId: String, songIds: [String]) async throws {
+        _ = try await requestRepeating(
+            "updatePlaylist",
+            parameters: ["playlistId": playlistId],
+            repeated: ("songIdToAdd", songIds),
+            as: EmptyPayload.self
+        )
+    }
+
+    func removeFromPlaylist(_ playlistId: String, indices: [Int]) async throws {
+        _ = try await requestRepeating(
+            "updatePlaylist",
+            parameters: ["playlistId": playlistId],
+            repeated: ("songIndexToRemove", indices.map(String.init)),
+            as: EmptyPayload.self
+        )
+    }
+
+    func renamePlaylist(_ playlistId: String, to name: String) async throws {
+        _ = try await request("updatePlaylist", parameters: ["playlistId": playlistId, "name": name], as: EmptyPayload.self)
+    }
+
+    func deletePlaylist(_ playlistId: String) async throws {
+        _ = try await request("deletePlaylist", parameters: ["id": playlistId], as: EmptyPayload.self)
+    }
+
+    // Preferiti
+
+    func starred() async throws -> StarredPayload {
+        try await request("getStarred2", as: StarredPayload.self)
+    }
+
+    func star(songId: String? = nil, albumId: String? = nil, artistId: String? = nil) async throws {
+        try await setStar(true, songId: songId, albumId: albumId, artistId: artistId)
+    }
+
+    func unstar(songId: String? = nil, albumId: String? = nil, artistId: String? = nil) async throws {
+        try await setStar(false, songId: songId, albumId: albumId, artistId: artistId)
+    }
+
+    private func setStar(_ starred: Bool, songId: String?, albumId: String?, artistId: String?) async throws {
+        var parameters: [String: String] = [:]
+        if let songId { parameters["id"] = songId }
+        if let albumId { parameters["albumId"] = albumId }
+        if let artistId { parameters["artistId"] = artistId }
+        guard !parameters.isEmpty else { return }
+        _ = try await request(starred ? "star" : "unstar", parameters: parameters, as: EmptyPayload.self)
+    }
+
+    // Generi
+
+    func genres() async throws -> [Genre] {
+        try await request("getGenres", as: GenresPayload.self).items
+    }
+
+    // Testi
+
+    func lyrics(songId: String) async throws -> LyricsPayload.Lyric? {
+        try await request("getLyricsBySongId", parameters: ["id": songId], as: LyricsPayload.self).best
+    }
+
+    // Riproduzione
+
+    /// Registra l'ascolto sul server (aggiorna conteggi e "ascoltati di recente").
+    func scrobble(songId: String, submission: Bool) async throws {
+        _ = try await request("scrobble", parameters: [
+            "id": songId,
+            "submission": submission ? "true" : "false"
+        ], as: EmptyPayload.self)
+    }
+
+    // MARK: URL di media
+
+    /// URL di streaming per un brano, con la qualità richiesta.
+    func streamURL(for songId: String, quality: AudioQuality) -> URL? {
+        var parameters = ["id": songId]
+        if let bitRate = quality.maxBitRate {
+            parameters["maxBitRate"] = "\(bitRate)"
+            parameters["format"] = "mp3"
+        } else {
+            parameters["format"] = "raw"
+        }
+        return url(for: "stream", parameters: parameters)
+    }
+
+    /// URL della copertina alla dimensione richiesta in punti (moltiplicata per la scala schermo).
+    func coverArtURL(_ coverArt: String?, size: CGFloat) -> URL? {
+        guard let coverArt, !coverArt.isEmpty else { return nil }
+        let pixels = Int(size * UIScreen.main.scale)
+        return url(for: "getCoverArt", parameters: ["id": coverArt, "size": "\(pixels)"])
+    }
+
+    // MARK: Richieste con parametri ripetuti
+
+    /// Alcuni endpoint accettano lo stesso nome di parametro più volte (es. `songId`).
+    private func requestRepeating<P: Decodable>(
+        _ endpoint: String,
+        parameters: [String: String],
+        repeated: (name: String, values: [String]),
+        as type: P.Type
+    ) async throws -> P {
+        var components = URLComponents(
+            url: credentials.baseURL.appendingPathComponent("rest/\(endpoint).view"),
+            resolvingAgainstBaseURL: false
+        )
+        var items = authParameters()
+        items.append(contentsOf: parameters.map { URLQueryItem(name: $0.key, value: $0.value) })
+        items.append(contentsOf: repeated.values.map { URLQueryItem(name: repeated.name, value: $0) })
+        components?.queryItems = items
+
+        guard let url = components?.url else { throw SubsonicError.invalidServer }
+
+        let data: Data
+        do {
+            let (payload, _) = try await session.data(from: url)
+            data = payload
+        } catch {
+            throw SubsonicError.network(Self.friendlyMessage(for: error))
+        }
+
+        if let status = try? JSONDecoder().decode(SubsonicEnvelope<SubsonicStatus>.self, from: data).response,
+           status.isFailure {
+            throw SubsonicError.server(
+                code: status.error?.code ?? -1,
+                message: status.error?.message ?? "Errore del server."
+            )
+        }
+        do {
+            return try JSONDecoder().decode(SubsonicEnvelope<P>.self, from: data).response
+        } catch {
+            throw SubsonicError.decoding(error.localizedDescription)
+        }
+    }
+}
