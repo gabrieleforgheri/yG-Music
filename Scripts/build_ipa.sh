@@ -1,0 +1,53 @@
+#!/bin/bash
+# Compila Navify per iPhone e impacchetta un .ipa non firmato,
+# pronto per essere installato con Sideloadly o AltStore.
+#
+#   ./Scripts/build_ipa.sh            → build/Navify.ipa
+#   ./Scripts/build_ipa.sh Debug      → build con simboli di debug
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+
+CONFIGURATION="${1:-Release}"
+BUILD_DIR="build"
+DERIVED="$BUILD_DIR/dd"
+PAYLOAD="$BUILD_DIR/Payload"
+IPA="$BUILD_DIR/Navify.ipa"
+
+echo "▸ Rigenerazione del progetto Xcode"
+xcodegen generate >/dev/null
+
+echo "▸ Compilazione ($CONFIGURATION, iphoneos, senza firma)"
+xcodebuild \
+  -project Navify.xcodeproj \
+  -scheme Navify \
+  -configuration "$CONFIGURATION" \
+  -sdk iphoneos \
+  -destination 'generic/platform=iOS' \
+  -derivedDataPath "$DERIVED" \
+  CODE_SIGN_IDENTITY="" \
+  CODE_SIGNING_REQUIRED=NO \
+  CODE_SIGNING_ALLOWED=NO \
+  build | grep -E "error:|warning: .*(deprecated|unused)|BUILD" || true
+
+APP="$DERIVED/Build/Products/$CONFIGURATION-iphoneos/Navify.app"
+if [ ! -d "$APP" ]; then
+  echo "✗ Bundle non trovato in $APP" >&2
+  exit 1
+fi
+
+echo "▸ Impacchettamento"
+rm -rf "$PAYLOAD" "$IPA"
+mkdir -p "$PAYLOAD"
+cp -R "$APP" "$PAYLOAD/"
+
+# L'archivio deve avere Payload/ alla radice: è quello che si aspetta l'installer.
+(cd "$BUILD_DIR" && zip -qr "Navify.ipa" "Payload")
+rm -rf "$PAYLOAD"
+
+SIZE=$(du -h "$IPA" | cut -f1)
+echo "✓ $IPA ($SIZE)"
+echo
+echo "Per installarlo:"
+echo "  · Sideloadly: trascina l'IPA, inserisci il tuo Apple ID, Start"
+echo "  · AltStore:   AltStore → My Apps → + → scegli l'IPA"

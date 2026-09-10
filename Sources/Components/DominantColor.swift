@@ -72,7 +72,7 @@ final class DominantColorCache: ObservableObject {
         }
         guard counted > 0 else { return nil }
 
-        var hue = 0.0, saturation = 0.0, brightness = 0.0, alpha = 0.0
+        var hue: CGFloat = 0, saturation: CGFloat = 0, brightness: CGFloat = 0, alpha: CGFloat = 0
         UIColor(red: totalR / counted, green: totalG / counted, blue: totalB / counted, alpha: 1)
             .getHue(&hue, saturation: &saturation, brightness: &brightness, alpha: &alpha)
 
