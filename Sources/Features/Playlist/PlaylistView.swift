@@ -116,7 +116,13 @@ struct PlaylistView: View {
             PlaylistDetailsSheet(
                 playlistId: playlistId,
                 name: playlist?.name ?? placeholderName,
-                comment: playlist?.comment ?? ""
+                comment: playlist?.comment ?? "",
+                coverArt: playlist?.coverArt ?? allTracks.first?.coverArt,
+                isPublic: playlist?.isPublic ?? false,
+                onDelete: {
+                    await library.deletePlaylist(playlistId)
+                    dismiss()
+                }
             ) { await load() }
         }
         .sheet(isPresented: $isAddPresented) {
@@ -129,11 +135,13 @@ struct PlaylistView: View {
                 tracks: allTracks
             ) { await load() }
         }
-        .confirmationDialog("Ordina per", isPresented: $isSortPresented, titleVisibility: .visible) {
-            ForEach(PlaylistSort.allCases) { option in
-                Button(option.rawValue) { sort = option }
-            }
-            Button("Annulla", role: .cancel) {}
+        .sheet(isPresented: $isSortPresented) {
+            OptionSheet(
+                title: "Ordina per",
+                options: PlaylistSort.allCases,
+                label: { $0.rawValue },
+                selection: $sort
+            )
         }
         .alert("Eliminare la playlist?", isPresented: $isConfirmingDelete) {
             Button("Annulla", role: .cancel) {}

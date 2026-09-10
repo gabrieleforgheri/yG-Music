@@ -8,6 +8,7 @@ struct HomeView: View {
     @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var downloads: DownloadManager
     @EnvironmentObject private var connectivity: Connectivity
+    @EnvironmentObject private var navigator: Navigator
 
     @StateObject private var model = HomeViewModel()
     @State private var filter: HomeFilter = .all
@@ -72,9 +73,12 @@ struct HomeView: View {
 
     private var topBar: some View {
         HStack(spacing: 10) {
-            NavigationLink(value: Route.settings) {
+            Button {
+                navigator.isSideMenuOpen = true
+            } label: {
                 ProfileAvatar(name: session.username, size: 32)
             }
+            .buttonStyle(.plain)
             .accessibilityLabel("Profilo e impostazioni")
 
             ForEach(HomeFilter.allCases) { option in

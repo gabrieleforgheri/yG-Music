@@ -93,25 +93,29 @@ struct MainTabView: View {
                     startPoint: .top,
                     endPoint: .bottom
                 )
-                .frame(height: player.hasActiveTrack ? 230 : 150)
+                .frame(height: navigator.isSearchFocused ? 0 : (player.hasActiveTrack ? 230 : 150))
             }
             .ignoresSafeArea(edges: .bottom)
             .allowsHitTesting(false)
 
             VStack(spacing: 0) {
-                if player.hasActiveTrack {
+                if player.hasActiveTrack, !navigator.isSearchFocused {
                     MiniPlayerBar(onTap: { isNowPlayingPresented = true })
                         .padding(.horizontal, Theme.Metric.miniPlayerInset)
                         .padding(.bottom, 6)
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
-                NavifyTabBar(
-                    selected: $selectedTab,
-                    onReselect: popToRoot,
-                    onAction: { isCreatePresented = true }
-                )
+                if !navigator.isSearchFocused {
+                    NavifyTabBar(
+                        selected: $selectedTab,
+                        isCreateOpen: isCreatePresented,
+                        onReselect: popToRoot,
+                        onAction: { isCreatePresented.toggle() }
+                    )
+                    .transition(.opacity)
+                }
 
-                if connectivity.isOffline {
+                if connectivity.isOffline, !navigator.isSearchFocused {
                     Text("Non sei in linea")
                         .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(Theme.Color.textSecondary)
@@ -122,13 +126,17 @@ struct MainTabView: View {
                 }
             }
             .animation(Theme.Motion.control, value: connectivity.isOffline)
+            .animation(Theme.Motion.control, value: navigator.isSearchFocused)
             .animation(Theme.Motion.sheet, value: player.hasActiveTrack)
+        }
+        .overlay {
+            CreatePanel(isOpen: $isCreatePresented)
+        }
+        .overlay {
+            SideMenu(isOpen: $navigator.isSideMenuOpen)
         }
         .fullScreenCover(isPresented: $isNowPlayingPresented) {
             NowPlayingView()
-        }
-        .sheet(isPresented: $isCreatePresented) {
-            CreateSheet()
         }
         .onChange(of: navigator.pendingRoute) { _, route in
             guard route != nil else { return }
@@ -150,6 +158,11 @@ struct MainTabView: View {
         .onAppear {
             // Aggancio di sviluppo: apre direttamente una scheda o una pagina.
             if let tab = DebugAutoLogin.initialTab { selectedTab = tab }
+            switch DebugAutoLogin.initialOverlay {
+            case "menu": navigator.isSideMenuOpen = true
+            case "create": isCreatePresented = true
+            default: break
+            }
             if let route = DebugAutoLogin.initialRoute {
                 switch selectedTab {
                 case .home: homePath.append(route)
@@ -193,6 +206,8 @@ struct MainTabView: View {
 struct NavifyTabBar: View {
 
     @Binding var selected: AppTab
+    /// Vero mentre la scheda Crea è aperta: il "+" diventa una X bianca.
+    var isCreateOpen: Bool = false
     var onReselect: (AppTab) -> Void
     var onAction: () -> Void
 
@@ -209,12 +224,23 @@ struct NavifyTabBar: View {
                     }
                 } label: {
                     VStack(spacing: 4) {
-                        Image(systemName: tab == selected ? tab.iconFilled : tab.iconOutline)
-                            .font(.system(size: 22, weight: tab == selected && !tab.isAction ? .semibold : .regular))
+                        if tab.isAction, isCreateOpen {
+                            ZStack {
+                                Circle().fill(Theme.Color.textPrimary)
+                                Image(systemName: "xmark")
+                                    .font(.system(size: 17, weight: .semibold))
+                                    .foregroundStyle(.black)
+                            }
+                            .frame(width: 42, height: 42)
                             .frame(height: 24)
-                        Text(tab.title)
-                            .font(Typography.tabLabel)
-                            .lineLimit(1)
+                        } else {
+                            Image(systemName: tab == selected ? tab.iconFilled : tab.iconOutline)
+                                .font(.system(size: 22, weight: tab == selected && !tab.isAction ? .semibold : .regular))
+                                .frame(height: 24)
+                            Text(tab.title)
+                                .font(Typography.tabLabel)
+                                .lineLimit(1)
+                        }
                     }
                     .foregroundStyle(tab == selected && !tab.isAction ? Theme.Color.textPrimary : Theme.Color.textSecondary)
                     .frame(maxWidth: .infinity)

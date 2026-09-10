@@ -51,6 +51,11 @@ enum DebugAutoLogin {
         return (id, parts.count > 1 && parts[1] == "full")
     }
 
+    /// Elemento di interfaccia da aprire all'avvio: `menu`, `create`, `search`.
+    static var initialOverlay: String? {
+        ProcessInfo.processInfo.environment["NAVIFY_UI"]
+    }
+
     /// Apre subito la coda sopra la riproduzione.
     static var opensQueue: Bool {
         ProcessInfo.processInfo.environment["NAVIFY_QUEUE"] == "1"

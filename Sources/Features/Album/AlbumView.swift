@@ -459,72 +459,65 @@ struct AlbumActionSheet: View {
     @State private var isChoosingPlaylist = false
 
     var body: some View {
-        NavigationStack {
-            ZStack {
-                Theme.Color.base.ignoresSafeArea()
-                ScrollView {
-                    VStack(spacing: 0) {
-                        HStack(spacing: 12) {
-                            Artwork(coverArt: album.coverArt, size: 52)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(album.name)
-                                    .font(.system(size: 16, weight: .bold))
-                                    .foregroundStyle(Theme.Color.textPrimary)
-                                    .lineLimit(2)
-                                Text(album.artist ?? "")
-                                    .font(Typography.subtitle)
-                                    .foregroundStyle(Theme.Color.textSecondary)
-                                    .lineLimit(1)
-                            }
-                            Spacer(minLength: 0)
+        ZStack {
+            Theme.Color.base.ignoresSafeArea()
+
+            ScrollView {
+                VStack(spacing: 0) {
+                    HStack(spacing: 12) {
+                        Artwork(coverArt: album.coverArt, size: 52)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(album.name)
+                                .font(.system(size: 16, weight: .bold))
+                                .foregroundStyle(Theme.Color.textPrimary)
+                                .lineLimit(2)
+                            Text(album.artist ?? "")
+                                .font(Typography.subtitle)
+                                .foregroundStyle(Theme.Color.textSecondary)
+                                .lineLimit(1)
                         }
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.horizontal, Theme.Metric.screenPadding)
+                    .padding(.vertical, 16)
+
+                    Divider()
+                        .overlay(Theme.Color.divider)
                         .padding(.horizontal, Theme.Metric.screenPadding)
-                        .padding(.vertical, 16)
+                        .padding(.bottom, 8)
 
-                        Divider()
-                            .overlay(Theme.Color.divider)
-                            .padding(.horizontal, Theme.Metric.screenPadding)
-                            .padding(.bottom, 8)
+                    ActionRow(
+                        symbol: library.isSaved(album) ? "checkmark.circle.fill" : "plus.circle",
+                        title: library.isSaved(album) ? "Rimuovi dalla libreria" : "Salva nella libreria",
+                        tint: library.isSaved(album) ? Theme.Color.accent : Theme.Color.textPrimary
+                    ) {
+                        library.toggleSave(album: album)
+                    }
 
-                        ActionRow(
-                            symbol: library.isSaved(album) ? "checkmark.circle.fill" : "plus.circle",
-                            title: library.isSaved(album) ? "Rimuovi dalla libreria" : "Salva nella libreria",
-                            tint: library.isSaved(album) ? Theme.Color.accent : Theme.Color.textPrimary
-                        ) {
-                            library.toggleSave(album: album)
-                        }
+                    ActionRow(symbol: "plus.circle", title: "Aggiungi a una playlist") {
+                        isChoosingPlaylist = true
+                    }
 
-                        ActionRow(symbol: "plus.circle", title: "Aggiungi a una playlist") {
-                            isChoosingPlaylist = true
-                        }
+                    ActionRow(symbol: "list.bullet", title: "Aggiungi alla coda") {
+                        player.addToQueue(album.tracks)
+                        dismiss()
+                    }
 
-                        ActionRow(symbol: "list.bullet", title: "Aggiungi alla coda") {
-                            player.addToQueue(album.tracks)
+                    if let artistId = album.artistId, let artist = album.artist, !artistId.isEmpty {
+                        ActionRow(symbol: "person", title: "Vai all'artista") {
                             dismiss()
-                        }
-
-                        if let artistId = album.artistId, let artist = album.artist, !artistId.isEmpty {
-                            ActionRow(symbol: "person", title: "Vai all'artista") {
-                                dismiss()
-                                navigator.open(.artist(id: artistId, name: artist))
-                            }
+                            navigator.open(.artist(id: artistId, name: artist))
                         }
                     }
-                    .padding(.bottom, 32)
                 }
+                .padding(.top, 6)
+                .padding(.bottom, 32)
             }
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("Chiudi") { dismiss() }
-                        .font(Typography.button)
-                        .foregroundStyle(Theme.Color.textPrimary)
-                }
-            }
-            .toolbarBackground(Theme.Color.base, for: .navigationBar)
         }
-        .presentationDetents([.medium])
+        .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
         .presentationBackground(Theme.Color.base)
+        .presentationCornerRadius(14)
         .sheet(isPresented: $isChoosingPlaylist) {
             PlaylistPickerSheet(songIds: album.tracks.map(\.id))
         }

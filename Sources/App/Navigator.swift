@@ -15,6 +15,13 @@ final class Navigator: ObservableObject {
     /// che va chiusa prima di poter mostrare la pagina.
     @Published var shouldCloseNowPlaying = false
 
+    /// Vero mentre la ricerca è a fuoco: la barra inferiore e il mini player
+    /// spariscono, come nell'originale.
+    @Published var isSearchFocused = false
+
+    /// Vero mentre è aperto il pannello del profilo, che entra da sinistra.
+    @Published var isSideMenuOpen = false
+
     func open(_ route: Route, closingNowPlaying: Bool = false) {
         shouldCloseNowPlaying = closingNowPlaying
         pendingRoute = route

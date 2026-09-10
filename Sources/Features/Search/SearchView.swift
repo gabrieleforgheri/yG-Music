@@ -1,14 +1,18 @@
 import SwiftUI
 
-/// Cerca: campo di ricerca, generi da sfogliare quando il campo è vuoto,
-/// risultati con filtri per tipo quando si digita.
+/// Cerca. Ha due stati, come nell'originale: la pagina di partenza con i generi
+/// da sfogliare, e la modalità di ricerca vera e propria, che oscura tutto,
+/// nasconde la barra inferiore e mostra le ricerche recenti.
 struct SearchView: View {
 
     @EnvironmentObject private var session: AppSession
     @EnvironmentObject private var player: PlayerEngine
     @EnvironmentObject private var library: LibraryStore
+    @EnvironmentObject private var navigator: Navigator
+    @EnvironmentObject private var connectivity: Connectivity
 
     @StateObject private var model = SearchViewModel()
+    @State private var isSearching = false
     @State private var scope: SearchScope = .all
     @State private var songMenuTarget: Song?
     @FocusState private var isFieldFocused: Bool
@@ -25,36 +29,56 @@ struct SearchView: View {
 
     var body: some View {
         ZStack(alignment: .top) {
-            Theme.Color.base.ignoresSafeArea()
+            // In ricerca lo sfondo diventa nero pieno: il contenuto sotto sparisce.
+            (isSearching ? Theme.Color.black : Theme.Color.base)
+                .ignoresSafeArea()
 
             VStack(spacing: 0) {
-                header
-
-                if model.query.isEmpty {
-                    browseContent
+                if isSearching {
+                    searchingHeader
+                    if model.query.isEmpty {
+                        recentList
+                    } else {
+                        resultsContent
+                    }
                 } else {
-                    resultsContent
+                    browseHeader
+                    browseContent
                 }
             }
         }
         .toolbar(.hidden, for: .navigationBar)
+        .animation(Theme.Motion.control, value: isSearching)
         .task {
             model.client = session.client
             await model.loadBrowse()
         }
-        .sheet(item: $songMenuTarget) { song in
-            SongActionSheet(song: song)
+        .onChange(of: isSearching) { _, active in
+            navigator.isSearchFocused = active
         }
+        .onDisappear { navigator.isSearchFocused = false }
+        #if DEBUG
+        .onAppear {
+            if DebugAutoLogin.initialOverlay == "search" {
+                isSearching = true
+                isFieldFocused = true
+            }
+        }
+        #endif
+        .sheet(item: $songMenuTarget) { SongActionSheet(song: $0) }
     }
 
-    // MARK: Intestazione
+    // MARK: Pagina di partenza
 
-    private var header: some View {
+    private var browseHeader: some View {
         VStack(spacing: 14) {
             HStack(spacing: 12) {
-                NavigationLink(value: Route.settings) {
+                Button {
+                    navigator.isSideMenuOpen = true
+                } label: {
                     ProfileAvatar(name: session.username, size: 32)
                 }
+                .buttonStyle(.plain)
                 .accessibilityLabel("Profilo e impostazioni")
 
                 Text("Cerca")
@@ -64,7 +88,114 @@ struct SearchView: View {
                 Spacer(minLength: 0)
             }
 
-            searchField
+            // Campo bianco pieno: è l'elemento più riconoscibile della pagina.
+            Button {
+                isSearching = true
+                isFieldFocused = true
+            } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: "magnifyingglass")
+                        .font(.system(size: 18, weight: .semibold))
+                    Text("Cosa vuoi ascoltare?")
+                        .font(.system(size: 15, weight: .medium))
+                    Spacer(minLength: 0)
+                }
+                .foregroundStyle(.black)
+                .padding(.horizontal, 12)
+                .frame(height: 40)
+                .background(RoundedRectangle(cornerRadius: 4, style: .continuous).fill(Color.white))
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.horizontal, Theme.Metric.screenPadding)
+        .padding(.top, 8)
+        .padding(.bottom, 12)
+    }
+
+    private var browseContent: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                Text("Sfoglia tutto")
+                    .font(Typography.sectionHeader)
+                    .foregroundStyle(Theme.Color.textPrimary)
+                    .padding(.horizontal, Theme.Metric.screenPadding)
+
+                LazyVGrid(
+                    columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)],
+                    spacing: 12
+                ) {
+                    ForEach(model.genres) { genre in
+                        NavigationLink(value: Route.genre(name: genre.value)) {
+                            BrowseTile(title: genre.value)
+                        }
+                        .buttonStyle(PressableButtonStyle(scale: 0.97))
+                    }
+                }
+                .padding(.horizontal, Theme.Metric.screenPadding)
+
+                if model.genres.isEmpty {
+                    EmptyStateView(
+                        symbol: connectivity.isOffline ? "wifi.slash" : "square.grid.2x2",
+                        title: connectivity.isOffline ? "Non sei in linea" : "Nessun genere da sfogliare",
+                        message: connectivity.isOffline
+                            ? "La ricerca ha bisogno del server. Quello che hai scaricato resta nella tua libreria."
+                            : nil
+                    )
+                    .padding(.top, 60)
+                }
+            }
+            .padding(.top, 4)
+            .padding(.bottom, MainTabView.bottomContentInset)
+        }
+    }
+
+    // MARK: Modalità ricerca
+
+    private var searchingHeader: some View {
+        VStack(spacing: 12) {
+            HStack(spacing: 12) {
+                HStack(spacing: 8) {
+                    Image(systemName: "magnifyingglass")
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(Theme.Color.textSecondary)
+
+                    TextField(
+                        "",
+                        text: $model.query,
+                        prompt: Text("Cosa vuoi ascoltare?").foregroundStyle(Theme.Color.textSecondary)
+                    )
+                    .font(.system(size: 15))
+                    .foregroundStyle(Theme.Color.textPrimary)
+                    .tint(Theme.Color.accent)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .submitLabel(.search)
+                    .focused($isFieldFocused)
+
+                    if !model.query.isEmpty {
+                        Button {
+                            model.query = ""
+                            isFieldFocused = true
+                        } label: {
+                            Image(systemName: "xmark")
+                                .font(.system(size: 13, weight: .semibold))
+                                .foregroundStyle(Theme.Color.textSecondary)
+                        }
+                        .accessibilityLabel("Cancella la ricerca")
+                    }
+                }
+                .padding(.horizontal, 12)
+                .frame(height: 40)
+                .background(Capsule().fill(Theme.Color.surfaceHighlight))
+
+                Button("Annulla") {
+                    model.query = ""
+                    isFieldFocused = false
+                    isSearching = false
+                }
+                .font(.system(size: 16))
+                .foregroundStyle(Theme.Color.textPrimary)
+            }
 
             if !model.query.isEmpty {
                 ScrollView(.horizontal, showsIndicators: false) {
@@ -80,126 +211,55 @@ struct SearchView: View {
             }
         }
         .padding(.horizontal, Theme.Metric.screenPadding)
-        .padding(.top, 8)
+        .padding(.top, 6)
         .padding(.bottom, 12)
-        .animation(Theme.Motion.control, value: model.query.isEmpty)
     }
 
-    /// Campo bianco pieno con lente a sinistra: è l'elemento più riconoscibile della pagina.
-    private var searchField: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "magnifyingglass")
-                .font(.system(size: 18, weight: .semibold))
-                .foregroundStyle(.black)
-
-            TextField(
-                "",
-                text: $model.query,
-                prompt: Text("Cosa vuoi ascoltare?")
-                    .foregroundStyle(Color.black.opacity(0.6))
-            )
-            .font(.system(size: 15, weight: .medium))
-            .foregroundStyle(.black)
-            .tint(.black)
-            .textInputAutocapitalization(.never)
-            .autocorrectionDisabled()
-            .submitLabel(.search)
-            .focused($isFieldFocused)
-            .onSubmit { model.rememberSearch(model.query) }
-
-            if !model.query.isEmpty {
-                Button {
-                    model.query = ""
-                    isFieldFocused = true
-                } label: {
-                    Image(systemName: "xmark")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(.black)
-                }
-                .accessibilityLabel("Cancella la ricerca")
-            }
-        }
-        .padding(.horizontal, 12)
-        .frame(height: 40)
-        .background(RoundedRectangle(cornerRadius: 4, style: .continuous).fill(Color.white))
-    }
-
-    // MARK: Sfoglia
-
-    private var browseContent: some View {
+    /// Elenco dei contenuti aperti di recente, con il pulsante per salvarli
+    /// e quello per toglierli dalla cronologia.
+    private var recentList: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 22) {
-                if !model.recentSearches.isEmpty {
-                    VStack(alignment: .leading, spacing: 4) {
-                        HStack {
-                            Text("Ricerche recenti")
-                                .font(Typography.sectionHeader)
-                                .foregroundStyle(Theme.Color.textPrimary)
-                            Spacer()
-                            Button("Cancella") { model.clearRecentSearches() }
-                                .font(Typography.caption)
-                                .foregroundStyle(Theme.Color.textSecondary)
-                        }
-                        .padding(.horizontal, Theme.Metric.screenPadding)
-
-                        ForEach(model.recentSearches, id: \.self) { term in
-                            Button {
-                                model.query = term
-                            } label: {
-                                HStack(spacing: 12) {
-                                    Image(systemName: "clock.arrow.circlepath")
-                                        .font(.system(size: 18))
-                                        .foregroundStyle(Theme.Color.textSecondary)
-                                        .frame(width: 32)
-                                    Text(term)
-                                        .font(Typography.rowTitle)
-                                        .foregroundStyle(Theme.Color.textPrimary)
-                                    Spacer()
-                                    Button {
-                                        model.removeRecentSearch(term)
-                                    } label: {
-                                        Image(systemName: "xmark")
-                                            .font(.system(size: 13))
-                                            .foregroundStyle(Theme.Color.textSecondary)
-                                            .frame(width: 32, height: 40)
-                                            .contentShape(Rectangle())
-                                    }
-                                    .buttonStyle(.plain)
-                                    .accessibilityLabel("Rimuovi \(term) dalle ricerche recenti")
-                                }
-                                .padding(.horizontal, Theme.Metric.screenPadding)
-                                .frame(height: 44)
-                                .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-                }
-
-                VStack(alignment: .leading, spacing: 14) {
-                    Text("Sfoglia tutto")
-                        .font(Typography.sectionHeader)
-                        .foregroundStyle(Theme.Color.textPrimary)
-                        .padding(.horizontal, Theme.Metric.screenPadding)
-
-                    LazyVGrid(
-                        columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)],
-                        spacing: 12
-                    ) {
-                        ForEach(model.genres) { genre in
-                            NavigationLink(value: Route.genre(name: genre.value)) {
-                                BrowseTile(title: genre.value)
-                            }
-                            .buttonStyle(PressableButtonStyle(scale: 0.97))
-                        }
+            LazyVStack(alignment: .leading, spacing: 0) {
+                if model.recentItems.isEmpty {
+                    EmptyStateView(
+                        symbol: "clock.arrow.circlepath",
+                        title: "Nessuna ricerca recente",
+                        message: "Quello che apri dalla ricerca comparirà qui."
+                    )
+                    .padding(.top, 70)
+                } else {
+                    HStack {
+                        Text("Ricerche recenti")
+                            .font(.system(size: 22, weight: .bold))
+                            .foregroundStyle(Theme.Color.textPrimary)
+                        Spacer()
+                        Button("Cancella") { model.clearRecents() }
+                            .font(Typography.caption)
+                            .foregroundStyle(Theme.Color.textSecondary)
                     }
                     .padding(.horizontal, Theme.Metric.screenPadding)
+                    .padding(.bottom, 8)
+
+                    ForEach(model.recentItems) { item in
+                        RecentSearchRow(
+                            item: item,
+                            onOpen: { open(item) },
+                            onRemove: { model.removeRecent(item) }
+                        )
+                    }
                 }
             }
-            .padding(.top, 8)
-            .padding(.bottom, MainTabView.bottomContentInset)
+            .padding(.top, 6)
+            .padding(.bottom, 24)
         }
         .scrollDismissesKeyboard(.immediately)
+    }
+
+    private func open(_ item: RecentSearchItem) {
+        model.remember(item)
+        isFieldFocused = false
+        isSearching = false
+        navigator.open(item.route)
     }
 
     // MARK: Risultati
@@ -227,7 +287,7 @@ struct SearchView: View {
                             .padding(.horizontal, Theme.Metric.screenPadding)
                             .padding(.bottom, 10)
 
-                        TopResultCard(result: top)
+                        TopResultCard(result: top) { recordTopResult(top) }
                             .padding(.horizontal, Theme.Metric.screenPadding)
                             .padding(.bottom, 24)
                     }
@@ -249,7 +309,11 @@ struct SearchView: View {
                     if scope == .all || scope == .artists {
                         resultSection("Artisti", isVisible: !model.artists.isEmpty) {
                             ForEach(model.artists.prefix(scope == .all ? 4 : model.artists.count)) { artist in
-                                NavigationLink(value: Route.artist(id: artist.id, name: artist.name)) {
+                                Button {
+                                    model.remember(RecentSearchItem(artist: artist))
+                                    leaveSearch()
+                                    navigator.open(.artist(id: artist.id, name: artist.name))
+                                } label: {
                                     ResultRow(
                                         coverArt: artist.coverArt,
                                         title: artist.name,
@@ -267,7 +331,11 @@ struct SearchView: View {
                     if scope == .all || scope == .albums {
                         resultSection("Album", isVisible: !model.albums.isEmpty) {
                             ForEach(model.albums.prefix(scope == .all ? 4 : model.albums.count)) { album in
-                                NavigationLink(value: Route.album(id: album.id, title: album.name)) {
+                                Button {
+                                    model.remember(RecentSearchItem(album: album))
+                                    leaveSearch()
+                                    navigator.open(.album(id: album.id, title: album.name))
+                                } label: {
                                     ResultRow(
                                         coverArt: album.coverArt,
                                         title: album.name,
@@ -282,7 +350,11 @@ struct SearchView: View {
                     if scope == .all || scope == .playlists {
                         resultSection("Playlist", isVisible: !model.playlists.isEmpty) {
                             ForEach(model.playlists.prefix(scope == .all ? 4 : model.playlists.count)) { playlist in
-                                NavigationLink(value: Route.playlist(id: playlist.id, name: playlist.name)) {
+                                Button {
+                                    model.remember(RecentSearchItem(playlist: playlist))
+                                    leaveSearch()
+                                    navigator.open(.playlist(id: playlist.id, name: playlist.name))
+                                } label: {
                                     ResultRow(
                                         coverArt: playlist.coverArt,
                                         title: playlist.name,
@@ -297,7 +369,7 @@ struct SearchView: View {
                 }
             }
             .padding(.top, 6)
-            .padding(.bottom, MainTabView.bottomContentInset)
+            .padding(.bottom, 24)
         }
         .scrollDismissesKeyboard(.immediately)
     }
@@ -323,13 +395,82 @@ struct SearchView: View {
         }
     }
 
+    private func leaveSearch() {
+        isFieldFocused = false
+        isSearching = false
+    }
+
+    private func recordTopResult(_ top: SearchTopResult) {
+        switch top {
+        case .artist(let artist): model.remember(RecentSearchItem(artist: artist))
+        case .album(let album): model.remember(RecentSearchItem(album: album))
+        case .song(let song): model.remember(RecentSearchItem(song: song))
+        }
+        leaveSearch()
+    }
+
     private func playSongs(from index: Int) {
-        model.rememberSearch(model.query)
+        model.remember(RecentSearchItem(song: model.songs[index]))
         player.play(
             songs: model.songs,
             startAt: index,
-            context: PlaybackContext(kind: .search, title: "Risultati per \"\(model.query)\"", id: nil)
+            context: PlaybackContext(kind: .search, title: "\"\(model.query)\" nella ricerca", id: nil)
         )
+    }
+}
+
+/// Riga della cronologia: copertina, titolo, tipo, salva e rimuovi.
+struct RecentSearchRow: View {
+
+    @EnvironmentObject private var library: LibraryStore
+
+    let item: RecentSearchItem
+    let onOpen: () -> Void
+    let onRemove: () -> Void
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Group {
+                if item.kind == .artist {
+                    ArtistAvatar(artistId: item.id, size: Theme.Metric.rowArtwork)
+                } else {
+                    Artwork(
+                        coverArt: item.coverArt,
+                        size: Theme.Metric.rowArtwork,
+                        placeholderSymbol: item.kind.placeholderSymbol
+                    )
+                }
+            }
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(item.title)
+                    .font(Typography.rowTitle)
+                    .foregroundStyle(Theme.Color.textPrimary)
+                    .lineLimit(1)
+                Text(item.subtitle)
+                    .font(Typography.subtitle)
+                    .foregroundStyle(Theme.Color.textSecondary)
+                    .lineLimit(1)
+            }
+
+            Spacer(minLength: 8)
+
+            Button {
+                onRemove()
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 14))
+                    .foregroundStyle(Theme.Color.textSecondary)
+                    .frame(width: 34, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Rimuovi \(item.title) dalle ricerche recenti")
+        }
+        .padding(.horizontal, Theme.Metric.screenPadding)
+        .padding(.vertical, 5)
+        .contentShape(Rectangle())
+        .onTapGesture(perform: onOpen)
     }
 }
 
@@ -414,11 +555,17 @@ struct BrowseTile: View {
 struct TopResultCard: View {
 
     @EnvironmentObject private var player: PlayerEngine
+    @EnvironmentObject private var navigator: Navigator
 
     let result: SearchTopResult
+    /// Chiamata prima di aprire, per registrare la voce fra le ricerche recenti.
+    var onOpen: () -> Void = {}
 
     var body: some View {
-        NavigationLink(value: route) {
+        Button {
+            onOpen()
+            navigator.open(route)
+        } label: {
             VStack(alignment: .leading, spacing: 12) {
                 Group {
                     if case .artist(let artist) = result {

@@ -13,17 +13,20 @@ final class SearchViewModel: ObservableObject {
     @Published private(set) var isSearching = false
     @Published private(set) var hasSearched = false
 
-    /// Ultime ricerche, mostrate quando il campo è vuoto.
-    @Published private(set) var recentSearches: [String] = []
+    /// Ultimi contenuti aperti dalla ricerca, mostrati quando il campo è vuoto.
+    @Published private(set) var recentItems: [RecentSearchItem] = []
 
     var client: SubsonicClient?
 
     private var searchTask: Task<Void, Never>?
     private var allPlaylists: [Playlist] = []
-    private static let recentKey = "recentSearches"
+    private static let recentKey = "recentSearchItems"
 
     init() {
-        recentSearches = UserDefaults.standard.stringArray(forKey: Self.recentKey) ?? []
+        if let data = UserDefaults.standard.data(forKey: Self.recentKey),
+           let stored = try? JSONDecoder().decode([RecentSearchItem].self, from: data) {
+            recentItems = stored
+        }
     }
 
     var hasResults: Bool {
@@ -108,23 +111,27 @@ final class SearchViewModel: ObservableObject {
 
     // MARK: Cronologia
 
-    func rememberSearch(_ text: String) {
-        let trimmed = text.trimmingCharacters(in: .whitespaces)
-        guard !trimmed.isEmpty else { return }
-        var updated = recentSearches.filter { $0.caseInsensitiveCompare(trimmed) != .orderedSame }
-        updated.insert(trimmed, at: 0)
-        recentSearches = Array(updated.prefix(12))
-        UserDefaults.standard.set(recentSearches, forKey: Self.recentKey)
+    /// Registra un contenuto aperto dalla ricerca, in cima e senza doppioni.
+    func remember(_ item: RecentSearchItem) {
+        var updated = recentItems.filter { !($0.id == item.id && $0.kind == item.kind) }
+        updated.insert(item, at: 0)
+        recentItems = Array(updated.prefix(20))
+        persistRecents()
     }
 
-    func removeRecentSearch(_ text: String) {
-        recentSearches.removeAll { $0 == text }
-        UserDefaults.standard.set(recentSearches, forKey: Self.recentKey)
+    func removeRecent(_ item: RecentSearchItem) {
+        recentItems.removeAll { $0.id == item.id && $0.kind == item.kind }
+        persistRecents()
     }
 
-    func clearRecentSearches() {
-        recentSearches = []
+    func clearRecents() {
+        recentItems = []
         UserDefaults.standard.removeObject(forKey: Self.recentKey)
+    }
+
+    private func persistRecents() {
+        guard let data = try? JSONEncoder().encode(recentItems) else { return }
+        UserDefaults.standard.set(data, forKey: Self.recentKey)
     }
 }
 

@@ -326,9 +326,15 @@ final class SubsonicClient: @unchecked Sendable {
         )
     }
 
-    func renamePlaylist(_ playlistId: String, to name: String, comment: String? = nil) async throws {
+    func renamePlaylist(
+        _ playlistId: String,
+        to name: String,
+        comment: String? = nil,
+        isPublic: Bool? = nil
+    ) async throws {
         var parameters = ["playlistId": playlistId, "name": name]
         if let comment { parameters["comment"] = comment }
+        if let isPublic { parameters["public"] = isPublic ? "true" : "false" }
         _ = try await request("updatePlaylist", parameters: parameters, as: EmptyPayload.self)
     }
 

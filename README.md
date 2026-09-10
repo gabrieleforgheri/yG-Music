@@ -69,8 +69,9 @@ Scripts/         build_ipa.sh
 - **Riproduzione** — coda riordinabile, shuffle, ripetizione, testi
   sincronizzati, controlli da schermata di blocco, riproduzione in background,
   AirPlay
-- **Offline** — scaricamento di album, playlist e preferiti; i brani scaricati
-  vengono letti da disco
+- **Offline** — scaricamento di album, playlist e preferiti, con copertine e
+  dati salvati accanto ai file: senza server l'app parte lo stesso e mostra solo
+  quello che è già sul telefono
 
 ## Sezioni adattate
 
@@ -97,6 +98,7 @@ dall'ambiente di lancio, e aprire direttamente una pagina:
 | `NAVIFY_ROUTE` | `album:<id>`, `artist:<id>`, `playlist:<id>`, `genre:<nome>`, `liked`, `settings` |
 | `NAVIFY_PLAY` | `<idAlbum>` oppure `<idAlbum>:full` |
 | `NAVIFY_QUEUE` | `1` per aprire subito la coda |
+| `NAVIFY_UI` | `menu`, `create`, `search` |
 
 Questi agganci sono racchiusi in `#if DEBUG` e non finiscono nella build
 Release: verificabile con `strings` sul binario impacchettato.

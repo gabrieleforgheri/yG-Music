@@ -9,6 +9,8 @@ struct QueueView: View {
     @Environment(\.dismiss) private var dismiss
 
     @State private var isTimerPresented = false
+    /// Come nell'originale la coda si apre a metà schermo e si tira su per allargarla.
+    @State private var detent: PresentationDetent = .fraction(0.55)
 
     private var upcoming: [Song] {
         guard player.queue.indices.contains(player.currentIndex + 1) else { return [] }
@@ -28,7 +30,7 @@ struct QueueView: View {
 
             bottomBar
         }
-        .presentationDetents([.large])
+        .presentationDetents([.fraction(0.55), .large], selection: $detent)
         .presentationDragIndicator(.visible)
         .presentationBackground(Theme.Color.surface)
         .presentationCornerRadius(14)
@@ -209,7 +211,17 @@ struct QueueView: View {
             }
         }
         .padding(.horizontal, Theme.Metric.screenPadding)
+        .padding(.top, 10)
         .padding(.bottom, 10)
+        // Fondo pieno: senza, le righe della coda si vedrebbero dietro i pulsanti.
+        .background(
+            LinearGradient(
+                colors: [Theme.Color.surface.opacity(0), Theme.Color.surface, Theme.Color.surface],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            .ignoresSafeArea(edges: .bottom)
+        )
     }
 }
 

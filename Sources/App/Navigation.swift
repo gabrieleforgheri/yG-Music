@@ -14,6 +14,9 @@ enum Route: Hashable {
     case albumCollection(title: String, type: String, genre: String?)
     case mix(Mix)
     case settings
+    case listeningStats
+    case recentlyPlayed
+    case downloads
 }
 
 extension View {
@@ -43,6 +46,12 @@ extension View {
                 MixView(mix: mix)
             case .settings:
                 SettingsView()
+            case .listeningStats:
+                ListeningStatsView()
+            case .recentlyPlayed:
+                AlbumCollectionView(title: "Ascoltati di recente", listType: "recent", genre: nil)
+            case .downloads:
+                DownloadsView()
             }
         }
     }

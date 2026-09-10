@@ -9,6 +9,7 @@ struct LibraryView: View {
     @EnvironmentObject private var player: PlayerEngine
     @EnvironmentObject private var downloads: DownloadManager
     @EnvironmentObject private var connectivity: Connectivity
+    @EnvironmentObject private var navigator: Navigator
 
     @State private var filter: LibraryFilter = .all
     @State private var sort: LibrarySort = .recent
@@ -80,9 +81,12 @@ struct LibraryView: View {
 
     private var header: some View {
         HStack(spacing: 12) {
-            NavigationLink(value: Route.settings) {
+            Button {
+                navigator.isSideMenuOpen = true
+            } label: {
                 ProfileAvatar(name: session.username, size: 32)
             }
+            .buttonStyle(.plain)
             .accessibilityLabel("Profilo e impostazioni")
 
             Text("La tua libreria")

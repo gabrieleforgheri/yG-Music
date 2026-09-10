@@ -19,81 +19,69 @@ struct SongActionSheet: View {
     @State private var isChoosingPlaylist = false
 
     var body: some View {
-        NavigationStack {
-            ZStack {
-                Theme.Color.base.ignoresSafeArea()
+        ZStack {
+            Theme.Color.base.ignoresSafeArea()
 
-                ScrollView {
-                    VStack(spacing: 0) {
-                        header
+            ScrollView {
+                VStack(spacing: 0) {
+                    header
 
-                        Divider()
-                            .overlay(Theme.Color.divider)
-                            .padding(.horizontal, Theme.Metric.screenPadding)
-                            .padding(.bottom, 8)
+                    Divider()
+                        .overlay(Theme.Color.divider)
+                        .padding(.horizontal, Theme.Metric.screenPadding)
+                        .padding(.bottom, 8)
 
-                        ActionRow(
-                            symbol: library.isLiked(song) ? "heart.fill" : "heart",
-                            title: library.isLiked(song)
-                                ? "Rimuovi dai brani che ti piacciono"
-                                : "Aggiungi ai brani che ti piacciono",
-                            tint: library.isLiked(song) ? Theme.Color.accent : Theme.Color.textPrimary
-                        ) {
-                            library.toggleLike(song: song)
-                        }
+                    ActionRow(
+                        symbol: library.isLiked(song) ? "heart.fill" : "heart",
+                        title: library.isLiked(song)
+                            ? "Rimuovi dai brani che ti piacciono"
+                            : "Aggiungi ai brani che ti piacciono",
+                        tint: library.isLiked(song) ? Theme.Color.accent : Theme.Color.textPrimary
+                    ) {
+                        library.toggleLike(song: song)
+                    }
 
-                        ActionRow(symbol: "plus.circle", title: "Aggiungi a una playlist") {
-                            isChoosingPlaylist = true
-                        }
+                    ActionRow(symbol: "plus.circle", title: "Aggiungi a una playlist") {
+                        isChoosingPlaylist = true
+                    }
 
-                        ActionRow(symbol: "text.line.first.and.arrowtriangle.forward", title: "Riproduci dopo") {
-                            player.playNext([song])
-                            dismiss()
-                        }
+                    ActionRow(symbol: "text.line.first.and.arrowtriangle.forward", title: "Riproduci dopo") {
+                        player.playNext([song])
+                        dismiss()
+                    }
 
-                        ActionRow(symbol: "list.bullet", title: "Aggiungi alla coda") {
-                            player.addToQueue([song])
-                            dismiss()
-                        }
+                    ActionRow(symbol: "list.bullet", title: "Aggiungi alla coda") {
+                        player.addToQueue([song])
+                        dismiss()
+                    }
 
-                        ActionRow(symbol: "dot.radiowaves.left.and.right", title: "Vai alla radio del brano") {
-                            startRadio()
-                        }
+                    ActionRow(symbol: "dot.radiowaves.left.and.right", title: "Vai alla radio del brano") {
+                        startRadio()
+                    }
 
-                        // Queste voci portano alla pagina vera, a schermo intero:
-                        // il menu si chiude e la destinazione viene aperta dalla
-                        // struttura principale, non dentro il foglio.
-                        if let artistId = song.artistId, let artist = song.artist, !artistId.isEmpty {
-                            ActionRow(symbol: "person", title: "Vai all'artista") {
-                                open(.artist(id: artistId, name: artist))
-                            }
-                        }
-
-                        if let albumId = song.albumId, let album = song.album, !albumId.isEmpty {
-                            ActionRow(symbol: "square.stack", title: "Vai all'album") {
-                                open(.album(id: albumId, title: album))
-                            }
-                        }
-
-                        ActionRow(symbol: "info.circle", title: "Mostra crediti") {
-                            // I crediti disponibili sono già tutti nell'intestazione del menu.
+                    // Queste voci portano alla pagina vera, a schermo intero:
+                    // il menu si chiude e la destinazione viene aperta dalla
+                    // struttura principale, non dentro il foglio.
+                    if let artistId = song.artistId, let artist = song.artist, !artistId.isEmpty {
+                        ActionRow(symbol: "person", title: "Vai all'artista") {
+                            open(.artist(id: artistId, name: artist))
                         }
                     }
-                    .padding(.bottom, 32)
+
+                    if let albumId = song.albumId, let album = song.album, !albumId.isEmpty {
+                        ActionRow(symbol: "square.stack", title: "Vai all'album") {
+                            open(.album(id: albumId, title: album))
+                        }
+                    }
                 }
+                .padding(.top, 6)
+                .padding(.bottom, 32)
             }
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("Chiudi") { dismiss() }
-                        .font(Typography.button)
-                        .foregroundStyle(Theme.Color.textPrimary)
-                }
-            }
-            .toolbarBackground(Theme.Color.base, for: .navigationBar)
         }
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
         .presentationBackground(Theme.Color.base)
+        .presentationCornerRadius(14)
         .sheet(isPresented: $isChoosingPlaylist) {
             PlaylistPickerSheet(songIds: [song.id])
         }

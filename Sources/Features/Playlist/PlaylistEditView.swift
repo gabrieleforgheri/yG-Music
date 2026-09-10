@@ -133,7 +133,8 @@ struct PlaylistEditView: View {
     }
 }
 
-/// Foglio "Nome e dettagli": rinomina la playlist e ne cambia la descrizione.
+/// Foglio "Nome e dettagli": rinomina la playlist, ne cambia la descrizione,
+/// la rende privata o la elimina. Arriva dal basso come nell'originale.
 struct PlaylistDetailsSheet: View {
 
     @EnvironmentObject private var session: AppSession
@@ -142,63 +143,108 @@ struct PlaylistDetailsSheet: View {
     let playlistId: String
     let name: String
     let comment: String
+    let coverArt: String?
+    let isPublic: Bool
+    let onDelete: () async -> Void
     let onFinish: () async -> Void
 
     @State private var draftName = ""
     @State private var draftComment = ""
+    @State private var draftPublic = false
     @State private var isSaving = false
+    @State private var isConfirmingDelete = false
 
     var body: some View {
-        NavigationStack {
-            ZStack {
-                Theme.Color.base.ignoresSafeArea()
+        ZStack {
+            Theme.Color.base.ignoresSafeArea()
 
-                VStack(alignment: .leading, spacing: 22) {
-                    field(label: "Nome", text: $draftName, placeholder: "Nome della playlist")
-                    field(label: "Descrizione", text: $draftComment, placeholder: "Aggiungi una descrizione")
-                    Spacer(minLength: 0)
+            VStack(alignment: .leading, spacing: 0) {
+                header
+
+                HStack(alignment: .top, spacing: 14) {
+                    Artwork(coverArt: coverArt, size: 108, placeholderSymbol: "music.note.list")
+
+                    VStack(spacing: 10) {
+                        field(text: $draftName, placeholder: "Nome della playlist", height: 44)
+                        field(text: $draftComment, placeholder: "Aggiungi una descrizione", height: 74)
+                    }
                 }
                 .padding(.horizontal, Theme.Metric.screenPadding)
-                .padding(.top, 24)
-            }
-            .navigationTitle("Nome e dettagli")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button("Annulla") { dismiss() }
-                        .font(Typography.button)
-                        .foregroundStyle(Theme.Color.textPrimary)
+                .padding(.top, 18)
+                .padding(.bottom, 22)
+
+                ActionRow(
+                    symbol: draftPublic ? "lock" : "lock.open",
+                    title: draftPublic ? "Rendi privata" : "Rendi pubblica"
+                ) {
+                    draftPublic.toggle()
                 }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("Salva") { save() }
-                        .font(Typography.button)
-                        .foregroundStyle(Theme.Color.accent)
-                        .disabled(isSaving || draftName.trimmingCharacters(in: .whitespaces).isEmpty)
+
+                ActionRow(symbol: "trash", title: "Elimina playlist") {
+                    isConfirmingDelete = true
                 }
+
+                Spacer(minLength: 0)
             }
-            .toolbarBackground(Theme.Color.base, for: .navigationBar)
-            .toolbarBackground(.visible, for: .navigationBar)
+
+            if isSaving {
+                Color.black.opacity(0.35).ignoresSafeArea()
+                ProgressView().tint(Theme.Color.textPrimary)
+            }
         }
-        .presentationDetents([.medium])
+        .presentationDetents([.height(430)])
+        .presentationDragIndicator(.visible)
         .presentationBackground(Theme.Color.base)
+        .presentationCornerRadius(14)
         .onAppear {
             draftName = name
             draftComment = comment
+            draftPublic = isPublic
+        }
+        .alert("Eliminare la playlist?", isPresented: $isConfirmingDelete) {
+            Button("Annulla", role: .cancel) {}
+            Button("Elimina", role: .destructive) {
+                Task {
+                    dismiss()
+                    await onDelete()
+                }
+            }
+        } message: {
+            Text("L'operazione non si può annullare.")
         }
     }
 
-    private func field(label: String, text: Binding<String>, placeholder: String) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(label)
-                .font(Typography.cardTitle)
-                .foregroundStyle(Theme.Color.textSecondary)
-            TextField("", text: text, prompt: Text(placeholder).foregroundStyle(Theme.Color.textTertiary))
-                .font(Typography.rowTitle)
+    private var header: some View {
+        HStack {
+            Button("Annulla") { dismiss() }
+                .font(.system(size: 15))
                 .foregroundStyle(Theme.Color.textPrimary)
-                .padding(.horizontal, 14)
-                .frame(height: 48)
-                .background(RoundedRectangle(cornerRadius: 4).fill(Theme.Color.field))
+
+            Spacer()
+
+            Text("Nome e dettagli")
+                .font(.system(size: 16, weight: .bold))
+                .foregroundStyle(Theme.Color.textPrimary)
+
+            Spacer()
+
+            Button("Salva") { save() }
+                .font(.system(size: 15, weight: .bold))
+                .foregroundStyle(Theme.Color.accent)
+                .disabled(isSaving || draftName.trimmingCharacters(in: .whitespaces).isEmpty)
         }
+        .padding(.horizontal, Theme.Metric.screenPadding)
+        .padding(.top, 14)
+    }
+
+    private func field(text: Binding<String>, placeholder: String, height: CGFloat) -> some View {
+        TextField("", text: text, prompt: Text(placeholder).foregroundStyle(Theme.Color.textTertiary), axis: .vertical)
+            .font(Typography.rowTitle)
+            .foregroundStyle(Theme.Color.textPrimary)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
+            .frame(height: height, alignment: .top)
+            .background(RoundedRectangle(cornerRadius: 4).fill(Theme.Color.field))
     }
 
     private func save() {
@@ -208,7 +254,12 @@ struct PlaylistDetailsSheet: View {
 
         isSaving = true
         Task {
-            try? await client.renamePlaylist(playlistId, to: chosenName, comment: draftComment)
+            try? await client.renamePlaylist(
+                playlistId,
+                to: chosenName,
+                comment: draftComment,
+                isPublic: draftPublic
+            )
             await onFinish()
             isSaving = false
             dismiss()

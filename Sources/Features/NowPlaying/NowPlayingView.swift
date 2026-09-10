@@ -27,8 +27,9 @@ struct NowPlayingView: View {
             if let song {
                 VStack(spacing: 0) {
                     topBar(for: song)
+                        .padding(.bottom, 4)
 
-                    Spacer(minLength: 12)
+                    Spacer(minLength: 8)
 
                     Artwork(
                         coverArt: song.coverArt,
@@ -48,18 +49,17 @@ struct NowPlayingView: View {
                         .padding(.bottom, 14)
 
                     transportControls
-                        .padding(.bottom, 26)
+                        .padding(.bottom, 18)
 
                     bottomBar
 
-                    if lyrics != nil || player.queue.count > player.currentIndex + 1 {
-                        upNextTeaser
-                            .padding(.top, 24)
-                    }
+                    bottomCard
+                        .padding(.top, 14)
 
                     Spacer(minLength: 0)
                 }
                 .padding(.horizontal, 24)
+                .padding(.top, 4)
                 .padding(.bottom, 12)
             } else {
                 // Se la coda si svuota mentre la schermata è aperta, si torna indietro.
@@ -89,8 +89,11 @@ struct NowPlayingView: View {
         }
     }
 
+    /// La copertina si adatta anche all'altezza: con l'anteprima del testo in fondo
+    /// una copertina a tutta larghezza non lascerebbe spazio ai comandi.
     private var artworkSize: CGFloat {
-        UIScreen.main.bounds.width - 48
+        let screen = UIScreen.main.bounds
+        return min(screen.width - 48, screen.height * 0.32)
     }
 
     /// Sfondo sfumato dal colore della copertina al nero.
@@ -343,17 +346,6 @@ struct NowPlayingView: View {
 
             Spacer()
 
-            if lyrics != nil {
-                Button { isLyricsPresented = true } label: {
-                    Image(systemName: "quote.bubble")
-                        .font(.system(size: 16))
-                        .foregroundStyle(Theme.Color.textSecondary)
-                        .frame(width: 44, height: 44)
-                }
-                .buttonStyle(PressableButtonStyle())
-                .accessibilityLabel("Mostra il testo")
-            }
-
             Button { isQueuePresented = true } label: {
                 Image(systemName: "list.bullet")
                     .font(.system(size: 16))
@@ -363,6 +355,29 @@ struct NowPlayingView: View {
             .buttonStyle(PressableButtonStyle())
             .accessibilityLabel("Mostra la coda")
         }
+    }
+
+    /// In fondo compare l'anteprima del testo quando il brano ne ha uno,
+    /// altrimenti il brano successivo, come nell'originale.
+    @ViewBuilder
+    private var bottomCard: some View {
+        if let lyrics, !previewLines.isEmpty {
+            LyricsPreviewCard(lyric: lyrics, tint: tint, lines: previewLines) {
+                isLyricsPresented = true
+            }
+        } else {
+            upNextTeaser
+        }
+    }
+
+    /// Righe da mostrare nell'anteprima: quella in corso e le due successive.
+    private var previewLines: [String] {
+        guard let lyrics, let all = lyrics.line, !all.isEmpty else { return [] }
+        let milliseconds = Int(player.elapsed * 1000)
+        let current = all.lastIndex { ($0.start ?? 0) <= milliseconds } ?? 0
+        return all[current...]
+            .prefix(2)
+            .map { $0.value.isEmpty ? "♪" : $0.value }
     }
 
     /// Anteprima del brano successivo, toccabile per aprire la coda.
