@@ -75,26 +75,18 @@ struct SongRow: View {
             Spacer(minLength: 8)
 
             if showsSaveButton {
-                Button {
-                    if library.isLiked(song) {
-                        // Un brano già salvato apre l'elenco delle playlist che lo contengono.
-                        onSavedTapped?(song)
-                    } else {
-                        library.toggleLike(song: song)
-                    }
-                } label: {
-                    Image(systemName: library.isLiked(song) ? "checkmark.circle.fill" : "plus.circle")
-                        .font(.system(size: 21))
-                        .foregroundStyle(library.isLiked(song) ? Theme.Color.accent : Theme.Color.textSecondary)
-                        .frame(width: 34, height: 44)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(library.isLiked(song) ? "Salvato: mostra le playlist" : "Aggiungi ai brani che ti piacciono")
+                SaveToggleButton(
+                    isSaved: library.isLiked(song),
+                    size: 21,
+                    onSave: { library.toggleLike(song: song) },
+                    // Un brano già salvato apre l'elenco delle playlist che lo contengono.
+                    onOpenSaved: { onSavedTapped?(song) }
+                )
             }
 
             if showsMenu {
                 Button {
+                    Haptics.tap()
                     onMenu?()
                 } label: {
                     Image(systemName: "ellipsis")

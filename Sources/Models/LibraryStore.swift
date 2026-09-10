@@ -67,6 +67,7 @@ final class LibraryStore: ObservableObject {
                 }
             } catch {
                 applyLike(wasLiked, to: song)
+                Haptics.warning()
                 errorMessage = "Non è stato possibile aggiornare i preferiti."
             }
         }

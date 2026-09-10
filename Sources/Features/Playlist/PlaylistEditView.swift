@@ -60,8 +60,10 @@ struct PlaylistEditView: View {
                         draft.move(fromOffsets: source, toOffset: destination)
                     }
                     .onDelete { offsets in
+                        Haptics.impact()
                         draft.remove(atOffsets: offsets)
                     }
+                    .background(ReorderFeedback().frame(width: 0, height: 0))
                 }
                 .listStyle(.plain)
                 .scrollContentBackground(.hidden)
@@ -89,7 +91,10 @@ struct PlaylistEditView: View {
                         .foregroundStyle(Theme.Color.textPrimary)
                 }
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("Fine") { save() }
+                    Button("Fine") {
+                        Haptics.impact()
+                        save()
+                    }
                         .font(Typography.button)
                         .foregroundStyle(Theme.Color.accent)
                         .disabled(isSaving)

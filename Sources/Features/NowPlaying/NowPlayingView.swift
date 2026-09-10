@@ -240,21 +240,12 @@ struct NowPlayingView: View {
 
             Spacer(minLength: 0)
 
-            Button {
-                if library.isLiked(song) {
-                    savedInTarget = song
-                } else {
-                    library.toggleLike(song: song)
-                }
-            } label: {
-                Image(systemName: library.isLiked(song) ? "checkmark.circle.fill" : "plus.circle")
-                    .font(.system(size: 26))
-                    .foregroundStyle(library.isLiked(song) ? Theme.Color.accent : Theme.Color.textPrimary)
-                    .frame(width: 40, height: 40)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(PressableButtonStyle())
-            .accessibilityLabel(library.isLiked(song) ? "Salvato: mostra le playlist" : "Aggiungi ai preferiti")
+            SaveToggleButton(
+                isSaved: library.isLiked(song),
+                size: 26,
+                onSave: { library.toggleLike(song: song) },
+                onOpenSaved: { savedInTarget = song }
+            )
         }
     }
 
@@ -293,6 +284,7 @@ struct NowPlayingView: View {
     private var transportControls: some View {
         HStack {
             Button {
+                Haptics.change()
                 player.shuffleEnabled.toggle()
             } label: {
                 ZStack {
@@ -313,7 +305,7 @@ struct NowPlayingView: View {
 
             Spacer()
 
-            Button { player.previous() } label: {
+            Button { Haptics.tap(); player.previous() } label: {
                 Image(systemName: "backward.end.fill")
                     .font(.system(size: 26))
                     .foregroundStyle(Theme.Color.textPrimary)
@@ -324,7 +316,7 @@ struct NowPlayingView: View {
 
             Spacer()
 
-            Button { player.togglePlayPause() } label: {
+            Button { Haptics.impact(); player.togglePlayPause() } label: {
                 ZStack {
                     Circle().fill(Theme.Color.textPrimary)
                     if player.isBuffering {
@@ -343,7 +335,7 @@ struct NowPlayingView: View {
 
             Spacer()
 
-            Button { player.next() } label: {
+            Button { Haptics.tap(); player.next() } label: {
                 Image(systemName: "forward.end.fill")
                     .font(.system(size: 26))
                     .foregroundStyle(player.canSkipForward ? Theme.Color.textPrimary : Theme.Color.textPrimary.opacity(0.4))
@@ -355,7 +347,7 @@ struct NowPlayingView: View {
 
             Spacer()
 
-            Button { isTimerPresented = true } label: {
+            Button { Haptics.tap(); isTimerPresented = true } label: {
                 ZStack {
                     Image(systemName: "timer")
                         .font(.system(size: 20))
@@ -382,7 +374,7 @@ struct NowPlayingView: View {
 
             Spacer()
 
-            Button { isQueuePresented = true } label: {
+            Button { Haptics.tap(); isQueuePresented = true } label: {
                 Image(systemName: "list.bullet")
                     .font(.system(size: 17))
                     .foregroundStyle(Theme.Color.textPrimary)
@@ -411,19 +403,12 @@ struct NowPlayingView: View {
 
             Spacer(minLength: 0)
 
-            Button {
-                if library.isLiked(song) {
-                    savedInTarget = song
-                } else {
-                    library.toggleLike(song: song)
-                }
-            } label: {
-                Image(systemName: library.isLiked(song) ? "checkmark.circle.fill" : "plus.circle")
-                    .font(.system(size: 24))
-                    .foregroundStyle(library.isLiked(song) ? Theme.Color.accent : Theme.Color.textPrimary)
-            }
-            .buttonStyle(PressableButtonStyle())
-            .accessibilityLabel(library.isLiked(song) ? "Salvato: mostra le playlist" : "Aggiungi ai preferiti")
+            SaveToggleButton(
+                isSaved: library.isLiked(song),
+                size: 24,
+                onSave: { library.toggleLike(song: song) },
+                onOpenSaved: { savedInTarget = song }
+            )
 
             Button {
                 player.togglePlayPause()

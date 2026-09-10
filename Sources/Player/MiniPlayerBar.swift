@@ -51,23 +51,15 @@ struct MiniPlayerBar: View {
                 .frame(width: 28, height: 28)
                 .accessibilityLabel("Scegli dispositivo di riproduzione")
 
-            Button {
-                if library.isLiked(song) {
-                    onSavedTapped(song)
-                } else {
-                    library.toggleLike(song: song)
-                }
-            } label: {
-                Image(systemName: library.isLiked(song) ? "checkmark.circle.fill" : "plus.circle")
-                    .font(.system(size: 21))
-                    .foregroundStyle(library.isLiked(song) ? Theme.Color.accent : Theme.Color.textPrimary)
-                    .frame(width: 30, height: 30)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(library.isLiked(song) ? "Salvato: mostra le playlist" : "Aggiungi ai brani che ti piacciono")
+            SaveToggleButton(
+                isSaved: library.isLiked(song),
+                size: 21,
+                onSave: { library.toggleLike(song: song) },
+                onOpenSaved: { onSavedTapped(song) }
+            )
 
             Button {
+                Haptics.impact()
                 player.togglePlayPause()
             } label: {
                 Group {

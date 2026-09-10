@@ -60,11 +60,15 @@ struct QueueView: View {
                             song: song,
                             style: .queue,
                             showsMenu: false,
-                            onTap: { player.jump(to: queueIndex(forUpcoming: offset)) }
+                            onTap: {
+                                Haptics.tap()
+                                player.jump(to: queueIndex(forUpcoming: offset))
+                            }
                         )
                         .deleteDisabled(!isEditing)
                         .swipeActions(edge: .trailing) {
                             Button(role: .destructive) {
+                                Haptics.impact()
                                 player.removeFromQueue(at: IndexSet(integer: queueIndex(forUpcoming: offset)))
                             } label: {
                                 Label("Rimuovi", systemImage: "minus.circle")
@@ -86,6 +90,7 @@ struct QueueView: View {
                             to: base + destination
                         )
                     }
+                    .background(ReorderFeedback().frame(width: 0, height: 0))
                 } header: {
                     sourceLabel
                 }
@@ -126,6 +131,7 @@ struct QueueView: View {
             Spacer(minLength: 8)
 
             Button {
+                Haptics.tap()
                 withAnimation(Theme.Motion.control) { isEditing.toggle() }
             } label: {
                 Text(isEditing ? "Fine" : "Modifica")
@@ -183,6 +189,7 @@ struct QueueView: View {
             Spacer(minLength: 8)
 
             Button {
+                Haptics.impact()
                 player.togglePlayPause()
             } label: {
                 ZStack {
@@ -219,6 +226,7 @@ struct QueueView: View {
                 title: "Casuale",
                 isActive: player.shuffleEnabled
             ) {
+                Haptics.change()
                 player.shuffleEnabled.toggle()
             }
 
@@ -227,6 +235,7 @@ struct QueueView: View {
                 title: repeatTitle,
                 isActive: player.repeatMode != .off
             ) {
+                Haptics.change()
                 player.cycleRepeatMode()
             }
 
@@ -235,6 +244,7 @@ struct QueueView: View {
                 title: player.sleepTimer.map(\.title) ?? "Timer",
                 isActive: player.sleepTimer != nil
             ) {
+                Haptics.tap()
                 isTimerPresented = true
             }
         }

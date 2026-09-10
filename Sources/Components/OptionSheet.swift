@@ -25,6 +25,7 @@ struct OptionSheet<Option: Identifiable & Equatable>: View {
 
                 ForEach(options) { option in
                     Button {
+                        Haptics.change()
                         selection = option
                         dismiss()
                     } label: {

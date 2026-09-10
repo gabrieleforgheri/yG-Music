@@ -158,7 +158,12 @@ final class DownloadManager: ObservableObject {
             } else {
                 let complete = tracks.allSatisfy { songs[$0.id] != nil }
                 collectionStates[collection.id] = complete ? .completed : .none
-                if !complete { removeRecord(collection.id) }
+                if complete {
+                    Haptics.success()
+                } else {
+                    removeRecord(collection.id)
+                    Haptics.warning()
+                }
             }
             saveIndex()
             recomputeUsedBytes()
@@ -370,7 +375,10 @@ struct DownloadButton: View {
     var action: () -> Void
 
     var body: some View {
-        Button(action: action) {
+        Button {
+            Haptics.impact()
+            action()
+        } label: {
             ZStack {
                 switch state {
                 case .none:

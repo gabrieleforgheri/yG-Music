@@ -111,7 +111,10 @@ struct PrimaryPlayButton: View {
     var action: () -> Void
 
     var body: some View {
-        Button(action: action) {
+        Button {
+            Haptics.impact()
+            action()
+        } label: {
             ZStack {
                 Circle().fill(Theme.Color.accentBright)
                 Image(systemName: isPlaying ? "pause.fill" : "play.fill")
@@ -137,7 +140,10 @@ struct IconButton: View {
     var action: () -> Void
 
     var body: some View {
-        Button(action: action) {
+        Button {
+            Haptics.tap()
+            action()
+        } label: {
             Image(systemName: systemName)
                 .font(.system(size: size))
                 .foregroundStyle(tint)
@@ -168,7 +174,10 @@ struct PillButton: View {
     var action: () -> Void
 
     var body: some View {
-        Button(action: action) {
+        Button {
+            Haptics.tap()
+            action()
+        } label: {
             Text(title)
                 .font(Typography.button)
                 .foregroundStyle(isActive ? .black : Theme.Color.textPrimary)
@@ -197,7 +206,10 @@ struct FilterChip: View {
     var action: () -> Void
 
     var body: some View {
-        Button(action: action) {
+        Button {
+            Haptics.change()
+            action()
+        } label: {
             Text(title)
                 .font(Typography.subtitle)
                 .foregroundStyle(isSelected ? .black : Theme.Color.textPrimary)

@@ -81,6 +81,7 @@ struct SavedInSheet: View {
     /// I brani preferiti sono la prima voce, come nell'originale.
     private var likedRow: some View {
         Button {
+            Haptics.impact()
             library.toggleLike(song: song)
         } label: {
             HStack(spacing: 12) {
@@ -106,6 +107,7 @@ struct SavedInSheet: View {
 
     private func playlistRow(_ playlist: Playlist) -> some View {
         Button {
+            Haptics.impact()
             toggle(playlist)
         } label: {
             HStack(spacing: 12) {

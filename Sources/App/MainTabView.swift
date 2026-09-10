@@ -257,10 +257,13 @@ struct NavifyTabBar: View {
             ForEach(AppTab.allCases) { tab in
                 Button {
                     if tab.isAction {
+                        Haptics.impact()
                         onAction()
                     } else if tab == selected {
+                        Haptics.tap()
                         onReselect(tab)
                     } else {
+                        Haptics.change()
                         selected = tab
                     }
                 } label: {

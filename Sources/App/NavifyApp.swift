@@ -12,6 +12,7 @@ struct NavifyApp: App {
 
     init() {
         AppAppearance.apply()
+        Haptics.prepareAll()
     }
 
     var body: some Scene {
