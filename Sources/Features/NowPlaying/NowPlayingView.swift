@@ -28,6 +28,9 @@ struct NowPlayingView: View {
 
     private var song: Song? { player.currentSong }
 
+    /// Riferimento in fondo alla pagina, usato per lo scorrimento programmato.
+    private static let bottomAnchor = "nowPlayingBottom"
+
     /// Vero quando la pagina è stata scorsa oltre il lettore: la barra in alto
     /// diventa compatta con titolo, artista e comandi.
     private var isScrolledPastPlayer: Bool { scrollOffset > 120 }
@@ -38,19 +41,30 @@ struct NowPlayingView: View {
                 background
 
                 if let song {
-                    ScrollView(showsIndicators: false) {
-                        VStack(spacing: 12) {
-                            playerPage(for: song, height: proxy.size.height)
-                            if let lyrics {
-                                LyricsCard(lyric: lyrics, tint: tint, elapsed: player.elapsed) {
-                                    isLyricsPresented = true
+                    ScrollViewReader { scroller in
+                        ScrollView(showsIndicators: false) {
+                            VStack(spacing: 12) {
+                                playerPage(for: song, height: proxy.size.height)
+                                if let lyrics {
+                                    LyricsCard(lyric: lyrics, tint: tint, elapsed: player.elapsed) {
+                                        isLyricsPresented = true
+                                    }
+                                    .padding(.horizontal, 12)
                                 }
-                                .padding(.horizontal, 12)
+                                aboutArtist
+                                Color.clear.frame(height: 24).id(Self.bottomAnchor)
                             }
-                            aboutArtist
-                            Color.clear.frame(height: 24)
+                            .background(ScrollOffsetReader(offset: $scrollOffset))
                         }
-                        .background(ScrollOffsetReader(offset: $scrollOffset))
+                        #if DEBUG
+                        .onAppear {
+                            guard DebugAutoLogin.scrollsToBottom else { return }
+                            Task {
+                                try? await Task.sleep(for: .seconds(3))
+                                withAnimation { scroller.scrollTo(Self.bottomAnchor, anchor: .bottom) }
+                            }
+                        }
+                        #endif
                     }
                     .coordinateSpace(name: ScrollOffsetReader.space)
                     // Il trascinamento verso il basso chiude solo dalla cima della pagina.
@@ -426,7 +440,11 @@ struct NowPlayingView: View {
             } label: {
                 VStack(alignment: .leading, spacing: 0) {
                     ZStack(alignment: .topLeading) {
-                        ArtistBanner(url: artistInfo?.largeImageUrl.flatMap(URL.init), tint: tint)
+                        ArtistBanner(
+                            url: artistInfo?.largeImageUrl.flatMap(URL.init)
+                                ?? ArtistImageCache.shared.image(for: artist.id),
+                            tint: tint
+                        )
                             .frame(height: 200)
                             .clipped()
 
@@ -504,6 +522,7 @@ struct NowPlayingView: View {
         if let artistId = song.artistId, !artistId.isEmpty {
             artist = try? await client.artist(id: artistId)
             artistInfo = try? await client.artistInfo(id: artistId)
+            await ArtistImageCache.shared.load(artistId: artistId, client: client)
         } else {
             artist = nil
             artistInfo = nil

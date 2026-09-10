@@ -61,6 +61,11 @@ enum DebugAutoLogin {
         ProcessInfo.processInfo.environment["NAVIFY_UI"]
     }
 
+    /// Scorre in fondo alla riproduzione, per ispezionare le schede sotto.
+    static var scrollsToBottom: Bool {
+        ProcessInfo.processInfo.environment["NAVIFY_SCROLL"] == "1"
+    }
+
     /// Apre subito la ricerca dentro la pagina aperta.
     static var opensFind: Bool {
         ProcessInfo.processInfo.environment["NAVIFY_FIND"] == "1"
