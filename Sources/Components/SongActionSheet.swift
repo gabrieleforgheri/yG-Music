@@ -135,10 +135,7 @@ struct ActionRow: View {
     var action: () -> Void
 
     var body: some View {
-        Button {
-            Haptics.tap()
-            action()
-        } label: {
+        Button(action: action) {
             ActionRowLabel(symbol: symbol, title: title, tint: tint)
         }
         .buttonStyle(.plain)

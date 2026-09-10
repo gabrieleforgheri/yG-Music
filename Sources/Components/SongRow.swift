@@ -86,7 +86,6 @@ struct SongRow: View {
 
             if showsMenu {
                 Button {
-                    Haptics.tap()
                     onMenu?()
                 } label: {
                     Image(systemName: "ellipsis")

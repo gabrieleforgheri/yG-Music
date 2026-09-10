@@ -59,7 +59,6 @@ struct MiniPlayerBar: View {
             )
 
             Button {
-                Haptics.impact()
                 player.togglePlayPause()
             } label: {
                 Group {

@@ -154,25 +154,25 @@ struct NowPlayingView: View {
             Artwork(coverArt: song.coverArt, size: artworkSize, cornerRadius: 6)
                 .shadow(color: .black.opacity(0.45), radius: 22, y: 12)
                 .id(song.id)
-                .padding(.top, height * 0.045)
+                .padding(.top, height * 0.062)
 
             // Lo spazio libero sta tutto qui: titolo e comandi restano ancorati
             // in fondo alla schermata, come nel lettore originale.
             Spacer(minLength: 16)
 
             titleRow(for: song)
-                .padding(.bottom, 18)
+                .padding(.bottom, 10)
 
             progressSection
-                .padding(.bottom, 16)
+                .padding(.bottom, 8)
 
             transportControls
-                .padding(.bottom, 20)
+                .padding(.bottom, 6)
 
             bottomBar
         }
         .padding(.horizontal, 24)
-        .frame(height: max(0, height - 44))
+        .frame(height: max(0, height - 36))
     }
 
     private var artworkSize: CGFloat {
@@ -305,7 +305,7 @@ struct NowPlayingView: View {
 
             Spacer()
 
-            Button { Haptics.tap(); player.previous() } label: {
+            Button { player.previous() } label: {
                 Image(systemName: "backward.end.fill")
                     .font(.system(size: 26))
                     .foregroundStyle(Theme.Color.textPrimary)
@@ -316,7 +316,7 @@ struct NowPlayingView: View {
 
             Spacer()
 
-            Button { Haptics.impact(); player.togglePlayPause() } label: {
+            Button { player.togglePlayPause() } label: {
                 ZStack {
                     Circle().fill(Theme.Color.textPrimary)
                     if player.isBuffering {
@@ -335,7 +335,7 @@ struct NowPlayingView: View {
 
             Spacer()
 
-            Button { Haptics.tap(); player.next() } label: {
+            Button { player.next() } label: {
                 Image(systemName: "forward.end.fill")
                     .font(.system(size: 26))
                     .foregroundStyle(player.canSkipForward ? Theme.Color.textPrimary : Theme.Color.textPrimary.opacity(0.4))
@@ -347,7 +347,7 @@ struct NowPlayingView: View {
 
             Spacer()
 
-            Button { Haptics.tap(); isTimerPresented = true } label: {
+            Button { isTimerPresented = true } label: {
                 ZStack {
                     Image(systemName: "timer")
                         .font(.system(size: 20))
@@ -374,7 +374,7 @@ struct NowPlayingView: View {
 
             Spacer()
 
-            Button { Haptics.tap(); isQueuePresented = true } label: {
+            Button { isQueuePresented = true } label: {
                 Image(systemName: "list.bullet")
                     .font(.system(size: 17))
                     .foregroundStyle(Theme.Color.textPrimary)

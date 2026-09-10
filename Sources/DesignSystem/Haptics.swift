@@ -37,6 +37,18 @@ enum Haptics {
         selection.prepare()
     }
 
+    /// Segno di spunta: due colpi ravvicinati, il secondo più pieno.
+    /// È il "tu-tup" del tratto tirato su un foglio.
+    static func check() {
+        light.impactOccurred(intensity: 0.7)
+        light.prepare()
+        Task {
+            try? await Task.sleep(for: .milliseconds(55))
+            medium.impactOccurred(intensity: 1.0)
+            medium.prepare()
+        }
+    }
+
     /// Operazione andata a buon fine.
     static func success() {
         notification.notificationOccurred(.success)

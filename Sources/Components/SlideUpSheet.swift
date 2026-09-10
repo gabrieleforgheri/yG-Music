@@ -65,7 +65,6 @@ struct SlideUpSheet<SheetContent: View>: View {
         .ignoresSafeArea()
         .presentationBackground(.clear)
         .onAppear {
-            Haptics.tap()
             withAnimation(Theme.Motion.sheet) { isVisible = true }
         }
     }

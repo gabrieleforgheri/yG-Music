@@ -19,10 +19,10 @@ struct SaveToggleButton: View {
     var body: some View {
         Button {
             if isSaved {
-                Haptics.tap()
+                // Aprire l'elenco delle playlist non è un'azione da segnalare.
                 onOpenSaved()
             } else {
-                Haptics.impact()
+                Haptics.check()
                 onSave()
             }
         } label: {
