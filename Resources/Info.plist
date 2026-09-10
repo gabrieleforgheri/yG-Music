@@ -48,6 +48,8 @@
 		<string>Figtree-ExtraBold.ttf</string>
 		<string>Figtree-Black.ttf</string>
 	</array>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Per scegliere la copertina di una playlist dalle tue foto.</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>audio</string>

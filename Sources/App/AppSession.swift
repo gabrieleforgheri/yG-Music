@@ -14,6 +14,9 @@ final class AppSession: ObservableObject {
 
     @Published private(set) var phase: Phase = .restoring
     @Published private(set) var client: SubsonicClient?
+    /// Per le poche operazioni fuori dal protocollo Subsonic, come la
+    /// copertina di una playlist.
+    @Published private(set) var navidrome: NavidromeClient?
     @Published private(set) var username: String = ""
 
     /// Impostazioni utente persistite fuori dal portachiavi.
@@ -30,6 +33,7 @@ final class AppSession: ObservableObject {
         if let injected = DebugAutoLogin.credentials {
             let candidate = SubsonicClient(credentials: injected)
             client = candidate
+            navidrome = NavidromeClient(credentials: injected)
             username = injected.username
             phase = .signedIn
             return
@@ -44,6 +48,7 @@ final class AppSession: ObservableObject {
         do {
             try await candidate.ping()
             client = candidate
+            navidrome = NavidromeClient(credentials: credentials)
             username = credentials.username
             phase = .signedIn
         } catch let error as SubsonicError where error.requiresReauthentication {
@@ -54,6 +59,7 @@ final class AppSession: ObservableObject {
             // Server irraggiungibile: si entra comunque, le schermate mostreranno l'errore
             // e riproveranno da sole. Meglio che sbattere fuori l'utente per un problema di rete.
             client = candidate
+            navidrome = NavidromeClient(credentials: credentials)
             username = credentials.username
             phase = .signedIn
         }
@@ -70,6 +76,7 @@ final class AppSession: ObservableObject {
 
         CredentialStore.save(credentials)
         client = candidate
+        navidrome = NavidromeClient(credentials: credentials)
         self.username = username
         phase = .signedIn
     }
@@ -81,6 +88,7 @@ final class AppSession: ObservableObject {
         onSignOut?()
         CredentialStore.clear()
         client = nil
+        navidrome = nil
         username = ""
         phase = .signedOut
     }

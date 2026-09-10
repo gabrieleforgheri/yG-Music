@@ -245,6 +245,6 @@ private struct LoginField<Trailing: View>: View {
     }
 
     private var promptText: Text {
-        Text(placeholder).foregroundStyle(Theme.Color.textTertiary)
+        Text(t(placeholder)).foregroundStyle(Theme.Color.textTertiary)
     }
 }

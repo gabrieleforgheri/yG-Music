@@ -66,6 +66,11 @@ enum DebugAutoLogin {
         ProcessInfo.processInfo.environment["NAVIFY_LYRICS"] == "1"
     }
 
+    /// Apre la schermata Nome e dettagli della playlist aperta.
+    static var opensDetails: Bool {
+        ProcessInfo.processInfo.environment["NAVIFY_DETAILS"] == "1"
+    }
+
     /// Apre il menu contestuale del primo album della Home.
     static var opensCollectionMenu: Bool {
         ProcessInfo.processInfo.environment["NAVIFY_HOLD"] == "1"

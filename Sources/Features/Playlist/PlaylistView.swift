@@ -101,6 +101,16 @@ struct PlaylistView: View {
         }
         .toolbar(.hidden, for: .navigationBar)
         .task { await load() }
+        #if DEBUG
+        .onAppear {
+            if DebugAutoLogin.opensDetails {
+                Task {
+                    try? await Task.sleep(for: .seconds(2))
+                    isDetailsPresented = true
+                }
+            }
+        }
+        #endif
         .slideUpSheet(item: $songMenuTarget, heightRatio: 0.62) { SongActionSheet(song: $0) }
         .slideUpSheet(item: $savedInTarget, heightRatio: 0.62) { SavedInSheet(song: $0) }
         .slideUpSheet(isPresented: $isMenuPresented, heightRatio: 0.55) {

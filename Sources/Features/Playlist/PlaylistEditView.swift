@@ -1,3 +1,4 @@
+import PhotosUI
 import SwiftUI
 
 /// Schermata di modifica di una playlist: si trascina per riordinare,
@@ -158,6 +159,8 @@ struct PlaylistDetailsSheet: View {
     @State private var draftPublic = false
     @State private var isSaving = false
     @State private var isConfirmingDelete = false
+    @StateObject private var cover = CoverPicker()
+    @State private var errorMessage: String?
 
     var body: some View {
         ZStack {
@@ -167,7 +170,33 @@ struct PlaylistDetailsSheet: View {
                 header
 
                 HStack(alignment: .top, spacing: 14) {
-                    Artwork(coverArt: coverArt, size: 108, placeholderSymbol: "music.note.list")
+                    PhotosPicker(selection: $cover.selection, matching: .images) {
+                        ZStack {
+                            if let data = cover.preparedData, let image = UIImage(data: data) {
+                                Image(uiImage: image)
+                                    .resizable()
+                                    .aspectRatio(contentMode: .fill)
+                                    .frame(width: 108, height: 108)
+                                    .clipShape(RoundedRectangle(cornerRadius: Theme.Metric.artworkRadius, style: .continuous))
+                            } else {
+                                Artwork(coverArt: coverArt, size: 108, placeholderSymbol: "music.note.list")
+                            }
+
+                            // Una velatura con la matita segnala che si può cambiare.
+                            RoundedRectangle(cornerRadius: Theme.Metric.artworkRadius, style: .continuous)
+                                .fill(Color.black.opacity(0.45))
+                                .frame(width: 108, height: 108)
+                            if cover.isPreparing {
+                                ProgressView().tint(.white)
+                            } else {
+                                Image(systemName: "pencil")
+                                    .font(.system(size: 24))
+                                    .foregroundStyle(.white)
+                            }
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Cambia la copertina")
 
                     VStack(spacing: 10) {
                         field(text: $draftName, placeholder: "Nome della playlist", height: 44)
@@ -201,6 +230,9 @@ struct PlaylistDetailsSheet: View {
             draftName = name
             draftComment = comment
             draftPublic = isPublic
+        }
+        .alert("Non è stato possibile caricare la copertina.", isPresented: .constant(errorMessage != nil)) {
+            Button("Chiudi") { errorMessage = nil }
         }
         .alert("Eliminare la playlist?", isPresented: $isConfirmingDelete) {
             Button("Annulla", role: .cancel) {}
@@ -239,7 +271,7 @@ struct PlaylistDetailsSheet: View {
     }
 
     private func field(text: Binding<String>, placeholder: String, height: CGFloat) -> some View {
-        TextField("", text: text, prompt: Text(placeholder).foregroundStyle(Theme.Color.textTertiary), axis: .vertical)
+        TextField("", text: text, prompt: Text(t(placeholder)).foregroundStyle(Theme.Color.textTertiary), axis: .vertical)
             .font(Typography.rowTitle)
             .foregroundStyle(Theme.Color.textPrimary)
             .padding(.horizontal, 12)
@@ -261,6 +293,20 @@ struct PlaylistDetailsSheet: View {
                 comment: draftComment,
                 isPublic: draftPublic
             )
+
+            // La copertina passa dall'API nativa: Subsonic non la prevede.
+            if let data = cover.preparedData {
+                do {
+                    try await session.navidrome?.uploadPlaylistImage(data, playlistId: playlistId)
+                    Haptics.success()
+                } catch {
+                    Haptics.warning()
+                    errorMessage = t("Non è stato possibile caricare la copertina.")
+                    isSaving = false
+                    return
+                }
+            }
+
             await onFinish()
             isSaving = false
             dismiss()

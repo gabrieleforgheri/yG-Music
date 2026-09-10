@@ -72,7 +72,7 @@ Scripts/         build_ipa.sh
 - **Cerca** — ricerca a digitazione con risultato principale e filtri per tipo,
   generi da sfogliare, ricerche recenti
 - **La tua libreria** — filtri, ordinamento, lista o griglia, creazione playlist
-- **Playlist** — riordino dei brani, aggiunta per ricerca, ordinamento, nome e
+- **Playlist** — copertina caricabile dalle proprie foto, riordino dei brani, aggiunta per ricerca, ordinamento, nome e
   descrizione, ricerca interna tirando giù la pagina
 - **Album, Artista, Playlist, Genere** — intestazioni con tinta presa dalla
   copertina, liste tracce, discografia, biografia, artisti simili
@@ -84,6 +84,14 @@ Scripts/         build_ipa.sh
 - **Offline** — scaricamento di album, playlist e preferiti, con copertine e
   dati salvati accanto ai file: senza server l'app parte lo stesso e mostra solo
   quello che è già sul telefono
+
+## Copertina delle playlist
+
+Il protocollo Subsonic non prevede il caricamento di un'immagine per una
+playlist. Navidrome lo espone sulla propria API, con un'autenticazione diversa:
+`POST /api/playlist/<id>/image`, immagine nel campo `image` di un modulo,
+sessione aperta da `POST /auth/login`. È l'unica cosa per cui l'app esce dal
+protocollo Subsonic (vedi `Sources/Networking/NavidromeClient.swift`).
 
 ## Sezioni adattate
 
