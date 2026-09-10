@@ -1,11 +1,427 @@
 import SwiftUI
 
-// Segnaposto temporaneo: sostituito dall'implementazione definitiva.
+/// La tua libreria: filtri per tipo, ordinamento, vista a lista o a griglia.
+/// In cima resta sempre la voce dei brani preferiti.
 struct LibraryView: View {
+
+    @EnvironmentObject private var session: AppSession
+    @EnvironmentObject private var library: LibraryStore
+    @EnvironmentObject private var player: PlayerEngine
+
+    @State private var filter: LibraryFilter = .all
+    @State private var sort: LibrarySort = .recent
+    @State private var layout: LibraryLayout = .list
+    @State private var isSortPresented = false
+    @State private var isCreatingPlaylist = false
+    @State private var newPlaylistName = ""
+
+    enum LibraryFilter: String, CaseIterable, Identifiable {
+        case all = "Tutto"
+        case playlists = "Playlist"
+        case artists = "Artisti"
+        case albums = "Album"
+
+        var id: String { rawValue }
+    }
+
+    enum LibrarySort: String, CaseIterable, Identifiable {
+        case recent = "Aggiunti di recente"
+        case alphabetical = "Ordine alfabetico"
+        case creator = "Autore"
+
+        var id: String { rawValue }
+    }
+
+    enum LibraryLayout { case list, grid }
+
     var body: some View {
         ZStack {
             Theme.Color.base.ignoresSafeArea()
-            Text("La tua libreria").font(Typography.title).foregroundStyle(Theme.Color.textPrimary)
+
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    filterRow
+                    sortRow
+
+                    if layout == .list {
+                        listContent
+                    } else {
+                        gridContent
+                    }
+                }
+                .padding(.bottom, MainTabView.bottomContentInset)
+            }
+            .refreshable { await library.refresh() }
         }
+        .safeAreaInset(edge: .top, spacing: 0) { header }
+        .toolbar(.hidden, for: .navigationBar)
+        .task { await library.refresh() }
+        .alert("Dai un nome alla playlist", isPresented: $isCreatingPlaylist) {
+            TextField("Le mie canzoni", text: $newPlaylistName)
+            Button("Annulla", role: .cancel) { newPlaylistName = "" }
+            Button("Crea") {
+                let name = newPlaylistName.trimmingCharacters(in: .whitespaces)
+                newPlaylistName = ""
+                guard !name.isEmpty else { return }
+                Task { await library.createPlaylist(named: name) }
+            }
+        }
+        .confirmationDialog("Ordina per", isPresented: $isSortPresented, titleVisibility: .visible) {
+            ForEach(LibrarySort.allCases) { option in
+                Button(option.rawValue) { sort = option }
+            }
+        }
+    }
+
+    // MARK: Intestazione
+
+    private var header: some View {
+        HStack(spacing: 12) {
+            NavigationLink(value: Route.settings) {
+                ProfileAvatar(name: session.username, size: 32)
+            }
+            .accessibilityLabel("Profilo e impostazioni")
+
+            Text("La tua libreria")
+                .font(Typography.title)
+                .foregroundStyle(Theme.Color.textPrimary)
+
+            Spacer(minLength: 0)
+
+            IconButton(
+                systemName: "plus",
+                size: 22,
+                tint: Theme.Color.textPrimary,
+                accessibilityText: "Crea una playlist"
+            ) {
+                isCreatingPlaylist = true
+            }
+        }
+        .padding(.horizontal, Theme.Metric.screenPadding)
+        .padding(.vertical, 6)
+        .background(Theme.Color.base)
+    }
+
+    private var filterRow: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(LibraryFilter.allCases) { option in
+                    FilterChip(title: option.rawValue, isSelected: filter == option) {
+                        withAnimation(Theme.Motion.control) {
+                            // Ritoccare il filtro attivo torna a "Tutto", come nell'originale.
+                            filter = (filter == option && option != .all) ? .all : option
+                        }
+                    }
+                }
+            }
+            .padding(.horizontal, Theme.Metric.screenPadding)
+        }
+        .padding(.bottom, 14)
+    }
+
+    private var sortRow: some View {
+        HStack {
+            Button {
+                isSortPresented = true
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "arrow.up.arrow.down")
+                        .font(.system(size: 13, weight: .semibold))
+                    Text(sort.rawValue)
+                        .font(Typography.subtitle)
+                }
+                .foregroundStyle(Theme.Color.textPrimary)
+            }
+            .buttonStyle(PressableButtonStyle(scale: 0.96))
+
+            Spacer()
+
+            Button {
+                withAnimation(Theme.Motion.control) {
+                    layout = layout == .list ? .grid : .list
+                }
+            } label: {
+                Image(systemName: layout == .list ? "square.grid.2x2" : "list.bullet")
+                    .font(.system(size: 17))
+                    .foregroundStyle(Theme.Color.textPrimary)
+            }
+            .buttonStyle(PressableButtonStyle(scale: 0.9))
+            .accessibilityLabel(layout == .list ? "Passa alla griglia" : "Passa alla lista")
+        }
+        .padding(.horizontal, Theme.Metric.screenPadding)
+        .padding(.bottom, 10)
+    }
+
+    // MARK: Contenuti
+
+    private var listContent: some View {
+        LazyVStack(spacing: 0) {
+            if filter == .all || filter == .playlists {
+                NavigationLink(value: Route.likedSongs) {
+                    LikedSongsRow(count: library.likedSongs.count)
+                }
+                .buttonStyle(.plain)
+            }
+
+            ForEach(entries) { entry in
+                NavigationLink(value: entry.route) {
+                    LibraryRow(entry: entry)
+                }
+                .buttonStyle(.plain)
+                .contextMenu { contextMenu(for: entry) }
+            }
+
+            if entries.isEmpty && filter != .all {
+                EmptyStateView(
+                    symbol: emptySymbol,
+                    title: emptyTitle,
+                    message: emptyMessage
+                )
+                .padding(.top, 60)
+            }
+        }
+    }
+
+    private var gridContent: some View {
+        LazyVGrid(
+            columns: [GridItem(.flexible(), spacing: 16), GridItem(.flexible(), spacing: 16)],
+            spacing: 20
+        ) {
+            if filter == .all || filter == .playlists {
+                NavigationLink(value: Route.likedSongs) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        LikedSongsTile(size: gridItemSize)
+                        Text("Brani che ti piacciono")
+                            .font(Typography.cardTitle)
+                            .foregroundStyle(Theme.Color.textPrimary)
+                            .lineLimit(2)
+                        Text("Playlist • \(library.likedSongs.count) brani")
+                            .font(Typography.subtitle)
+                            .foregroundStyle(Theme.Color.textSecondary)
+                            .lineLimit(1)
+                    }
+                }
+                .buttonStyle(.plain)
+            }
+
+            ForEach(entries) { entry in
+                NavigationLink(value: entry.route) {
+                    VStack(alignment: entry.isCircular ? .center : .leading, spacing: 8) {
+                        Artwork(
+                            coverArt: entry.coverArt,
+                            size: gridItemSize,
+                            isCircular: entry.isCircular,
+                            placeholderSymbol: entry.placeholderSymbol
+                        )
+                        Text(entry.title)
+                            .font(Typography.cardTitle)
+                            .foregroundStyle(Theme.Color.textPrimary)
+                            .lineLimit(2)
+                        Text(entry.subtitle)
+                            .font(Typography.subtitle)
+                            .foregroundStyle(Theme.Color.textSecondary)
+                            .lineLimit(1)
+                    }
+                    .frame(maxWidth: .infinity, alignment: entry.isCircular ? .center : .leading)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.horizontal, Theme.Metric.screenPadding)
+    }
+
+    private var gridItemSize: CGFloat {
+        (UIScreen.main.bounds.width - Theme.Metric.screenPadding * 2 - 16) / 2
+    }
+
+    @ViewBuilder
+    private func contextMenu(for entry: LibraryEntry) -> some View {
+        if case .playlist(let id, _) = entry.route {
+            Button(role: .destructive) {
+                Task { await library.deletePlaylist(id) }
+            } label: {
+                Label("Elimina playlist", systemImage: "trash")
+            }
+        }
+    }
+
+    // MARK: Composizione dell'elenco
+
+    private var entries: [LibraryEntry] {
+        var result: [LibraryEntry] = []
+
+        if filter == .all || filter == .playlists {
+            result += library.playlists.map {
+                LibraryEntry(
+                    id: "playlist-\($0.id)",
+                    title: $0.name,
+                    subtitle: "Playlist • \($0.songCount ?? 0) brani",
+                    coverArt: $0.coverArt,
+                    isCircular: false,
+                    placeholderSymbol: "music.note.list",
+                    sortKey: $0.name,
+                    route: .playlist(id: $0.id, name: $0.name)
+                )
+            }
+        }
+        if filter == .all || filter == .artists {
+            result += library.followedArtists.map {
+                LibraryEntry(
+                    id: "artist-\($0.id)",
+                    title: $0.name,
+                    subtitle: "Artista",
+                    coverArt: $0.coverArt,
+                    isCircular: true,
+                    placeholderSymbol: "person.fill",
+                    sortKey: $0.name,
+                    route: .artist(id: $0.id, name: $0.name)
+                )
+            }
+        }
+        if filter == .all || filter == .albums {
+            result += library.savedAlbums.map {
+                LibraryEntry(
+                    id: "album-\($0.id)",
+                    title: $0.name,
+                    subtitle: "Album • \($0.artist ?? "")",
+                    coverArt: $0.coverArt,
+                    isCircular: false,
+                    placeholderSymbol: "music.note",
+                    sortKey: $0.name,
+                    route: .album(id: $0.id, title: $0.name)
+                )
+            }
+        }
+
+        switch sort {
+        case .recent:
+            // L'ordine di arrivo dal server è già dal più recente.
+            return result
+        case .alphabetical:
+            return result.sorted { $0.sortKey.localizedCaseInsensitiveCompare($1.sortKey) == .orderedAscending }
+        case .creator:
+            return result.sorted { $0.subtitle.localizedCaseInsensitiveCompare($1.subtitle) == .orderedAscending }
+        }
+    }
+
+    private var emptySymbol: String {
+        switch filter {
+        case .playlists: return "music.note.list"
+        case .artists: return "person.2"
+        case .albums: return "square.stack"
+        case .all: return "books.vertical"
+        }
+    }
+
+    private var emptyTitle: String {
+        switch filter {
+        case .playlists: return "Nessuna playlist"
+        case .artists: return "Nessun artista seguito"
+        case .albums: return "Nessun album salvato"
+        case .all: return "La libreria è vuota"
+        }
+    }
+
+    private var emptyMessage: String {
+        switch filter {
+        case .playlists: return "Tocca il più in alto a destra per crearne una."
+        case .artists: return "Segui un artista dalla sua pagina per ritrovarlo qui."
+        case .albums: return "Salva un album dalla sua pagina per ritrovarlo qui."
+        case .all: return "Aggiungi qualcosa per iniziare."
+        }
+    }
+}
+
+/// Una voce della libreria, indipendentemente dal tipo di contenuto.
+struct LibraryEntry: Identifiable {
+    let id: String
+    let title: String
+    let subtitle: String
+    let coverArt: String?
+    let isCircular: Bool
+    let placeholderSymbol: String
+    let sortKey: String
+    let route: Route
+}
+
+/// Riga della libreria in modalità lista.
+struct LibraryRow: View {
+
+    let entry: LibraryEntry
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Artwork(
+                coverArt: entry.coverArt,
+                size: 56,
+                isCircular: entry.isCircular,
+                placeholderSymbol: entry.placeholderSymbol
+            )
+            VStack(alignment: .leading, spacing: 3) {
+                Text(entry.title)
+                    .font(Typography.rowTitle)
+                    .foregroundStyle(Theme.Color.textPrimary)
+                    .lineLimit(1)
+                Text(entry.subtitle)
+                    .font(Typography.subtitle)
+                    .foregroundStyle(Theme.Color.textSecondary)
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, Theme.Metric.screenPadding)
+        .padding(.vertical, 7)
+        .contentShape(Rectangle())
+    }
+}
+
+/// Voce fissa dei preferiti, con il riquadro sfumato viola e il cuore.
+struct LikedSongsRow: View {
+
+    let count: Int
+
+    var body: some View {
+        HStack(spacing: 12) {
+            LikedSongsTile(size: 56)
+            VStack(alignment: .leading, spacing: 3) {
+                Text("Brani che ti piacciono")
+                    .font(Typography.rowTitle)
+                    .foregroundStyle(Theme.Color.textPrimary)
+                HStack(spacing: 5) {
+                    Image(systemName: "pin.fill")
+                        .font(.system(size: 10))
+                        .foregroundStyle(Theme.Color.accent)
+                        .rotationEffect(.degrees(45))
+                    Text("Playlist • \(count) brani")
+                        .font(Typography.subtitle)
+                        .foregroundStyle(Theme.Color.textSecondary)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, Theme.Metric.screenPadding)
+        .padding(.vertical, 7)
+        .contentShape(Rectangle())
+    }
+}
+
+/// Riquadro sfumato dei brani preferiti.
+struct LikedSongsTile: View {
+
+    var size: CGFloat
+
+    var body: some View {
+        ZStack {
+            LinearGradient(
+                colors: [Color(hex: 0x4300B0), Color(hex: 0x8E8EE5)],
+                startPoint: .bottomLeading,
+                endPoint: .topTrailing
+            )
+            Image(systemName: "heart.fill")
+                .font(.system(size: size * 0.4))
+                .foregroundStyle(.white)
+        }
+        .frame(width: size, height: size)
+        .clipShape(RoundedRectangle(cornerRadius: Theme.Metric.artworkRadius, style: .continuous))
     }
 }

@@ -1,11 +1,374 @@
 import SwiftUI
 
-// Segnaposto temporaneo: sostituito dall'implementazione definitiva.
+/// Home: barra con avatar e filtri, griglia di accessi rapidi, poi gli scaffali orizzontali.
 struct HomeView: View {
+
+    @EnvironmentObject private var session: AppSession
+    @EnvironmentObject private var player: PlayerEngine
+    @EnvironmentObject private var library: LibraryStore
+
+    @StateObject private var model = HomeViewModel()
+    @State private var filter: HomeFilter = .all
+    /// Quanto è stata scorsa la pagina: la barra in alto si opacizza salendo.
+    @State private var scrollOffset: CGFloat = 0
+
+    enum HomeFilter: String, CaseIterable, Identifiable {
+        case all = "Tutti"
+        case music = "Musica"
+        case mixes = "Mix"
+
+        var id: String { rawValue }
+    }
+
+    var body: some View {
+        ZStack(alignment: .top) {
+            background
+
+            ScrollView {
+                VStack(alignment: .leading, spacing: Theme.Metric.sectionSpacing) {
+                    // Lo spazio lasciato libero corrisponde all'altezza della barra sovrapposta.
+                    Color.clear.frame(height: 52)
+
+                    if model.isLoading && model.quickPicks.isEmpty {
+                        HomeSkeleton()
+                    } else {
+                        content
+                    }
+                }
+                .padding(.bottom, MainTabView.bottomContentInset)
+                .background(ScrollOffsetReader(offset: $scrollOffset))
+            }
+            .coordinateSpace(name: ScrollOffsetReader.space)
+            .refreshable { await model.load(client: session.client) }
+
+            topBar
+        }
+        .toolbar(.hidden, for: .navigationBar)
+        .task { await model.loadIfNeeded(client: session.client) }
+    }
+
+    // MARK: Sfondo
+
+    /// In cima la Home ha una velatura verde scuro che sfuma nel fondo, come nell'originale.
+    private var background: some View {
+        ZStack(alignment: .top) {
+            Theme.Color.base
+            LinearGradient(
+                colors: [Color(hex: 0x1F3D2B), Theme.Color.base],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            .frame(height: 380)
+            .opacity(max(0, 1 - scrollOffset / 220))
+        }
+        .ignoresSafeArea()
+    }
+
+    // MARK: Barra superiore
+
+    private var topBar: some View {
+        HStack(spacing: 10) {
+            NavigationLink(value: Route.settings) {
+                ProfileAvatar(name: session.username, size: 32)
+            }
+            .accessibilityLabel("Profilo e impostazioni")
+
+            ForEach(HomeFilter.allCases) { option in
+                FilterChip(title: option.rawValue, isSelected: filter == option) {
+                    withAnimation(Theme.Motion.control) { filter = option }
+                }
+            }
+
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, Theme.Metric.screenPadding)
+        .frame(height: 52)
+        .background(
+            Theme.Color.base
+                .opacity(min(1, max(0, scrollOffset / 60)))
+                .ignoresSafeArea(edges: .top)
+        )
+    }
+
+    // MARK: Contenuto
+
+    @ViewBuilder
+    private var content: some View {
+        if filter != .mixes {
+            quickPicksGrid
+        }
+
+        if filter != .music, !model.mixes.isEmpty {
+            shelf(title: "Fatti per te") {
+                Shelf(items: model.mixes) { mix in
+                    NavigationLink(value: Route.mix(mix)) {
+                        MixCard(mix: mix)
+                    }
+                    .buttonStyle(PressableButtonStyle(scale: 0.97))
+                }
+            }
+        }
+
+        if filter != .mixes {
+            if !model.recentlyPlayed.isEmpty {
+                albumShelf(
+                    "Ascoltati di recente",
+                    albums: model.recentlyPlayed,
+                    showAll: .albumCollection(title: "Ascoltati di recente", type: "recent", genre: nil)
+                )
+            }
+
+            if !model.mostPlayed.isEmpty {
+                albumShelf(
+                    "Torna ad ascoltare",
+                    albums: model.mostPlayed,
+                    showAll: .albumCollection(title: "Torna ad ascoltare", type: "frequent", genre: nil)
+                )
+            }
+
+            if !model.favouriteArtists.isEmpty {
+                shelf(title: "I tuoi artisti preferiti") {
+                    Shelf(items: model.favouriteArtists) { artist in
+                        NavigationLink(value: Route.artist(id: artist.id, name: artist.name)) {
+                            ShelfCard(
+                                coverArt: artist.coverArt,
+                                title: artist.name,
+                                subtitle: "Artista",
+                                isCircular: true,
+                                placeholderSymbol: "person.fill"
+                            )
+                        }
+                        .buttonStyle(PressableButtonStyle(scale: 0.97))
+                    }
+                }
+            }
+
+            if !model.recentlyAdded.isEmpty {
+                albumShelf(
+                    "Aggiunti di recente",
+                    albums: model.recentlyAdded,
+                    showAll: .albumCollection(title: "Aggiunti di recente", type: "newest", genre: nil)
+                )
+            }
+
+            ForEach(model.genreShelves, id: \.genre) { shelfData in
+                albumShelf(
+                    "Il meglio di \(shelfData.genre)",
+                    albums: shelfData.albums,
+                    showAll: .albumCollection(
+                        title: shelfData.genre,
+                        type: "byGenre",
+                        genre: shelfData.genre
+                    )
+                )
+            }
+        }
+    }
+
+    /// Griglia 2×4 in cima alla Home: riquadri bassi con copertina a sinistra e titolo accanto.
+    private var quickPicksGrid: some View {
+        LazyVGrid(
+            columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)],
+            spacing: 8
+        ) {
+            ForEach(model.quickPicks) { album in
+                NavigationLink(value: Route.album(id: album.id, title: album.name)) {
+                    QuickPickTile(album: album)
+                }
+                .buttonStyle(PressableButtonStyle(scale: 0.97))
+            }
+        }
+        .padding(.horizontal, Theme.Metric.screenPadding)
+    }
+
+    @ViewBuilder
+    private func albumShelf(_ title: String, albums: [Album], showAll: Route?) -> some View {
+        shelf(title: title, showAll: showAll) {
+            Shelf(items: albums) { album in
+                NavigationLink(value: Route.album(id: album.id, title: album.name)) {
+                    ShelfCard(
+                        coverArt: album.coverArt,
+                        title: album.name,
+                        subtitle: album.artist
+                    )
+                }
+                .buttonStyle(PressableButtonStyle(scale: 0.97))
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func shelf<Content: View>(
+        title: String,
+        showAll: Route? = nil,
+        @ViewBuilder content: () -> Content
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            SectionHeader(title) {
+                if let showAll {
+                    NavigationLink(value: showAll) {
+                        Text("Mostra tutto")
+                            .font(Typography.caption)
+                            .foregroundStyle(Theme.Color.textSecondary)
+                    }
+                }
+            }
+            content()
+        }
+    }
+}
+
+/// Riquadro della griglia in cima: copertina quadrata a sinistra, titolo a destra.
+struct QuickPickTile: View {
+
+    let album: Album
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Artwork(coverArt: album.coverArt, size: Theme.Metric.quickPickArtwork, cornerRadius: 4)
+            Text(album.name)
+                .font(.system(size: 13, weight: .bold))
+                .foregroundStyle(Theme.Color.textPrimary)
+                .lineLimit(2)
+                .multilineTextAlignment(.leading)
+            Spacer(minLength: 0)
+        }
+        .padding(.trailing, 8)
+        .frame(height: Theme.Metric.quickPickArtwork)
+        .background(
+            RoundedRectangle(cornerRadius: 4, style: .continuous)
+                .fill(Color.white.opacity(0.1))
+        )
+    }
+}
+
+/// Card di un mix: copertina con fascia colorata in basso e nome del mix.
+struct MixCard: View {
+
+    let mix: Mix
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ZStack(alignment: .bottom) {
+                Artwork(coverArt: mix.coverArt, size: Theme.Metric.shelfCard, cornerRadius: 4)
+
+                Text(mix.title.uppercased())
+                    .font(.system(size: 13, weight: .heavy))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    .padding(.horizontal, 8)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .frame(height: 34)
+                    .background(Color(hex: mix.tintHex))
+            }
+            .frame(width: Theme.Metric.shelfCard, height: Theme.Metric.shelfCard)
+            .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
+            .shadow(color: .black.opacity(0.4), radius: 6, y: 3)
+
+            Text(mix.subtitle)
+                .font(Typography.subtitle)
+                .foregroundStyle(Theme.Color.textSecondary)
+                .lineLimit(2)
+                .frame(width: Theme.Metric.shelfCard, alignment: .leading)
+        }
+        .frame(width: Theme.Metric.shelfCard)
+    }
+}
+
+/// Cerchio con l'iniziale dell'utente, al posto della foto profilo.
+struct ProfileAvatar: View {
+
+    let name: String
+    var size: CGFloat = 32
+
     var body: some View {
         ZStack {
-            Theme.Color.base.ignoresSafeArea()
-            Text("Home").font(Typography.title).foregroundStyle(Theme.Color.textPrimary)
+            Circle().fill(Color(hex: 0x535353))
+            Text(initial)
+                .font(.system(size: size * 0.45, weight: .semibold))
+                .foregroundStyle(Theme.Color.textPrimary)
         }
+        .frame(width: size, height: size)
+    }
+
+    private var initial: String {
+        String(name.trimmingCharacters(in: .whitespaces).prefix(1)).uppercased()
+    }
+}
+
+/// Contenuto finto mostrato durante il primo caricamento, così la pagina non appare vuota.
+struct HomeSkeleton: View {
+
+    @State private var pulse = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Metric.sectionSpacing) {
+            LazyVGrid(
+                columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)],
+                spacing: 8
+            ) {
+                ForEach(0..<6, id: \.self) { _ in
+                    RoundedRectangle(cornerRadius: 4)
+                        .fill(Color.white.opacity(0.08))
+                        .frame(height: Theme.Metric.quickPickArtwork)
+                }
+            }
+            .padding(.horizontal, Theme.Metric.screenPadding)
+
+            ForEach(0..<2, id: \.self) { _ in
+                VStack(alignment: .leading, spacing: 14) {
+                    RoundedRectangle(cornerRadius: 4)
+                        .fill(Color.white.opacity(0.08))
+                        .frame(width: 180, height: 20)
+                        .padding(.horizontal, Theme.Metric.screenPadding)
+
+                    HStack(spacing: Theme.Metric.cardSpacing) {
+                        ForEach(0..<3, id: \.self) { _ in
+                            VStack(alignment: .leading, spacing: 8) {
+                                RoundedRectangle(cornerRadius: 4)
+                                    .fill(Color.white.opacity(0.08))
+                                    .frame(width: Theme.Metric.shelfCard, height: Theme.Metric.shelfCard)
+                                RoundedRectangle(cornerRadius: 3)
+                                    .fill(Color.white.opacity(0.08))
+                                    .frame(width: 110, height: 12)
+                            }
+                        }
+                    }
+                    .padding(.horizontal, Theme.Metric.screenPadding)
+                }
+            }
+        }
+        .opacity(pulse ? 0.55 : 1)
+        .onAppear {
+            withAnimation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true)) { pulse = true }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// Riporta lo scorrimento verticale al contenitore, per far reagire barre e gradienti.
+struct ScrollOffsetReader: View {
+
+    static let space = "scroll"
+    @Binding var offset: CGFloat
+
+    var body: some View {
+        GeometryReader { proxy in
+            Color.clear.preference(
+                key: ScrollOffsetKey.self,
+                value: -proxy.frame(in: .named(Self.space)).minY
+            )
+        }
+        .onPreferenceChange(ScrollOffsetKey.self) { value in
+            offset = value
+        }
+    }
+}
+
+struct ScrollOffsetKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = nextValue()
     }
 }

@@ -1,0 +1,137 @@
+import SwiftUI
+
+/// Carica e tiene il contenuto della Home.
+/// Le richieste partono in parallelo: la pagina si compone man mano che arrivano.
+@MainActor
+final class HomeViewModel: ObservableObject {
+
+    @Published private(set) var quickPicks: [Album] = []
+    @Published private(set) var mixes: [Mix] = []
+    @Published private(set) var recentlyPlayed: [Album] = []
+    @Published private(set) var mostPlayed: [Album] = []
+    @Published private(set) var recentlyAdded: [Album] = []
+    @Published private(set) var favouriteArtists: [Artist] = []
+    /// Scaffali per genere: titolo della sezione e album che lo compongono.
+    @Published private(set) var genreShelves: [(genre: String, albums: [Album])] = []
+    @Published private(set) var isLoading = false
+    @Published private(set) var errorMessage: String?
+
+    private var hasLoaded = false
+
+    /// Tinte usate per le fasce delle card mix, nell'ordine in cui compaiono.
+    private static let mixTints: [UInt32] = [
+        0x8C67AB, 0x1E3264, 0xE8115B, 0x148A08, 0xB95D06, 0x0D73EC, 0xE13300, 0x503750
+    ]
+
+    func loadIfNeeded(client: SubsonicClient?) async {
+        guard !hasLoaded else { return }
+        await load(client: client)
+    }
+
+    func load(client: SubsonicClient?) async {
+        guard let client else { return }
+        isLoading = true
+        errorMessage = nil
+
+        async let recent = try? client.albumList(type: "recent", size: 12)
+        async let frequent = try? client.albumList(type: "frequent", size: 12)
+        async let newest = try? client.albumList(type: "newest", size: 12)
+        async let starredData = try? client.starred()
+        async let genreList = try? client.genres()
+
+        let recentAlbums = await recent ?? []
+        let frequentAlbums = await frequent ?? []
+        let newestAlbums = await newest ?? []
+        let starred = await starredData
+        let genres = await genreList ?? []
+
+        recentlyPlayed = recentAlbums
+        mostPlayed = frequentAlbums
+        recentlyAdded = newestAlbums
+        favouriteArtists = starred?.artists ?? []
+
+        // La griglia in cima riprende gli ultimi ascolti; se il server non ne ha,
+        // si ripiega sugli album salvati e poi sulle novità.
+        let quickSource = !recentAlbums.isEmpty
+            ? recentAlbums
+            : (starred?.albums.isEmpty == false ? starred!.albums : newestAlbums)
+        quickPicks = Array(quickSource.prefix(8))
+
+        // I generi più corposi diventano mix e scaffali dedicati.
+        let topGenres = genres
+            .filter { ($0.songCount ?? 0) > 30 }
+            .sorted { ($0.songCount ?? 0) > ($1.songCount ?? 0) }
+            .prefix(10)
+
+        mixes = buildMixes(genres: Array(topGenres), starred: starred, recent: recentAlbums)
+
+        if isLoadingCancelled { return }
+
+        // Gli scaffali per genere arrivano dopo: sono richieste separate e la pagina
+        // è già utilizzabile senza di loro.
+        var shelves: [(String, [Album])] = []
+        for genre in topGenres.prefix(4) {
+            if let albums = try? await client.albumList(type: "byGenre", size: 12, genre: genre.value),
+               !albums.isEmpty {
+                shelves.append((genre.value, albums))
+            }
+        }
+        genreShelves = shelves
+
+        isLoading = false
+        hasLoaded = true
+    }
+
+    private var isLoadingCancelled: Bool { Task.isCancelled }
+
+    /// Costruisce i mix mostrati sotto "Fatti per te".
+    private func buildMixes(genres: [Genre], starred: StarredPayload?, recent: [Album]) -> [Mix] {
+        var result: [Mix] = []
+
+        // Un mix per ciascuno dei generi più presenti in libreria.
+        for (index, genre) in genres.prefix(6).enumerated() {
+            result.append(
+                Mix(
+                    id: "genre-\(genre.value)",
+                    title: "Mix \(genre.value)",
+                    subtitle: mixSubtitle(for: genre.value),
+                    source: .genre(genre.value),
+                    coverArt: recent.indices.contains(index) ? recent[index].coverArt : recent.first?.coverArt,
+                    tintHex: Self.mixTints[index % Self.mixTints.count]
+                )
+            )
+        }
+
+        // Un mix per gli artisti seguiti.
+        for (offset, artist) in (starred?.artists ?? []).prefix(3).enumerated() {
+            result.append(
+                Mix(
+                    id: "artist-\(artist.id)",
+                    title: "Radio di \(artist.name)",
+                    subtitle: "\(artist.name) e artisti simili",
+                    source: .artist(id: artist.id, name: artist.name),
+                    coverArt: artist.coverArt,
+                    tintHex: Self.mixTints[(offset + 6) % Self.mixTints.count]
+                )
+            )
+        }
+
+        // Una pescata libera, sempre in fondo.
+        result.append(
+            Mix(
+                id: "discovery",
+                title: "Scoperta settimanale",
+                subtitle: "Brani pescati da tutta la tua libreria",
+                source: .discovery,
+                coverArt: recent.last?.coverArt,
+                tintHex: 0x1E3264
+            )
+        )
+        return result
+    }
+
+    /// Riga sotto il titolo della card mix: i primi artisti del genere, quando si conoscono.
+    private func mixSubtitle(for genre: String) -> String {
+        "Il meglio di \(genre) dalla tua libreria"
+    }
+}

@@ -1,0 +1,131 @@
+import SwiftUI
+
+/// Riga di un brano. Tre varianti a seconda del contesto, come nell'originale:
+/// nelle liste di album manca la copertina e compare il numero di traccia,
+/// altrove la copertina c'è e sotto il titolo si legge l'artista.
+struct SongRow: View {
+
+    enum Style {
+        /// Lista tracce di un album: numero al posto della copertina.
+        case numbered(Int)
+        /// Playlist, preferiti, risultati di ricerca: copertina a sinistra.
+        case artwork
+        /// Coda di riproduzione: copertina più maniglia di riordino gestita dal contenitore.
+        case queue
+    }
+
+    @EnvironmentObject private var player: PlayerEngine
+    @EnvironmentObject private var library: LibraryStore
+
+    let song: Song
+    var style: Style = .artwork
+    /// Vero quando la riga rappresenta il brano in riproduzione: titolo verde.
+    var isCurrent: Bool = false
+    var showsMenu: Bool = true
+    var onTap: () -> Void
+    var onMenu: (() -> Void)? = nil
+
+    var body: some View {
+        HStack(spacing: 12) {
+            leading
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(song.title)
+                    .font(Typography.rowTitle)
+                    .foregroundStyle(isCurrent ? Theme.Color.accent : Theme.Color.textPrimary)
+                    .lineLimit(1)
+
+                if case .numbered = style {
+                    if let artist = song.artist, !artist.isEmpty {
+                        Text(artist)
+                            .font(Typography.subtitle)
+                            .foregroundStyle(Theme.Color.textSecondary)
+                            .lineLimit(1)
+                    }
+                } else {
+                    Text(secondaryLine)
+                        .font(Typography.subtitle)
+                        .foregroundStyle(Theme.Color.textSecondary)
+                        .lineLimit(1)
+                }
+            }
+
+            Spacer(minLength: 8)
+
+            if showsMenu {
+                Button {
+                    onMenu?()
+                } label: {
+                    Image(systemName: "ellipsis")
+                        .font(.system(size: 15))
+                        .foregroundStyle(Theme.Color.textSecondary)
+                        .frame(width: 32, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Altre opzioni per \(song.title)")
+            }
+        }
+        .padding(.vertical, 6)
+        .contentShape(Rectangle())
+        .onTapGesture(perform: onTap)
+    }
+
+    @ViewBuilder
+    private var leading: some View {
+        switch style {
+        case .numbered(let number):
+            ZStack {
+                if isCurrent && player.isPlaying {
+                    PlayingIndicator()
+                } else {
+                    Text("\(number)")
+                        .font(Typography.rowTitle)
+                        .foregroundStyle(Theme.Color.textSecondary)
+                        .monospacedDigit()
+                }
+            }
+            .frame(width: 24)
+        case .artwork, .queue:
+            Artwork(coverArt: song.coverArt, size: Theme.Metric.rowArtwork)
+        }
+    }
+
+    /// Sotto il titolo: artista, e nelle liste miste anche l'album.
+    private var secondaryLine: String {
+        let artist = song.artist ?? ""
+        if case .queue = style { return artist }
+        guard let album = song.album, !album.isEmpty, album != song.title else { return artist }
+        return artist.isEmpty ? album : "\(artist) • \(album)"
+    }
+}
+
+/// Le tre barrette animate che segnano il brano in riproduzione.
+struct PlayingIndicator: View {
+
+    @State private var phase: CGFloat = 0
+
+    var body: some View {
+        HStack(alignment: .bottom, spacing: 2) {
+            ForEach(0..<3, id: \.self) { index in
+                Capsule()
+                    .fill(Theme.Color.accent)
+                    .frame(width: 2.5, height: height(for: index))
+            }
+        }
+        .frame(width: 16, height: 14, alignment: .bottom)
+        .onAppear {
+            withAnimation(.easeInOut(duration: 0.55).repeatForever(autoreverses: true)) {
+                phase = 1
+            }
+        }
+        .accessibilityHidden(true)
+    }
+
+    private func height(for index: Int) -> CGFloat {
+        // Sfasate fra loro, così non pulsano all'unisono.
+        let bases: [CGFloat] = [4, 12, 7]
+        let peaks: [CGFloat] = [13, 5, 14]
+        return bases[index] + (peaks[index] - bases[index]) * phase
+    }
+}

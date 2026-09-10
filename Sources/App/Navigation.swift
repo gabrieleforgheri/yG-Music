@@ -9,7 +9,10 @@ enum Route: Hashable {
     case likedSongs
     case allArtists
     case allAlbums
-    case madeForYou(seedId: String, title: String, subtitle: String)
+    case allPlaylists
+    /// Elenco verticale di album con un titolo, usato dai "Mostra tutto" della Home.
+    case albumCollection(title: String, type: String, genre: String?)
+    case mix(Mix)
     case settings
 }
 
@@ -32,8 +35,12 @@ extension View {
                 AllArtistsView()
             case .allAlbums:
                 AllAlbumsView()
-            case .madeForYou(let seedId, let title, let subtitle):
-                MixView(seedSongId: seedId, title: title, subtitle: subtitle)
+            case .allPlaylists:
+                AllPlaylistsView()
+            case .albumCollection(let title, let type, let genre):
+                AlbumCollectionView(title: title, listType: type, genre: genre)
+            case .mix(let mix):
+                MixView(mix: mix)
             case .settings:
                 SettingsView()
             }
