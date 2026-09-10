@@ -97,7 +97,7 @@ struct LibraryView: View {
     private var header: some View {
         HStack(spacing: 12) {
             Button {
-                navigator.isSideMenuOpen = true
+                withAnimation(Theme.Motion.sheet) { navigator.isSideMenuOpen = true }
             } label: {
                 ProfileAvatar(name: session.username, size: 32)
             }

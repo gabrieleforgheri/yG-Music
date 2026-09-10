@@ -74,7 +74,7 @@ struct SearchView: View {
         VStack(spacing: 14) {
             HStack(spacing: 12) {
                 Button {
-                    navigator.isSideMenuOpen = true
+                    withAnimation(Theme.Motion.sheet) { navigator.isSideMenuOpen = true }
                 } label: {
                     ProfileAvatar(name: session.username, size: 32)
                 }

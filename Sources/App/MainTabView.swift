@@ -62,6 +62,12 @@ struct MainTabView: View {
     }
 
     var body: some View {
+        SideMenuContainer {
+            mainContent
+        }
+    }
+
+    private var mainContent: some View {
         ZStack(alignment: .bottom) {
             Theme.Color.base.ignoresSafeArea()
 
@@ -146,9 +152,6 @@ struct MainTabView: View {
             .animation(Theme.Motion.control, value: connectivity.isOffline)
             .animation(Theme.Motion.control, value: navigator.isSearchFocused)
             .animation(Theme.Motion.sheet, value: player.hasActiveTrack)
-        }
-        .overlay {
-            SideMenu(isOpen: $navigator.isSideMenuOpen)
         }
         .slideUpSheet(item: $savedInTarget, heightRatio: 0.62) { SavedInSheet(song: $0) }
         .fullScreenCover(isPresented: $isNowPlayingPresented) {

@@ -1,9 +1,87 @@
 import SwiftUI
 
-/// Pannello del profilo: entra da sinistra sopra il contenuto, che resta
-/// intravedibile sotto una velatura scura. Si chiude toccando fuori,
-/// trascinando verso sinistra o scegliendo una voce.
-struct SideMenu: View {
+/// Pannello del profilo.
+///
+/// Non si sovrappone al contenuto: sta a sinistra della pagina e, aprendosi,
+/// spinge tutto il resto verso destra, come se la schermata principale
+/// scorresse di lato. È il comportamento dell'originale.
+struct SideMenuContainer<Content: View>: View {
+
+    @EnvironmentObject private var navigator: Navigator
+
+    @ViewBuilder var content: () -> Content
+
+    /// Spostamento in corso durante il trascinamento, sommato alla posizione.
+    @State private var dragOffset: CGFloat = 0
+
+    private var panelWidth: CGFloat {
+        min(UIScreen.main.bounds.width * 0.78, 330)
+    }
+
+    /// Da 0 (chiuso) a 1 (aperto), tenendo conto del trascinamento in corso.
+    private var progress: CGFloat {
+        let base = navigator.isSideMenuOpen ? panelWidth : 0
+        return min(max((base + dragOffset) / panelWidth, 0), 1)
+    }
+
+    var body: some View {
+        ZStack(alignment: .leading) {
+            Theme.Color.surface.ignoresSafeArea()
+
+            SideMenuPanel()
+                .frame(width: panelWidth)
+                .offset(x: -panelWidth * (1 - progress))
+                // Mentre entra il pannello sbiadisce appena: senza, la
+                // traslazione sembra un foglio che scivola sopra il vuoto.
+                .opacity(0.35 + 0.65 * progress)
+
+            content()
+                .offset(x: panelWidth * progress)
+                .overlay {
+                    Color.black
+                        .opacity(0.45 * progress)
+                        .ignoresSafeArea()
+                        .allowsHitTesting(progress > 0.01)
+                        .onTapGesture { close() }
+                }
+                // Il contenuto spostato non deve restare toccabile.
+                .disabled(progress > 0.5)
+        }
+        .gesture(edgeGesture)
+        .animation(Theme.Motion.sheet, value: navigator.isSideMenuOpen)
+        .animation(.interactiveSpring(response: 0.2), value: dragOffset)
+    }
+
+    /// Trascinamento dal bordo per aprire, e verso sinistra per richiudere.
+    private var edgeGesture: some Gesture {
+        DragGesture(minimumDistance: 12)
+            .onChanged { value in
+                if navigator.isSideMenuOpen {
+                    dragOffset = min(0, value.translation.width)
+                } else if value.startLocation.x < 30 {
+                    dragOffset = max(0, value.translation.width)
+                }
+            }
+            .onEnded { value in
+                let shouldOpen: Bool
+                if navigator.isSideMenuOpen {
+                    shouldOpen = value.translation.width > -panelWidth / 3
+                } else {
+                    shouldOpen = value.startLocation.x < 30 && value.translation.width > panelWidth / 3
+                }
+                dragOffset = 0
+                withAnimation(Theme.Motion.sheet) { navigator.isSideMenuOpen = shouldOpen }
+            }
+    }
+
+    private func close() {
+        dragOffset = 0
+        withAnimation(Theme.Motion.sheet) { navigator.isSideMenuOpen = false }
+    }
+}
+
+/// Contenuto del pannello: profilo in alto, voci al centro, contatori in fondo.
+struct SideMenuPanel: View {
 
     @EnvironmentObject private var session: AppSession
     @EnvironmentObject private var library: LibraryStore
@@ -11,53 +89,7 @@ struct SideMenu: View {
     @EnvironmentObject private var navigator: Navigator
     @EnvironmentObject private var connectivity: Connectivity
 
-    @Binding var isOpen: Bool
-
-    /// Spostamento durante il trascinamento, sommato alla posizione a riposo.
-    @State private var dragOffset: CGFloat = 0
-
-    private var panelWidth: CGFloat {
-        min(UIScreen.main.bounds.width * 0.86, 360)
-    }
-
-    /// Da 0 (chiuso) a 1 (aperto), usato per la velatura.
-    private var openness: CGFloat {
-        guard isOpen else { return 0 }
-        return max(0, 1 + dragOffset / panelWidth)
-    }
-
     var body: some View {
-        ZStack(alignment: .leading) {
-            Color.black
-                .opacity(0.6 * openness)
-                .ignoresSafeArea()
-                .onTapGesture { close() }
-                .allowsHitTesting(isOpen)
-
-            panel
-                .frame(width: panelWidth)
-                .frame(maxHeight: .infinity, alignment: .top)
-                .background(Theme.Color.surface.ignoresSafeArea())
-                .offset(x: isOpen ? dragOffset : -panelWidth)
-                .gesture(
-                    DragGesture()
-                        .onChanged { value in
-                            dragOffset = min(0, value.translation.width)
-                        }
-                        .onEnded { value in
-                            if value.translation.width < -panelWidth / 3
-                                || value.predictedEndTranslation.width < -panelWidth / 2 {
-                                close()
-                            } else {
-                                withAnimation(Theme.Motion.sheet) { dragOffset = 0 }
-                            }
-                        }
-                )
-        }
-        .animation(Theme.Motion.sheet, value: isOpen)
-    }
-
-    private var panel: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 14) {
                 ProfileAvatar(name: session.username, size: 56)
@@ -106,6 +138,7 @@ struct SideMenu: View {
             .padding(.horizontal, 20)
             .padding(.bottom, 28)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func summary(value: String, label: String) -> some View {
@@ -121,15 +154,8 @@ struct SideMenu: View {
     }
 
     private func open(_ route: Route) {
-        close()
+        withAnimation(Theme.Motion.sheet) { navigator.isSideMenuOpen = false }
         navigator.open(route)
-    }
-
-    private func close() {
-        withAnimation(Theme.Motion.sheet) {
-            isOpen = false
-            dragOffset = 0
-        }
     }
 }
 
@@ -148,11 +174,12 @@ private struct SideMenuRow: View {
                     .frame(width: 26)
                 Text(title)
                     .font(.system(size: 17))
+                    .lineLimit(1)
                 Spacer(minLength: 0)
             }
             .foregroundStyle(Theme.Color.textPrimary)
             .padding(.horizontal, 20)
-            .frame(height: 60)
+            .frame(height: 58)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

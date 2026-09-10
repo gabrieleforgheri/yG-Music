@@ -70,7 +70,7 @@ struct HomeView: View {
     private var topBar: some View {
         HStack(spacing: 10) {
             Button {
-                navigator.isSideMenuOpen = true
+                withAnimation(Theme.Motion.sheet) { navigator.isSideMenuOpen = true }
             } label: {
                 ProfileAvatar(name: session.username, size: 32)
             }
