@@ -41,7 +41,7 @@ struct LibraryView: View {
 
     var body: some View {
         ZStack {
-            Theme.Color.base.ignoresSafeArea()
+            Theme.Color.libraryContent.ignoresSafeArea()
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
@@ -81,28 +81,17 @@ struct LibraryView: View {
 
     // MARK: Intestazione
 
-    /// Titolo e filtri stanno in un blocco fisso che, appena la lista scorre,
-    /// si stacca dal contenuto con una sottile ombra, come nell'originale.
+    /// Titolo e filtri stanno su un piano rialzato che proietta la propria
+    /// ombra sul contenuto: nell'originale lo stacco si vede anche a lista
+    /// ferma, non solo scorrendo.
     private var headerBlock: some View {
         VStack(spacing: 0) {
             header
             filterRow
         }
         .background(Theme.Color.base)
-        .overlay(alignment: .bottom) {
-            // L'ombra compare solo quando c'è del contenuto scorso sotto.
-            LinearGradient(
-                colors: [Color.black.opacity(0.35), Color.black.opacity(0)],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            .frame(height: 10)
-            .offset(y: 10)
-            .opacity(min(1, max(0, scrollOffset / 16)))
-            .allowsHitTesting(false)
-        }
+        .shadow(color: .black.opacity(0.55), radius: 6, y: 3)
         .zIndex(1)
-        .animation(.easeOut(duration: 0.18), value: scrollOffset > 8)
     }
 
     private var header: some View {

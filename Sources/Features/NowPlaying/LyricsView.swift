@@ -74,7 +74,7 @@ struct LyricsCard: View {
             .padding(18)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
                     .fill(background)
             )
         }
@@ -83,8 +83,11 @@ struct LyricsCard: View {
     }
 }
 
-/// Testo del brano a pagina intera. Quando è sincronizzato la riga corrente
-/// resta in evidenza e la pagina scorre da sola.
+/// Testo del brano a pagina intera.
+///
+/// Sale dal basso coprendo tutto lo schermo e si chiude trascinandola giù,
+/// come nell'originale. Non è un foglio di sistema: quelli su iOS 26 lasciano
+/// un margine tutto intorno e non riempirebbero la pagina.
 struct LyricsView: View {
 
     @EnvironmentObject private var player: PlayerEngine
@@ -93,6 +96,9 @@ struct LyricsView: View {
     let song: Song
     let lyric: LyricsPayload.Lyric
     let tint: Color
+
+    @State private var isVisible = false
+    @State private var dragOffset: CGFloat = 0
 
     private var background: Color { LyricsPalette.background(from: tint) }
     private var lines: [LyricsPayload.Line] { lyric.line ?? [] }
@@ -106,42 +112,87 @@ struct LyricsView: View {
     }
 
     var body: some View {
-        ZStack {
-            background.ignoresSafeArea()
+        GeometryReader { proxy in
+            ZStack {
+                background.ignoresSafeArea()
 
-            VStack(spacing: 0) {
-                header
+                VStack(spacing: 0) {
+                    header
 
-                ScrollViewReader { proxy in
-                    ScrollView {
-                        VStack(alignment: .leading, spacing: 20) {
-                            ForEach(Array(lines.enumerated()), id: \.offset) { index, line in
-                                Text(line.value.isEmpty ? "♪" : line.value)
-                                    .font(.system(size: 25, weight: .bold))
-                                    .foregroundStyle(colour(for: index))
-                                    .fixedSize(horizontal: false, vertical: true)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                    .id(index)
-                                    .onTapGesture {
-                                        if let start = line.start {
-                                            player.seek(to: Double(start) / 1000)
+                    ScrollViewReader { scroller in
+                        ScrollView(showsIndicators: false) {
+                            VStack(alignment: .leading, spacing: 20) {
+                                ForEach(Array(lines.enumerated()), id: \.offset) { index, line in
+                                    Text(line.value.isEmpty ? "♪" : line.value)
+                                        .font(.system(size: 25, weight: .bold))
+                                        .foregroundStyle(colour(for: index))
+                                        .fixedSize(horizontal: false, vertical: true)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                        .id(index)
+                                        .onTapGesture {
+                                            if let start = line.start {
+                                                player.seek(to: Double(start) / 1000)
+                                            }
                                         }
-                                    }
+                                }
+                            }
+                            .padding(.horizontal, 22)
+                            .padding(.top, 20)
+                            .padding(.bottom, 40)
+                        }
+                        // Le ultime righe sfumano invece di finire sotto i comandi.
+                        .mask(
+                            LinearGradient(
+                                stops: [
+                                    .init(color: .black, location: 0),
+                                    .init(color: .black, location: 0.86),
+                                    .init(color: .black.opacity(0), location: 1)
+                                ],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            )
+                        )
+                        .onChange(of: activeIndex) { _, index in
+                            guard let index else { return }
+                            withAnimation(.easeInOut(duration: 0.35)) {
+                                scroller.scrollTo(index, anchor: .center)
                             }
                         }
-                        .padding(.horizontal, 22)
-                        .padding(.vertical, 24)
                     }
-                    .onChange(of: activeIndex) { _, index in
-                        guard let index else { return }
-                        withAnimation(.easeInOut(duration: 0.35)) {
-                            proxy.scrollTo(index, anchor: .center)
+
+                    footer
+                }
+            }
+            .offset(y: isVisible ? dragOffset : proxy.size.height)
+            .gesture(
+                DragGesture(minimumDistance: 12)
+                    .onChanged { value in
+                        dragOffset = max(0, value.translation.height)
+                    }
+                    .onEnded { value in
+                        if value.translation.height > 140 || value.predictedEndTranslation.height > 260 {
+                            close()
+                        } else {
+                            withAnimation(Theme.Motion.sheet) { dragOffset = 0 }
                         }
                     }
-                }
+            )
+        }
+        .ignoresSafeArea()
+        .presentationBackground(.clear)
+        .onAppear {
+            withAnimation(Theme.Motion.sheet) { isVisible = true }
+        }
+    }
 
-                footer
-            }
+    private func close() {
+        withAnimation(Theme.Motion.sheet) {
+            isVisible = false
+            dragOffset = 0
+        }
+        Task {
+            try? await Task.sleep(for: .milliseconds(260))
+            dismiss()
         }
     }
 
@@ -152,7 +203,7 @@ struct LyricsView: View {
 
     private var header: some View {
         HStack {
-            Button { dismiss() } label: {
+            Button { close() } label: {
                 Image(systemName: "chevron.down")
                     .font(.system(size: 17, weight: .semibold))
                     .foregroundStyle(LyricsPalette.sung)
@@ -166,12 +217,12 @@ struct LyricsView: View {
 
             VStack(spacing: 1) {
                 Text(song.title)
-                    .font(.system(size: 14, weight: .bold))
+                    .font(.system(size: 15, weight: .bold))
                     .foregroundStyle(LyricsPalette.sung)
                     .lineLimit(1)
                 Text(song.artist ?? "")
-                    .font(.system(size: 13))
-                    .foregroundStyle(LyricsPalette.sung.opacity(0.7))
+                    .font(.system(size: 14))
+                    .foregroundStyle(LyricsPalette.sung.opacity(0.72))
                     .lineLimit(1)
             }
 
@@ -180,13 +231,24 @@ struct LyricsView: View {
             Color.clear.frame(width: 40, height: 40)
         }
         .padding(.horizontal, 12)
-        .padding(.top, 6)
+        .padding(.top, 54)
     }
 
-    /// In fondo restano avanzamento e riproduzione, così non serve tornare indietro
-    /// per mettere in pausa.
+    /// In fondo restano avanzamento e riproduzione, così non serve tornare
+    /// indietro per mettere in pausa.
     private var footer: some View {
         VStack(spacing: 10) {
+            HStack {
+                Image(systemName: "square.and.arrow.up")
+                    .font(.system(size: 19))
+                    .foregroundStyle(LyricsPalette.sung.opacity(0.9))
+                Spacer()
+                Image(systemName: "ellipsis")
+                    .font(.system(size: 19))
+                    .foregroundStyle(LyricsPalette.sung.opacity(0.9))
+            }
+            .padding(.bottom, 4)
+
             GeometryReader { proxy in
                 ZStack(alignment: .leading) {
                     Capsule().fill(Color.black.opacity(0.18))
@@ -194,8 +256,10 @@ struct LyricsView: View {
                         .fill(LyricsPalette.sung)
                         .frame(width: max(0, proxy.size.width * player.progress))
                 }
+                .frame(height: 3)
+                .frame(maxHeight: .infinity, alignment: .center)
             }
-            .frame(height: 3)
+            .frame(height: 8)
 
             HStack {
                 Text(Song.formatDuration(Int(player.elapsed)))
@@ -216,13 +280,13 @@ struct LyricsView: View {
                         .foregroundStyle(.black)
                         .offset(x: player.isPlaying ? 0 : 2)
                 }
-                .frame(width: 56, height: 56)
+                .frame(width: 58, height: 58)
             }
             .buttonStyle(PressableButtonStyle(scale: 0.94))
             .accessibilityLabel(player.isPlaying ? "Metti in pausa" : "Riproduci")
             .padding(.top, 2)
         }
         .padding(.horizontal, 22)
-        .padding(.bottom, 16)
+        .padding(.bottom, 42)
     }
 }

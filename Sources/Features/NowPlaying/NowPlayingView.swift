@@ -88,15 +88,23 @@ struct NowPlayingView: View {
         .slideUpSheet(isPresented: $isMenuPresented, heightRatio: 0.62) {
             if let song { SongActionSheet(song: song, opensOverNowPlaying: true) }
         }
-        .sheet(isPresented: $isLyricsPresented) {
+        .fullScreenCover(isPresented: $isLyricsPresented) {
             if let song, let lyrics { LyricsView(song: song, lyric: lyrics, tint: tint) }
         }
+        // La comparsa è animata dalla pagina stessa, non dalla presentazione.
+        .transaction { $0.disablesAnimations = true }
         .slideUpSheet(isPresented: $isTimerPresented, heightRatio: 0.58) {
             SleepTimerSheet()
         }
         .slideUpSheet(item: $savedInTarget, heightRatio: 0.62) { SavedInSheet(song: $0) }
         #if DEBUG
         .onAppear {
+            if DebugAutoLogin.opensLyrics {
+                Task {
+                    try? await Task.sleep(for: .seconds(3))
+                    isLyricsPresented = true
+                }
+            }
             if DebugAutoLogin.opensQueue {
                 Task {
                     try? await Task.sleep(for: .milliseconds(700))
@@ -116,15 +124,24 @@ struct NowPlayingView: View {
         LinearGradient(
             stops: [
                 .init(color: tint, location: 0),
-                .init(color: tint.opacity(0.96), location: 0.50),
-                .init(color: tint.opacity(0.72), location: 0.80),
-                .init(color: Theme.Color.black, location: 1)
+                .init(color: tint, location: 0.45),
+                .init(color: Self.deepened(tint, by: 0.55), location: 0.78),
+                // In fondo resta una versione scura della tinta, non il nero:
+                // il nero pieno schiacciava tutta la parte bassa del lettore.
+                .init(color: Self.deepened(tint, by: 0.28), location: 1)
             ],
             startPoint: .top,
             endPoint: .bottom
         )
         .ignoresSafeArea()
         .animation(.easeInOut(duration: 0.5), value: tint)
+    }
+
+    /// Versione più cupa della tinta, mantenendone il colore.
+    private static func deepened(_ color: Color, by factor: CGFloat) -> Color {
+        var hue: CGFloat = 0, saturation: CGFloat = 0, brightness: CGFloat = 0, alpha: CGFloat = 0
+        UIColor(color).getHue(&hue, saturation: &saturation, brightness: &brightness, alpha: &alpha)
+        return Color(UIColor(hue: hue, saturation: saturation, brightness: brightness * factor, alpha: 1))
     }
 
     private var dismissGesture: some Gesture {

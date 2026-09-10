@@ -61,6 +61,11 @@ enum DebugAutoLogin {
         ProcessInfo.processInfo.environment["NAVIFY_UI"]
     }
 
+    /// Apre il testo a pagina intera.
+    static var opensLyrics: Bool {
+        ProcessInfo.processInfo.environment["NAVIFY_LYRICS"] == "1"
+    }
+
     /// Apre la tendina del più nella libreria.
     static var opensCreateSheet: Bool {
         ProcessInfo.processInfo.environment["NAVIFY_CREATE"] == "1"

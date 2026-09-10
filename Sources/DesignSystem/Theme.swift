@@ -19,6 +19,9 @@ enum Theme {
         static let black = SwiftUI.Color.black
         /// Fondo della barra inferiore: grigio scuro, non nero.
         static let tabBar = SwiftUI.Color(hex: 0x1A1A1A)
+        /// Fondo del contenuto della libreria: appena più scuro del piano
+        /// che porta titolo e filtri, così lo stacco fra i due si vede.
+        static let libraryContent = SwiftUI.Color(hex: 0x0B0B0B)
         /// Fondo delle tendine che salgono dal basso.
         static let sheet = SwiftUI.Color(hex: 0x1F1F1F)
 
