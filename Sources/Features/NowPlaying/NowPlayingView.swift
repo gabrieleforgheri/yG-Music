@@ -1,75 +1,84 @@
 import SwiftUI
 
-/// Riproduzione a schermo intero: copertina grande, barra di avanzamento,
-/// controlli di trasporto e, in fondo, testo e coda.
+/// Riproduzione a schermo intero.
+///
+/// È una pagina che scorre: la prima schermata è il lettore, sotto compaiono la
+/// scheda del testo — che sbuca già dal bordo inferiore, come nell'originale —
+/// e la scheda dell'artista.
 struct NowPlayingView: View {
 
     @EnvironmentObject private var session: AppSession
     @EnvironmentObject private var player: PlayerEngine
     @EnvironmentObject private var library: LibraryStore
+    @EnvironmentObject private var navigator: Navigator
     @Environment(\.dismiss) private var dismiss
 
     @State private var tint: Color = Theme.Color.artworkPlaceholder
     @State private var dragOffset: CGFloat = 0
+    @State private var scrollOffset: CGFloat = 0
     @State private var isQueuePresented = false
     @State private var isMenuPresented = false
     @State private var isLyricsPresented = false
+    @State private var isTimerPresented = false
     @State private var lyrics: LyricsPayload.Lyric?
-    /// Valore mostrato mentre si trascina la barra, prima che il player si sposti davvero.
+    @State private var artist: Artist?
+    @State private var artistInfo: ArtistInfo?
+    /// Valore mostrato mentre si trascina la barra, prima che il player si sposti.
     @State private var scrubValue: Double = 0
 
     private var song: Song? { player.currentSong }
 
+    /// Vero quando la pagina è stata scorsa oltre il lettore: la barra in alto
+    /// diventa compatta con titolo, artista e comandi.
+    private var isScrolledPastPlayer: Bool { scrollOffset > 120 }
+
     var body: some View {
-        ZStack {
-            background
+        GeometryReader { proxy in
+            ZStack(alignment: .top) {
+                background
 
-            if let song {
-                VStack(spacing: 0) {
-                    topBar(for: song)
-                        .padding(.bottom, 4)
+                if let song {
+                    ScrollView(showsIndicators: false) {
+                        VStack(spacing: 12) {
+                            playerPage(for: song, height: proxy.size.height)
+                            if let lyrics {
+                                LyricsCard(lyric: lyrics, tint: tint, elapsed: player.elapsed) {
+                                    isLyricsPresented = true
+                                }
+                                .padding(.horizontal, 12)
+                            }
+                            aboutArtist
+                            Color.clear.frame(height: 24)
+                        }
+                        .background(ScrollOffsetReader(offset: $scrollOffset))
+                    }
+                    .coordinateSpace(name: ScrollOffsetReader.space)
+                    // Il trascinamento verso il basso chiude solo dalla cima della pagina.
+                    .simultaneousGesture(dismissGesture, including: scrollOffset <= 0 ? .all : .subviews)
 
-                    Spacer(minLength: 8)
-
-                    Artwork(
-                        coverArt: song.coverArt,
-                        size: artworkSize,
-                        cornerRadius: 8
-                    )
-                    .shadow(color: .black.opacity(0.55), radius: 26, y: 14)
-                    .id(song.id)
-                    .transition(.opacity)
-
-                    Spacer(minLength: 16)
-
-                    titleRow(for: song)
-                        .padding(.bottom, 18)
-
-                    progressSection
-                        .padding(.bottom, 14)
-
-                    transportControls
-                        .padding(.bottom, 18)
-
-                    bottomBar
-
-                    bottomCard
-                        .padding(.top, 14)
-
-                    Spacer(minLength: 0)
+                    compactBar(for: song)
+                        .opacity(isScrolledPastPlayer ? 1 : 0)
+                        .allowsHitTesting(isScrolledPastPlayer)
+                } else {
+                    // Se la coda si svuota mentre la schermata è aperta, si torna indietro.
+                    Color.clear.onAppear { dismiss() }
                 }
-                .padding(.horizontal, 24)
-                .padding(.top, 4)
-                .padding(.bottom, 12)
-            } else {
-                // Se la coda si svuota mentre la schermata è aperta, si torna indietro.
-                Color.clear.onAppear { dismiss() }
             }
         }
         .offset(y: dragOffset)
-        .gesture(dismissGesture)
         .animation(Theme.Motion.sheet, value: dragOffset)
+        .animation(Theme.Motion.control, value: isScrolledPastPlayer)
         .task(id: song?.id) { await refreshForCurrentSong() }
+        .sheet(isPresented: $isQueuePresented) { QueueView() }
+        .sheet(isPresented: $isMenuPresented) {
+            if let song { SongActionSheet(song: song, opensOverNowPlaying: true) }
+        }
+        .sheet(isPresented: $isLyricsPresented) {
+            if let song, let lyrics { LyricsView(song: song, lyric: lyrics, tint: tint) }
+        }
+        .sheet(isPresented: $isTimerPresented) {
+            SleepTimerSheet()
+        }
         #if DEBUG
         .onAppear {
             if DebugAutoLogin.opensQueue {
@@ -80,26 +89,21 @@ struct NowPlayingView: View {
             }
         }
         #endif
-        .sheet(isPresented: $isQueuePresented) { QueueView() }
-        .sheet(isPresented: $isMenuPresented) {
-            if let song { SongActionSheet(song: song, opensOverNowPlaying: true) }
-        }
-        .sheet(isPresented: $isLyricsPresented) {
-            if let song, let lyrics { LyricsView(song: song, lyric: lyrics, tint: tint) }
-        }
     }
 
-    /// La copertina si adatta anche all'altezza: con l'anteprima del testo in fondo
-    /// una copertina a tutta larghezza non lascerebbe spazio ai comandi.
-    private var artworkSize: CGFloat {
-        let screen = UIScreen.main.bounds
-        return min(screen.width - 48, screen.height * 0.32)
-    }
+    // MARK: Sfondo
 
-    /// Sfondo sfumato dal colore della copertina al nero.
+    /// Sfumatura dalla tinta della copertina al nero. I punti di arresto tengono
+    /// il colore vivo per gran parte dello schermo, come nell'originale, invece
+    /// di spegnersi già a metà.
     private var background: some View {
         LinearGradient(
-            colors: [tint, tint.opacity(0.45), Theme.Color.black],
+            stops: [
+                .init(color: tint, location: 0),
+                .init(color: tint.opacity(0.96), location: 0.50),
+                .init(color: tint.opacity(0.72), location: 0.80),
+                .init(color: Theme.Color.black, location: 1)
+            ],
             startPoint: .top,
             endPoint: .bottom
         )
@@ -107,13 +111,14 @@ struct NowPlayingView: View {
         .animation(.easeInOut(duration: 0.5), value: tint)
     }
 
-    /// Trascinare verso il basso chiude la schermata, con resistenza crescente.
     private var dismissGesture: some Gesture {
-        DragGesture(minimumDistance: 16)
+        DragGesture(minimumDistance: 18)
             .onChanged { value in
+                guard scrollOffset <= 0 else { return }
                 dragOffset = max(0, value.translation.height)
             }
             .onEnded { value in
+                guard scrollOffset <= 0 else { return }
                 if value.translation.height > 140 || value.predictedEndTranslation.height > 260 {
                     dismiss()
                 } else {
@@ -122,9 +127,44 @@ struct NowPlayingView: View {
             }
     }
 
-    // MARK: Barra superiore
+    // MARK: Prima schermata
 
-    private func topBar(for song: Song) -> some View {
+    /// Il lettore occupa quasi tutta l'altezza: quel poco che manca lascia
+    /// affiorare la scheda del testo dal bordo inferiore.
+    private func playerPage(for song: Song, height: CGFloat) -> some View {
+        VStack(spacing: 0) {
+            topBar
+
+            Spacer(minLength: 10)
+
+            Artwork(coverArt: song.coverArt, size: artworkSize, cornerRadius: 6)
+                .shadow(color: .black.opacity(0.45), radius: 22, y: 12)
+                .id(song.id)
+
+            Spacer(minLength: 10)
+
+            titleRow(for: song)
+                .padding(.bottom, 16)
+
+            progressSection
+                .padding(.bottom, 12)
+
+            transportControls
+                .padding(.bottom, 22)
+
+            bottomBar
+        }
+        .padding(.horizontal, 24)
+        .frame(height: max(0, height - 74))
+    }
+
+    private var artworkSize: CGFloat {
+        let screen = UIScreen.main.bounds
+        return min(screen.width - 48, screen.height * 0.42)
+    }
+
+    /// In cima solo il nome della sorgente, su una riga sola.
+    private var topBar: some View {
         HStack {
             Button { dismiss() } label: {
                 Image(systemName: "chevron.down")
@@ -138,16 +178,10 @@ struct NowPlayingView: View {
 
             Spacer(minLength: 0)
 
-            VStack(spacing: 2) {
-                Text(contextLabel.uppercased())
-                    .font(.system(size: 10, weight: .semibold))
-                    .foregroundStyle(Theme.Color.textSecondary)
-                    .tracking(0.6)
-                Text(player.context.title)
-                    .font(.system(size: 12, weight: .bold))
-                    .foregroundStyle(Theme.Color.textPrimary)
-                    .lineLimit(1)
-            }
+            Text(player.context.title)
+                .font(.system(size: 14, weight: .bold))
+                .foregroundStyle(Theme.Color.textPrimary)
+                .lineLimit(1)
 
             Spacer(minLength: 0)
 
@@ -163,34 +197,27 @@ struct NowPlayingView: View {
         }
     }
 
-    private var contextLabel: String {
-        switch player.context.kind {
-        case .album: return "In riproduzione dall'album"
-        case .playlist: return "In riproduzione dalla playlist"
-        case .artist: return "In riproduzione dall'artista"
-        case .search: return "In riproduzione dalla ricerca"
-        case .radio: return "Radio"
-        case .mix: return "In riproduzione dal mix"
-        case .liked: return "In riproduzione da"
-        case .queue: return "In riproduzione"
-        }
-    }
-
-    // MARK: Titolo e cuore
-
+    /// Titolo, artista e il tondo con il più per salvare fra i preferiti.
     private func titleRow(for song: Song) -> some View {
         HStack(alignment: .center, spacing: 12) {
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: 3) {
                 Text(song.title)
                     .font(.system(size: 22, weight: .bold))
                     .foregroundStyle(Theme.Color.textPrimary)
                     .lineLimit(1)
 
-                if let artist = song.artist {
-                    Text(artist)
-                        .font(.system(size: 15))
-                        .foregroundStyle(Theme.Color.textSecondary)
-                        .lineLimit(1)
+                if let artistName = song.artist {
+                    Button {
+                        guard let artistId = song.artistId, !artistId.isEmpty else { return }
+                        dismiss()
+                        navigator.open(.artist(id: artistId, name: artistName))
+                    } label: {
+                        Text(artistName)
+                            .font(.system(size: 15))
+                            .foregroundStyle(Theme.Color.textPrimary.opacity(0.72))
+                            .lineLimit(1)
+                    }
+                    .buttonStyle(.plain)
                 }
             }
 
@@ -199,9 +226,9 @@ struct NowPlayingView: View {
             Button {
                 library.toggleLike(song: song)
             } label: {
-                Image(systemName: library.isLiked(song) ? "heart.fill" : "heart")
-                    .font(.system(size: 22))
-                    .foregroundStyle(library.isLiked(song) ? Theme.Color.accent : Theme.Color.textSecondary)
+                Image(systemName: library.isLiked(song) ? "checkmark.circle.fill" : "plus.circle")
+                    .font(.system(size: 26))
+                    .foregroundStyle(library.isLiked(song) ? Theme.Color.accent : Theme.Color.textPrimary)
                     .frame(width: 40, height: 40)
                     .contentShape(Rectangle())
             }
@@ -229,7 +256,7 @@ struct NowPlayingView: View {
                 Text("-" + Song.formatDuration(Int(max(0, player.duration - displayedElapsed))))
             }
             .font(.system(size: 11))
-            .foregroundStyle(Theme.Color.textSecondary)
+            .foregroundStyle(Theme.Color.textPrimary.opacity(0.72))
             .monospacedDigit()
         }
     }
@@ -240,6 +267,8 @@ struct NowPlayingView: View {
 
     // MARK: Controlli
 
+    /// Casuale, precedente, riproduci, successivo e timer di spegnimento,
+    /// nello stesso ordine dell'originale. La ripetizione sta nella coda.
     private var transportControls: some View {
         HStack {
             Button {
@@ -248,13 +277,12 @@ struct NowPlayingView: View {
                 ZStack {
                     Image(systemName: "shuffle")
                         .font(.system(size: 20))
-                        .foregroundStyle(player.shuffleEnabled ? Theme.Color.accent : Theme.Color.textSecondary)
-                    // Il puntino sotto l'icona segnala la modalità attiva, come nell'originale.
+                        .foregroundStyle(player.shuffleEnabled ? Theme.Color.accent : Theme.Color.textPrimary)
                     if player.shuffleEnabled {
                         Circle()
                             .fill(Theme.Color.accent)
                             .frame(width: 4, height: 4)
-                            .offset(y: 15)
+                            .offset(y: 14)
                     }
                 }
                 .frame(width: 44, height: 44)
@@ -266,9 +294,9 @@ struct NowPlayingView: View {
 
             Button { player.previous() } label: {
                 Image(systemName: "backward.end.fill")
-                    .font(.system(size: 28))
+                    .font(.system(size: 26))
                     .foregroundStyle(Theme.Color.textPrimary)
-                    .frame(width: 52, height: 52)
+                    .frame(width: 50, height: 50)
             }
             .buttonStyle(PressableButtonStyle())
             .accessibilityLabel("Brano precedente")
@@ -279,17 +307,15 @@ struct NowPlayingView: View {
                 ZStack {
                     Circle().fill(Theme.Color.textPrimary)
                     if player.isBuffering {
-                        ProgressView()
-                            .progressViewStyle(.circular)
-                            .tint(.black)
+                        ProgressView().progressViewStyle(.circular).tint(.black)
                     } else {
                         Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
-                            .font(.system(size: 28))
+                            .font(.system(size: 26))
                             .foregroundStyle(.black)
                             .offset(x: player.isPlaying ? 0 : 2)
                     }
                 }
-                .frame(width: 64, height: 64)
+                .frame(width: 62, height: 62)
             }
             .buttonStyle(PressableButtonStyle(scale: 0.94))
             .accessibilityLabel(player.isPlaying ? "Metti in pausa" : "Riproduci")
@@ -298,9 +324,9 @@ struct NowPlayingView: View {
 
             Button { player.next() } label: {
                 Image(systemName: "forward.end.fill")
-                    .font(.system(size: 28))
-                    .foregroundStyle(player.canSkipForward ? Theme.Color.textPrimary : Theme.Color.textTertiary)
-                    .frame(width: 52, height: 52)
+                    .font(.system(size: 26))
+                    .foregroundStyle(player.canSkipForward ? Theme.Color.textPrimary : Theme.Color.textPrimary.opacity(0.4))
+                    .frame(width: 50, height: 50)
             }
             .buttonStyle(PressableButtonStyle())
             .disabled(!player.canSkipForward)
@@ -308,39 +334,28 @@ struct NowPlayingView: View {
 
             Spacer()
 
-            Button { player.cycleRepeatMode() } label: {
+            Button { isTimerPresented = true } label: {
                 ZStack {
-                    Image(systemName: player.repeatMode == .one ? "repeat.1" : "repeat")
+                    Image(systemName: "timer")
                         .font(.system(size: 20))
-                        .foregroundStyle(player.repeatMode == .off ? Theme.Color.textSecondary : Theme.Color.accent)
-                    if player.repeatMode != .off {
+                        .foregroundStyle(player.sleepTimer == nil ? Theme.Color.textPrimary : Theme.Color.accent)
+                    if player.sleepTimer != nil {
                         Circle()
                             .fill(Theme.Color.accent)
                             .frame(width: 4, height: 4)
-                            .offset(y: 15)
+                            .offset(y: 14)
                     }
                 }
                 .frame(width: 44, height: 44)
             }
             .buttonStyle(PressableButtonStyle())
-            .accessibilityLabel(repeatAccessibilityLabel)
+            .accessibilityLabel("Timer di spegnimento")
         }
     }
-
-    private var repeatAccessibilityLabel: String {
-        switch player.repeatMode {
-        case .off: return "Attiva la ripetizione"
-        case .all: return "Ripeti tutta la coda, tocca per ripetere un solo brano"
-        case .one: return "Ripeti un solo brano, tocca per disattivare"
-        }
-    }
-
-    // MARK: Barra inferiore
 
     private var bottomBar: some View {
         HStack {
-            // La scelta dell'uscita audio è affidata al selettore di sistema.
-            AirPlayRouteButton()
+            AirPlayRouteButton(tint: UIColor(Theme.Color.textPrimary))
                 .frame(width: 44, height: 44)
                 .accessibilityLabel("Scegli dispositivo di riproduzione")
 
@@ -348,8 +363,8 @@ struct NowPlayingView: View {
 
             Button { isQueuePresented = true } label: {
                 Image(systemName: "list.bullet")
-                    .font(.system(size: 16))
-                    .foregroundStyle(Theme.Color.textSecondary)
+                    .font(.system(size: 17))
+                    .foregroundStyle(Theme.Color.textPrimary)
                     .frame(width: 44, height: 44)
             }
             .buttonStyle(PressableButtonStyle())
@@ -357,74 +372,163 @@ struct NowPlayingView: View {
         }
     }
 
-    /// In fondo compare l'anteprima del testo quando il brano ne ha uno,
-    /// altrimenti il brano successivo, come nell'originale.
-    @ViewBuilder
-    private var bottomCard: some View {
-        if let lyrics, !previewLines.isEmpty {
-            LyricsPreviewCard(lyric: lyrics, tint: tint, lines: previewLines) {
-                isLyricsPresented = true
+    // MARK: Barra compatta
+
+    /// Compare scorrendo oltre il lettore: titolo, artista, salva e riproduci.
+    private func compactBar(for song: Song) -> some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(song.title)
+                    .font(.system(size: 17, weight: .bold))
+                    .foregroundStyle(Theme.Color.textPrimary)
+                    .lineLimit(1)
+                Text(song.artist ?? "")
+                    .font(.system(size: 14))
+                    .foregroundStyle(Theme.Color.textPrimary.opacity(0.7))
+                    .lineLimit(1)
             }
-        } else {
-            upNextTeaser
+
+            Spacer(minLength: 0)
+
+            Button {
+                library.toggleLike(song: song)
+            } label: {
+                Image(systemName: library.isLiked(song) ? "checkmark.circle.fill" : "plus.circle")
+                    .font(.system(size: 24))
+                    .foregroundStyle(library.isLiked(song) ? Theme.Color.accent : Theme.Color.textPrimary)
+            }
+            .buttonStyle(PressableButtonStyle())
+            .accessibilityLabel(library.isLiked(song) ? "Rimuovi dai preferiti" : "Aggiungi ai preferiti")
+
+            Button {
+                player.togglePlayPause()
+            } label: {
+                Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
+                    .font(.system(size: 24))
+                    .foregroundStyle(Theme.Color.textPrimary)
+            }
+            .buttonStyle(PressableButtonStyle())
+            .accessibilityLabel(player.isPlaying ? "Metti in pausa" : "Riproduci")
         }
+        .padding(.horizontal, 20)
+        .frame(height: 64)
+        .background(tint.ignoresSafeArea(edges: .top))
     }
 
-    /// Righe da mostrare nell'anteprima: quella in corso e le due successive.
-    private var previewLines: [String] {
-        guard let lyrics, let all = lyrics.line, !all.isEmpty else { return [] }
-        let milliseconds = Int(player.elapsed * 1000)
-        let current = all.lastIndex { ($0.start ?? 0) <= milliseconds } ?? 0
-        return all[current...]
-            .prefix(2)
-            .map { $0.value.isEmpty ? "♪" : $0.value }
-    }
+    // MARK: Scheda dell'artista
 
-    /// Anteprima del brano successivo, toccabile per aprire la coda.
     @ViewBuilder
-    private var upNextTeaser: some View {
-        if player.queue.indices.contains(player.currentIndex + 1) {
-            let next = player.queue[player.currentIndex + 1]
-            Button { isQueuePresented = true } label: {
-                HStack(spacing: 12) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("In arrivo")
-                            .font(.system(size: 11, weight: .semibold))
-                            .foregroundStyle(Theme.Color.textSecondary)
-                            .tracking(0.4)
-                        Text(next.title)
-                            .font(.system(size: 14, weight: .semibold))
-                            .foregroundStyle(Theme.Color.textPrimary)
-                            .lineLimit(1)
+    private var aboutArtist: some View {
+        if let artist {
+            Button {
+                dismiss()
+                navigator.open(.artist(id: artist.id, name: artist.name))
+            } label: {
+                VStack(alignment: .leading, spacing: 0) {
+                    ZStack(alignment: .topLeading) {
+                        ArtistBanner(url: artistInfo?.largeImageUrl.flatMap(URL.init), tint: tint)
+                            .frame(height: 200)
+                            .clipped()
+
+                        Text("Informazioni sull'artista")
+                            .font(.system(size: 17, weight: .bold))
+                            .foregroundStyle(.white)
+                            .shadow(color: .black.opacity(0.5), radius: 4, y: 1)
+                            .padding(14)
                     }
-                    Spacer(minLength: 0)
-                    Artwork(coverArt: next.coverArt, size: 36)
+
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack(alignment: .center) {
+                            Text(artist.name)
+                                .font(.system(size: 19, weight: .bold))
+                                .foregroundStyle(Theme.Color.textPrimary)
+                                .lineLimit(1)
+
+                            Spacer(minLength: 8)
+
+                            PillButton(title: library.isFollowed(artist) ? "Segui già" : "Segui") {
+                                library.toggleFollow(artist: artist)
+                            }
+                        }
+
+                        Text(albumCountText(artist))
+                            .font(Typography.subtitle)
+                            .foregroundStyle(Theme.Color.textSecondary)
+
+                        if let biography = artistInfo?.biography?.strippingHTML, !biography.isEmpty {
+                            Text(biography)
+                                .font(Typography.subtitle)
+                                .foregroundStyle(Theme.Color.textSecondary)
+                                .lineSpacing(3)
+                                .lineLimit(3)
+                                .multilineTextAlignment(.leading)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(14)
                 }
-                .padding(12)
                 .background(
                     RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .fill(Color.white.opacity(0.08))
+                        .fill(Theme.Color.surface)
                 )
+                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
             }
             .buttonStyle(PressableButtonStyle(scale: 0.98))
+            .padding(.horizontal, 12)
         }
+    }
+
+    private func albumCountText(_ artist: Artist) -> String {
+        let count = artist.albumCount ?? 0
+        return count == 1 ? "1 album nella tua libreria" : "\(count) album nella tua libreria"
     }
 
     // MARK: Aggiornamenti
 
     private func refreshForCurrentSong() async {
-        guard let song, let client = session.client else { return }
+        guard let song else { return }
 
         if let cached = DominantColorCache.shared.cached(for: song.coverArt) {
             tint = cached
-        } else if let resolved = await DominantColorCache.shared.resolve(
-            key: song.coverArt,
-            url: client.coverArtURL(song.coverArt, size: 120)
-        ) {
+        } else if let client = session.client,
+                  let resolved = await DominantColorCache.shared.resolve(
+                      key: song.coverArt,
+                      url: client.coverArtURL(song.coverArt, size: 160)
+                  ) {
             tint = resolved
         }
 
+        guard let client = session.client else { return }
         lyrics = try? await client.lyrics(songId: song.id)
+
+        if let artistId = song.artistId, !artistId.isEmpty {
+            artist = try? await client.artist(id: artistId)
+            artistInfo = try? await client.artistInfo(id: artistId)
+        } else {
+            artist = nil
+            artistInfo = nil
+        }
+    }
+}
+
+/// Immagine di sfondo della scheda artista.
+struct ArtistBanner: View {
+
+    let url: URL?
+    let tint: Color
+
+    var body: some View {
+        ZStack {
+            LinearGradient(colors: [tint, Theme.Color.surface], startPoint: .top, endPoint: .bottom)
+
+            if let url {
+                AsyncImage(url: url, transaction: Transaction(animation: .easeOut(duration: 0.25))) { phase in
+                    if case .success(let image) = phase {
+                        image.resizable().aspectRatio(contentMode: .fill)
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -443,7 +547,7 @@ struct ScrubBar: View {
 
             ZStack(alignment: .leading) {
                 Capsule()
-                    .fill(Theme.Color.track)
+                    .fill(Color.white.opacity(0.32))
                     .frame(height: height)
 
                 Capsule()
@@ -461,9 +565,7 @@ struct ScrubBar: View {
             .gesture(
                 DragGesture(minimumDistance: 0)
                     .onChanged { drag in
-                        if !isDragging {
-                            isDragging = true
-                        }
+                        if !isDragging { isDragging = true }
                         onEditingChanged(true, clamp(drag.location.x / width))
                     }
                     .onEnded { drag in
@@ -481,5 +583,72 @@ struct ScrubBar: View {
 
     private func clamp(_ raw: Double) -> Double {
         min(max(raw, 0), 1)
+    }
+}
+
+/// Scelta della durata del timer di spegnimento, come scheda dal basso.
+struct SleepTimerSheet: View {
+
+    @EnvironmentObject private var player: PlayerEngine
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        ZStack {
+            Theme.Color.base.ignoresSafeArea()
+
+            VStack(alignment: .leading, spacing: 0) {
+                Text("Timer di spegnimento")
+                    .font(.system(size: 13, weight: .bold))
+                    .foregroundStyle(Theme.Color.textSecondary)
+                    .padding(.horizontal, Theme.Metric.screenPadding)
+                    .padding(.top, 18)
+                    .padding(.bottom, 8)
+
+                ForEach(SleepTimerOption.all) { option in
+                    Button {
+                        player.setSleepTimer(option)
+                        dismiss()
+                    } label: {
+                        HStack {
+                            Text(option.title)
+                                .font(.system(size: 17))
+                                .foregroundStyle(player.sleepTimer == option ? Theme.Color.accent : Theme.Color.textPrimary)
+                            Spacer(minLength: 8)
+                            if player.sleepTimer == option {
+                                Image(systemName: "checkmark")
+                                    .font(.system(size: 15, weight: .semibold))
+                                    .foregroundStyle(Theme.Color.accent)
+                            }
+                        }
+                        .padding(.horizontal, Theme.Metric.screenPadding)
+                        .frame(height: 48)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+
+                if player.sleepTimer != nil {
+                    Button {
+                        player.setSleepTimer(nil)
+                        dismiss()
+                    } label: {
+                        Text("Disattiva il timer")
+                            .font(.system(size: 17))
+                            .foregroundStyle(Color(hex: 0xF15E6C))
+                            .padding(.horizontal, Theme.Metric.screenPadding)
+                            .frame(height: 48)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+
+                Spacer(minLength: 0)
+            }
+        }
+        .presentationDetents([.height(CGFloat(SleepTimerOption.all.count) * 48 + 130)])
+        .presentationDragIndicator(.visible)
+        .presentationBackground(Theme.Color.base)
+        .presentationCornerRadius(14)
     }
 }

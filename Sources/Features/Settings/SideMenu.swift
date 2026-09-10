@@ -9,6 +9,7 @@ struct SideMenu: View {
     @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var downloads: DownloadManager
     @EnvironmentObject private var navigator: Navigator
+    @EnvironmentObject private var connectivity: Connectivity
 
     @Binding var isOpen: Bool
 
@@ -78,11 +79,15 @@ struct SideMenu: View {
 
             Divider().overlay(Theme.Color.divider)
 
-            SideMenuRow(symbol: "chart.line.uptrend.xyaxis", title: "Statistiche di ascolto") {
-                open(.listeningStats)
-            }
-            SideMenuRow(symbol: "clock.arrow.circlepath", title: "Ascoltati di recente") {
-                open(.recentlyPlayed)
+            // Statistiche e cronologia vivono sul server: senza collegamento
+            // mostrerebbero solo zeri, quindi restano nascoste.
+            if !connectivity.isOffline {
+                SideMenuRow(symbol: "chart.line.uptrend.xyaxis", title: "Statistiche di ascolto") {
+                    open(.listeningStats)
+                }
+                SideMenuRow(symbol: "clock.arrow.circlepath", title: "Ascoltati di recente") {
+                    open(.recentlyPlayed)
+                }
             }
             SideMenuRow(symbol: "arrow.down.circle", title: "Contenuti scaricati") {
                 open(.downloads)

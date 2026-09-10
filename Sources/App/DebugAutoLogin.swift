@@ -61,6 +61,11 @@ enum DebugAutoLogin {
         ProcessInfo.processInfo.environment["NAVIFY_UI"]
     }
 
+    /// Apre subito la ricerca dentro la pagina aperta.
+    static var opensFind: Bool {
+        ProcessInfo.processInfo.environment["NAVIFY_FIND"] == "1"
+    }
+
     /// Apre subito la coda sopra la riproduzione.
     static var opensQueue: Bool {
         ProcessInfo.processInfo.environment["NAVIFY_QUEUE"] == "1"

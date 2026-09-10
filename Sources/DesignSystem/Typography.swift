@@ -30,23 +30,23 @@ enum Typography {
     }
 
     /// Titolo grande della schermata di accesso.
-    static let displayLarge = font(30, .bold)
-    /// Titolo delle intestazioni di album e playlist: grassetto, non nero.
-    static let display = font(26, .bold)
+    static let displayLarge = font(28, .bold)
+    /// Titolo delle intestazioni di album e playlist.
+    static let display = font(24, .bold)
     /// "Buonasera", titoli di pagina.
-    static let title = font(24, .bold)
+    static let title = font(22, .bold)
     /// Intestazione di una shelf ("Ascoltati di recente").
-    static let sectionHeader = font(20, .bold)
+    static let sectionHeader = font(18, .bold)
     /// Titolo brano nelle righe di lista.
-    static let rowTitle = font(16, .regular)
+    static let rowTitle = font(15, .regular)
     /// Titolo card nelle shelf.
-    static let cardTitle = font(14, .semibold)
+    static let cardTitle = font(13, .semibold)
     /// Sottotitolo card e riga secondaria delle liste.
-    static let subtitle = font(13, .regular)
+    static let subtitle = font(12.5, .regular)
     /// Metadati minori (durata, contatori).
-    static let caption = font(12, .regular)
+    static let caption = font(11.5, .regular)
     /// Testo dei pulsanti pillola.
-    static let button = font(14, .bold)
+    static let button = font(13, .bold)
     /// Etichette della tab bar.
     static let tabLabel = font(10, .medium)
 }

@@ -1,114 +1,133 @@
 import SwiftUI
 
-/// Statistiche di ascolto ricavate dai conteggi che tiene il server.
+/// Statistiche di ascolto, nello stile a riquadri dell'originale: due colonne di
+/// schede con l'etichetta piccola in alto e il dato grande sotto.
 struct ListeningStatsView: View {
 
     @EnvironmentObject private var session: AppSession
     @EnvironmentObject private var library: LibraryStore
-    @EnvironmentObject private var downloads: DownloadManager
+    @EnvironmentObject private var connectivity: Connectivity
 
     @State private var mostPlayed: [Album] = []
+    @State private var topArtists: [Artist] = []
     @State private var isLoading = true
 
-    /// Artisti più presenti fra gli album più ascoltati.
-    private var topArtists: [(name: String, plays: Int)] {
+    /// Artista più ascoltato, ricavato dagli album con più riproduzioni.
+    private var topArtistName: String? {
         var totals: [String: Int] = [:]
         for album in mostPlayed {
             guard let artist = album.artist, !artist.isEmpty else { continue }
             totals[artist, default: 0] += album.playCount ?? 1
         }
-        return totals
-            .sorted { $0.value > $1.value }
-            .prefix(5)
-            .map { (name: $0.key, plays: $0.value) }
+        return totals.max { $0.value < $1.value }?.key
+    }
+
+    private var totalPlays: Int {
+        mostPlayed.reduce(0) { $0 + ($1.playCount ?? 0) }
+    }
+
+    /// Minuti ascoltati stimati dalle riproduzioni contate dal server.
+    private var estimatedMinutes: Int {
+        mostPlayed.reduce(0) { total, album in
+            let plays = album.playCount ?? 0
+            let duration = album.duration ?? 0
+            return total + plays * duration / 60
+        }
     }
 
     var body: some View {
         ZStack {
             Theme.Color.base.ignoresSafeArea()
 
-            ScrollView {
-                VStack(alignment: .leading, spacing: 26) {
-                    HStack(spacing: 12) {
-                        statTile(value: "\(library.likedSongs.count)", label: "Brani preferiti")
-                        statTile(value: "\(library.savedAlbums.count)", label: "Album salvati")
-                    }
-                    HStack(spacing: 12) {
-                        statTile(value: "\(library.followedArtists.count)", label: "Artisti seguiti")
-                        statTile(value: "\(downloads.downloadedSongIds.count)", label: "Brani scaricati")
-                    }
+            if connectivity.isOffline {
+                // Senza server i conteggi non ci sono: mostrarli a zero sarebbe falso.
+                EmptyStateView(
+                    symbol: "wifi.slash",
+                    title: "Statistiche non disponibili",
+                    message: "Le statistiche vengono dal tuo server. Torna quando sei di nuovo in linea."
+                )
+            } else {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 22) {
+                        Text("Dalla tua libreria")
+                            .font(.system(size: 26, weight: .bold))
+                            .foregroundStyle(Theme.Color.textPrimary)
+                            .padding(.top, 6)
 
-                    if !topArtists.isEmpty {
-                        VStack(alignment: .leading, spacing: 10) {
-                            Text("I tuoi artisti più ascoltati")
-                                .font(Typography.sectionHeader)
-                                .foregroundStyle(Theme.Color.textPrimary)
-
-                            ForEach(Array(topArtists.enumerated()), id: \.element.name) { index, entry in
-                                HStack(spacing: 14) {
-                                    Text("\(index + 1)")
-                                        .font(.system(size: 16, weight: .bold))
-                                        .foregroundStyle(Theme.Color.textSecondary)
-                                        .frame(width: 20)
-                                    Text(entry.name)
-                                        .font(Typography.rowTitle)
-                                        .foregroundStyle(Theme.Color.textPrimary)
-                                        .lineLimit(1)
-                                    Spacer(minLength: 8)
-                                    Text(entry.plays == 1 ? "1 ascolto" : "\(entry.plays) ascolti")
-                                        .font(Typography.subtitle)
-                                        .foregroundStyle(Theme.Color.textSecondary)
-                                }
-                                .frame(height: 40)
+                        HStack(alignment: .top, spacing: 12) {
+                            VStack(spacing: 12) {
+                                StatTile(label: "Minuti ascoltati", value: "\(estimatedMinutes)")
+                                StatTile(
+                                    label: "Artista più ascoltato",
+                                    value: topArtistName ?? "—",
+                                    artwork: topArtists.first.map { StatTile.TileImage.artist($0.id) }
+                                )
+                            }
+                            VStack(spacing: 12) {
+                                StatTile(label: "Riproduzioni", value: "\(totalPlays)")
+                                StatTile(
+                                    label: "Album più ascoltato",
+                                    value: mostPlayed.first?.name ?? "—",
+                                    artwork: mostPlayed.first?.coverArt.map { StatTile.TileImage.cover($0) }
+                                )
                             }
                         }
-                    }
 
-                    if !mostPlayed.isEmpty {
-                        VStack(alignment: .leading, spacing: 12) {
-                            Text("Album più ascoltati")
-                                .font(Typography.sectionHeader)
-                                .foregroundStyle(Theme.Color.textPrimary)
+                        HStack(spacing: 12) {
+                            StatTile(label: "Brani preferiti", value: "\(library.likedSongs.count)", isCompact: true)
+                            StatTile(label: "Artisti seguiti", value: "\(library.followedArtists.count)", isCompact: true)
+                        }
 
-                            ForEach(mostPlayed.prefix(10)) { album in
-                                NavigationLink(value: Route.album(id: album.id, title: album.name)) {
-                                    HStack(spacing: 12) {
-                                        Artwork(coverArt: album.coverArt, size: 48)
-                                        VStack(alignment: .leading, spacing: 2) {
-                                            Text(album.name)
-                                                .font(Typography.rowTitle)
-                                                .foregroundStyle(Theme.Color.textPrimary)
-                                                .lineLimit(1)
-                                            Text(album.artist ?? "")
-                                                .font(Typography.subtitle)
+                        if !mostPlayed.isEmpty {
+                            VStack(alignment: .leading, spacing: 10) {
+                                Text("Album più ascoltati")
+                                    .font(Typography.sectionHeader)
+                                    .foregroundStyle(Theme.Color.textPrimary)
+
+                                ForEach(Array(mostPlayed.prefix(10).enumerated()), id: \.element.id) { index, album in
+                                    NavigationLink(value: Route.album(id: album.id, title: album.name)) {
+                                        HStack(spacing: 12) {
+                                            Text("\(index + 1)")
+                                                .font(.system(size: 15, weight: .bold))
                                                 .foregroundStyle(Theme.Color.textSecondary)
-                                                .lineLimit(1)
-                                        }
-                                        Spacer(minLength: 8)
-                                        if let plays = album.playCount, plays > 0 {
-                                            Text("\(plays)")
-                                                .font(Typography.subtitle)
-                                                .foregroundStyle(Theme.Color.textSecondary)
+                                                .frame(width: 18)
                                                 .monospacedDigit()
+                                            Artwork(coverArt: album.coverArt, size: Theme.Metric.rowArtwork)
+                                            VStack(alignment: .leading, spacing: 2) {
+                                                Text(album.name)
+                                                    .font(Typography.rowTitle)
+                                                    .foregroundStyle(Theme.Color.textPrimary)
+                                                    .lineLimit(1)
+                                                Text(album.artist ?? "")
+                                                    .font(Typography.subtitle)
+                                                    .foregroundStyle(Theme.Color.textSecondary)
+                                                    .lineLimit(1)
+                                            }
+                                            Spacer(minLength: 8)
+                                            if let plays = album.playCount, plays > 0 {
+                                                Text("\(plays)")
+                                                    .font(Typography.subtitle)
+                                                    .foregroundStyle(Theme.Color.textSecondary)
+                                                    .monospacedDigit()
+                                            }
                                         }
+                                        .padding(.vertical, Theme.Metric.rowVerticalPadding)
                                     }
-                                    .padding(.vertical, 5)
+                                    .buttonStyle(.plain)
                                 }
-                                .buttonStyle(.plain)
                             }
                         }
-                    }
 
-                    if isLoading {
-                        ProgressView()
-                            .tint(Theme.Color.textSecondary)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 30)
+                        if isLoading {
+                            ProgressView()
+                                .tint(Theme.Color.textSecondary)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 30)
+                        }
                     }
+                    .padding(.horizontal, Theme.Metric.screenPadding)
+                    .padding(.bottom, MainTabView.bottomContentInset)
                 }
-                .padding(.horizontal, Theme.Metric.screenPadding)
-                .padding(.top, 12)
-                .padding(.bottom, MainTabView.bottomContentInset)
             }
         }
         .navigationTitle("Statistiche di ascolto")
@@ -116,23 +135,64 @@ struct ListeningStatsView: View {
         .toolbarBackground(Theme.Color.base, for: .navigationBar)
         .toolbarBackground(.visible, for: .navigationBar)
         .task {
-            mostPlayed = (try? await session.client?.albumList(type: "frequent", size: 30)) ?? []
+            guard !connectivity.isOffline else {
+                isLoading = false
+                return
+            }
+            async let albums = try? session.client?.albumList(type: "frequent", size: 30)
+            async let starred = try? session.client?.starred()
+            mostPlayed = (await albums ?? nil) ?? []
+            topArtists = (await starred ?? nil)?.artists ?? []
             isLoading = false
         }
     }
+}
 
-    private func statTile(value: String, label: String) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(value)
-                .font(.system(size: 26, weight: .bold))
-                .foregroundStyle(Theme.Color.textPrimary)
+/// Riquadro di una statistica: etichetta piccola in alto, dato grande sotto e,
+/// quando c'è, l'immagine che lo rappresenta.
+struct StatTile: View {
+
+    /// Immagine mostrata dentro il riquadro, quando la statistica ne ha una.
+    enum TileImage {
+        case cover(String)
+        case artist(String)
+    }
+
+    let label: String
+    let value: String
+    var artwork: TileImage?
+    var isCompact: Bool = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
             Text(label)
-                .font(Typography.subtitle)
+                .font(.system(size: 13))
                 .foregroundStyle(Theme.Color.textSecondary)
+                .lineLimit(1)
+
+            Text(value)
+                .font(.system(size: isCompact ? 24 : 22, weight: .bold))
+                .foregroundStyle(Theme.Color.textPrimary)
+                .lineLimit(2)
+                .minimumScaleFactor(0.7)
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+            if let artwork {
+                switch artwork {
+                case .cover(let coverArt):
+                    Artwork(coverArt: coverArt, size: tileArtworkSize)
+                case .artist(let artistId):
+                    ArtistAvatar(artistId: artistId, size: tileArtworkSize)
+                }
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(14)
-        .background(RoundedRectangle(cornerRadius: 8).fill(Theme.Color.surface))
+        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.Color.surface))
+    }
+
+    private var tileArtworkSize: CGFloat {
+        (UIScreen.main.bounds.width - Theme.Metric.screenPadding * 2 - 12) / 2 - 28
     }
 }
 

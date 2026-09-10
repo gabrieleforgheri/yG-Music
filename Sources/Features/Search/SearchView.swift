@@ -678,7 +678,7 @@ struct ResultRow: View {
             Spacer(minLength: 0)
         }
         .padding(.horizontal, Theme.Metric.screenPadding)
-        .padding(.vertical, 6)
+        .padding(.vertical, Theme.Metric.rowVerticalPadding)
         .contentShape(Rectangle())
     }
 }

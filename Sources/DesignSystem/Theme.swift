@@ -41,19 +41,22 @@ enum Theme {
         /// Margine orizzontale standard delle schermate.
         static let screenPadding: CGFloat = 16
         /// Spaziatura verticale tra due sezioni ("shelf") della Home.
-        static let sectionSpacing: CGFloat = 28
+        static let sectionSpacing: CGFloat = 24
         /// Spaziatura tra card dentro una shelf orizzontale.
         static let cardSpacing: CGFloat = 14
 
         /// Lato della card quadrata nelle shelf orizzontali della Home.
-        static let shelfCard: CGFloat = 154
+        static let shelfCard: CGFloat = 146
         /// Lato della copertina nelle righe di lista (ricerca, tracce, libreria).
-        static let rowArtwork: CGFloat = 48
+        static let rowArtwork: CGFloat = 44
+        /// Spaziatura verticale di una riga brano: con 44 di copertina la riga
+        /// misura 56pt, così in una playlist se ne vedono tre come nell'originale.
+        static let rowVerticalPadding: CGFloat = 6
         /// Lato della copertina nella griglia 2 colonne in cima alla Home.
-        static let quickPickArtwork: CGFloat = 56
+        static let quickPickArtwork: CGFloat = 52
 
         /// Altezza della barra mini player.
-        static let miniPlayerHeight: CGFloat = 56
+        static let miniPlayerHeight: CGFloat = 52
         /// Rientro laterale della mini player rispetto ai bordi schermo.
         static let miniPlayerInset: CGFloat = 8
         /// Altezza della tab bar senza safe area.
@@ -67,7 +70,7 @@ enum Theme {
         static let miniPlayerRadius: CGFloat = 6
 
         /// Diametro del pulsante play circolare nelle intestazioni album/playlist.
-        static let headerPlayButton: CGFloat = 56
+        static let headerPlayButton: CGFloat = 52
     }
 
     // MARK: - Animazioni

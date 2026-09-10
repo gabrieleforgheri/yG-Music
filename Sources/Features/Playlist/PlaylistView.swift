@@ -19,8 +19,8 @@ struct PlaylistView: View {
     @State private var scrollOffset: CGFloat = 0
     @State private var songMenuTarget: Song?
 
-    @State private var findText = ""
-    @State private var isFindRevealed = false
+    @State private var isFinding = false
+    @State private var isMenuPresented = false
 
     @State private var sort: PlaylistSort = .custom
     @State private var isSortPresented = false
@@ -29,7 +29,7 @@ struct PlaylistView: View {
     @State private var isAddPresented = false
     @State private var isConfirmingDelete = false
 
-    private var artworkSize: CGFloat { min(260, UIScreen.main.bounds.width * 0.62) }
+    private var artworkSize: CGFloat { min(232, UIScreen.main.bounds.width * 0.58) }
 
     /// Ordinamenti offerti dal comando "Ordina".
     enum PlaylistSort: String, CaseIterable, Identifiable {
@@ -56,11 +56,7 @@ struct PlaylistView: View {
         case .album:
             result.sort { ($0.album ?? "").localizedCaseInsensitiveCompare($1.album ?? "") == .orderedAscending }
         }
-        guard !findText.isEmpty else { return result }
-        return result.filter {
-            $0.title.localizedCaseInsensitiveContains(findText)
-                || ($0.artist ?? "").localizedCaseInsensitiveContains(findText)
-        }
+        return result
     }
 
     private var isPlayingThisPlaylist: Bool {
@@ -77,9 +73,6 @@ struct PlaylistView: View {
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    if isFindRevealed {
-                        FindOnPageField(text: $findText) { findText = "" }
-                    }
                     artworkHeader
                     titleBlock
                     actionRow
@@ -90,14 +83,10 @@ struct PlaylistView: View {
                 .background(ScrollOffsetReader(offset: $scrollOffset))
             }
             .coordinateSpace(name: ScrollOffsetReader.space)
+            // Tirando giù la pagina si apre la ricerca, come nell'originale.
             .onChange(of: scrollOffset) { _, offset in
-                let reveal = FindOnPageReveal.shouldReveal(
-                    isRevealed: isFindRevealed,
-                    scrollOffset: offset,
-                    hasText: !findText.isEmpty
-                )
-                if reveal != isFindRevealed {
-                    withAnimation(Theme.Motion.control) { isFindRevealed = reveal }
+                if offset < -FindOnPageReveal.pullThreshold, !isFinding {
+                    isFinding = true
                 }
             }
 
@@ -106,12 +95,32 @@ struct PlaylistView: View {
                 progress: min(1, max(0, (scrollOffset - artworkSize * 0.45) / 60)),
                 tint: tint,
                 onBack: { dismiss() },
-                trailing: { menu }
+                trailing: { EmptyView() }
             )
         }
         .toolbar(.hidden, for: .navigationBar)
         .task { await load() }
         .sheet(item: $songMenuTarget) { SongActionSheet(song: $0) }
+        .sheet(isPresented: $isMenuPresented) {
+            PlaylistActionSheet(
+                name: playlist?.name ?? placeholderName,
+                owner: playlist?.owner ?? session.username,
+                coverArt: playlist?.coverArt ?? allTracks.first?.coverArt,
+                onAdd: { isAddPresented = true },
+                onEdit: { isEditPresented = true },
+                onDetails: { isDetailsPresented = true },
+                onDownload: { downloads.toggle(downloadRecord, songs: allTracks) },
+                downloadState: downloads.state(forCollection: playlistId),
+                onDelete: { isConfirmingDelete = true }
+            )
+        }
+        .fullScreenCover(isPresented: $isFinding) {
+            FindInListView(
+                title: "Cerca in questa playlist",
+                songs: allTracks,
+                context: context
+            )
+        }
         .sheet(isPresented: $isDetailsPresented) {
             PlaylistDetailsSheet(
                 playlistId: playlistId,
@@ -156,30 +165,6 @@ struct PlaylistView: View {
         }
     }
 
-    private var menu: some View {
-        Menu {
-            Button { isAddPresented = true } label: {
-                Label("Aggiungi brani", systemImage: "plus")
-            }
-            Button { isEditPresented = true } label: {
-                Label("Modifica", systemImage: "line.3.horizontal")
-            }
-            Button { isDetailsPresented = true } label: {
-                Label("Nome e dettagli", systemImage: "pencil")
-            }
-            Button(role: .destructive) { isConfirmingDelete = true } label: {
-                Label("Elimina playlist", systemImage: "trash")
-            }
-        } label: {
-            Image(systemName: "ellipsis")
-                .font(.system(size: 18))
-                .foregroundStyle(Theme.Color.textPrimary)
-                .frame(width: 44, height: 44)
-                .contentShape(Rectangle())
-        }
-        .accessibilityLabel("Altre opzioni per la playlist")
-    }
-
     // MARK: Intestazione
 
     private var artworkHeader: some View {
@@ -197,8 +182,8 @@ struct PlaylistView: View {
         .opacity(1 - shrink)
         .frame(maxWidth: .infinity)
         .frame(height: artworkSize)
-        .padding(.top, 10)
-        .padding(.bottom, 20)
+        .padding(.top, 8)
+        .padding(.bottom, 16)
     }
 
     private var titleBlock: some View {
@@ -228,7 +213,7 @@ struct PlaylistView: View {
                 .foregroundStyle(Theme.Color.textSecondary)
         }
         .padding(.horizontal, Theme.Metric.screenPadding)
-        .padding(.bottom, 14)
+        .padding(.bottom, 12)
     }
 
     private var metadataLine: String {
@@ -250,14 +235,14 @@ struct PlaylistView: View {
             }
 
             Button {
-                isDetailsPresented = true
+                isMenuPresented = true
             } label: {
-                Image(systemName: "pencil")
+                Image(systemName: "ellipsis")
                     .font(.system(size: 20))
                     .foregroundStyle(Theme.Color.textSecondary)
             }
             .buttonStyle(PressableButtonStyle())
-            .accessibilityLabel("Nome e dettagli")
+            .accessibilityLabel("Altre opzioni per la playlist")
 
             Spacer()
 
@@ -334,9 +319,9 @@ struct PlaylistView: View {
 
             if tracks.isEmpty {
                 EmptyStateView(
-                    symbol: findText.isEmpty ? "music.note.list" : "magnifyingglass",
-                    title: findText.isEmpty ? "Questa playlist è vuota" : "Nessun brano trovato",
-                    message: findText.isEmpty ? "Tocca Aggiungi per riempirla." : nil
+                    symbol: "music.note.list",
+                    title: "Questa playlist è vuota",
+                    message: "Tocca Aggiungi per riempirla."
                 )
                 .padding(.top, 50)
             }
@@ -466,5 +451,87 @@ struct PlaylistMosaic: View {
             if result.count == 4 { break }
         }
         return result
+    }
+}
+
+/// Menu contestuale della playlist, aperto dai tre puntini della riga di comandi.
+struct PlaylistActionSheet: View {
+
+    @Environment(\.dismiss) private var dismiss
+
+    let name: String
+    let owner: String
+    let coverArt: String?
+    let onAdd: () -> Void
+    let onEdit: () -> Void
+    let onDetails: () -> Void
+    let onDownload: () -> Void
+    let downloadState: DownloadState
+    let onDelete: () -> Void
+
+    var body: some View {
+        ZStack {
+            Theme.Color.base.ignoresSafeArea()
+
+            ScrollView {
+                VStack(spacing: 0) {
+                    HStack(spacing: 12) {
+                        Artwork(coverArt: coverArt, size: 52, placeholderSymbol: "music.note.list")
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(name)
+                                .font(.system(size: 16, weight: .bold))
+                                .foregroundStyle(Theme.Color.textPrimary)
+                                .lineLimit(2)
+                            Text(owner)
+                                .font(Typography.subtitle)
+                                .foregroundStyle(Theme.Color.textSecondary)
+                                .lineLimit(1)
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.horizontal, Theme.Metric.screenPadding)
+                    .padding(.vertical, 16)
+
+                    Divider()
+                        .overlay(Theme.Color.divider)
+                        .padding(.horizontal, Theme.Metric.screenPadding)
+                        .padding(.bottom, 8)
+
+                    ActionRow(
+                        symbol: downloadState == .completed ? "arrow.down.circle.fill" : "arrow.down.circle",
+                        title: downloadState == .completed ? "Rimuovi il download" : "Scarica",
+                        tint: downloadState == .completed ? Theme.Color.accent : Theme.Color.textPrimary
+                    ) {
+                        onDownload()
+                        dismiss()
+                    }
+
+                    ActionRow(symbol: "plus", title: "Aggiungi brani") {
+                        dismiss()
+                        onAdd()
+                    }
+
+                    ActionRow(symbol: "line.3.horizontal", title: "Modifica") {
+                        dismiss()
+                        onEdit()
+                    }
+
+                    ActionRow(symbol: "pencil", title: "Nome e dettagli") {
+                        dismiss()
+                        onDetails()
+                    }
+
+                    ActionRow(symbol: "trash", title: "Elimina playlist") {
+                        dismiss()
+                        onDelete()
+                    }
+                }
+                .padding(.bottom, 32)
+            }
+        }
+        .presentationDetents([.medium])
+        .presentationDragIndicator(.visible)
+        .presentationBackground(Theme.Color.base)
+        .presentationCornerRadius(14)
     }
 }

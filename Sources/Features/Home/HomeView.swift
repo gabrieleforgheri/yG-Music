@@ -44,7 +44,13 @@ struct HomeView: View {
                 .background(ScrollOffsetReader(offset: $scrollOffset))
             }
             .coordinateSpace(name: ScrollOffsetReader.space)
-            .refreshable { await model.load(client: session.client) }
+            // Senza collegamento il gesto di aggiornamento lascerebbe solo una
+            // rotellina che gira a vuoto: si disattiva.
+            .refreshable {
+                guard !connectivity.isOffline else { return }
+                await model.load(client: session.client)
+            }
+            .scrollDisabled(connectivity.isOffline && downloads.collections.isEmpty)
 
             topBar
         }

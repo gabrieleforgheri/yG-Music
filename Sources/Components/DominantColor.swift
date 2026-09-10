@@ -134,11 +134,19 @@ struct DetailBackground: View {
 
     var body: some View {
         GeometryReader { proxy in
-            let height = max(0, 340 - scrollOffset * 0.5)
+            // La sfumatura scende per buona parte dello schermo e passa dal
+            // colore a un tono smorzato prima di arrivare al fondo: nell'originale
+            // la tinta non si spegne di colpo sotto la copertina.
+            let height = max(0, proxy.size.height * 0.72 - scrollOffset * 0.5)
             ZStack(alignment: .top) {
                 Theme.Color.base
                 LinearGradient(
-                    colors: [tint, tint.opacity(0.55), Theme.Color.base],
+                    stops: [
+                        .init(color: tint, location: 0),
+                        .init(color: tint.opacity(0.75), location: 0.42),
+                        .init(color: tint.opacity(0.28), location: 0.72),
+                        .init(color: Theme.Color.base, location: 1)
+                    ],
                     startPoint: .top,
                     endPoint: .bottom
                 )

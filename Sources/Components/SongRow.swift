@@ -84,7 +84,7 @@ struct SongRow: View {
                 .accessibilityLabel("Altre opzioni per \(song.title)")
             }
         }
-        .padding(.vertical, style == .plain ? 8 : 6)
+        .padding(.vertical, style == .plain ? 7 : Theme.Metric.rowVerticalPadding)
         .contentShape(Rectangle())
         .onTapGesture(perform: onTap)
     }

@@ -8,10 +8,13 @@ enum LyricsPalette {
     static func background(from tint: Color) -> Color {
         var hue: CGFloat = 0, saturation: CGFloat = 0, brightness: CGFloat = 0, alpha: CGFloat = 0
         UIColor(tint).getHue(&hue, saturation: &saturation, brightness: &brightness, alpha: &alpha)
+        // Si mantiene la tinta accesa e si alza solo la luminosità quanto basta
+        // perché il testo nero resti leggibile: nell'originale la scheda è viva,
+        // non un grigio slavato.
         return Color(UIColor(
             hue: hue,
-            saturation: min(saturation, 0.30),
-            brightness: max(brightness, 0.52),
+            saturation: min(max(saturation, 0.62), 0.92),
+            brightness: min(max(brightness * 1.35, 0.62), 0.82),
             alpha: 1
         ))
     }
@@ -22,41 +25,60 @@ enum LyricsPalette {
     static let upcoming = Color.black.opacity(0.38)
 }
 
-/// Anteprima del testo mostrata in fondo alla schermata di riproduzione,
-/// che si apre a pagina intera al tocco.
-struct LyricsPreviewCard: View {
+/// Scheda del testo sotto il lettore: fondo pieno del colore della copertina,
+/// righe già cantate in nero pieno e le successive smorzate, con il pulsante
+/// per aprire il testo a pagina intera.
+struct LyricsCard: View {
 
     let lyric: LyricsPayload.Lyric
     let tint: Color
-    /// Righe da evidenziare, in genere quella corrente e le successive.
-    let lines: [String]
+    /// Posizione corrente, per capire quale riga sta suonando.
+    let elapsed: Double
     let action: () -> Void
+
+    private var background: Color { LyricsPalette.background(from: tint) }
+
+    /// Righe mostrate: da quella in corso in avanti.
+    private var lines: [String] {
+        guard let all = lyric.line, !all.isEmpty else { return [] }
+        let milliseconds = Int(elapsed * 1000)
+        let current = all.lastIndex { ($0.start ?? 0) <= milliseconds } ?? 0
+        return all[current...].prefix(4).map { $0.value.isEmpty ? "♪" : $0.value }
+    }
 
     var body: some View {
         Button(action: action) {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 14) {
                 Text("Anteprima del testo")
-                    .font(.system(size: 15, weight: .bold))
+                    .font(.system(size: 16, weight: .bold))
                     .foregroundStyle(LyricsPalette.sung)
 
-                VStack(alignment: .leading, spacing: 6) {
-                    ForEach(Array(lines.prefix(2).enumerated()), id: \.offset) { _, line in
+                VStack(alignment: .leading, spacing: 12) {
+                    ForEach(Array(lines.enumerated()), id: \.offset) { index, line in
                         Text(line)
-                            .font(.system(size: 17, weight: .bold))
-                            .foregroundStyle(LyricsPalette.sung)
-                            .lineLimit(1)
+                            .font(.system(size: 21, weight: .bold))
+                            .foregroundStyle(index == lines.count - 1 ? LyricsPalette.upcoming : LyricsPalette.sung)
+                            .fixedSize(horizontal: false, vertical: true)
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
                 }
+
+                Text("Mostra il testo")
+                    .font(.system(size: 14, weight: .bold))
+                    .foregroundStyle(.black)
+                    .padding(.horizontal, 18)
+                    .frame(height: 36)
+                    .background(Capsule().fill(Color.white))
+                    .padding(.top, 2)
             }
-            .padding(16)
+            .padding(18)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(LyricsPalette.background(from: tint))
+                    .fill(background)
             )
         }
-        .buttonStyle(PressableButtonStyle(scale: 0.98))
+        .buttonStyle(PressableButtonStyle(scale: 0.99))
         .accessibilityLabel("Apri il testo del brano")
     }
 }

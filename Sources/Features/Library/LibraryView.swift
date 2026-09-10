@@ -55,7 +55,10 @@ struct LibraryView: View {
                 }
                 .padding(.bottom, MainTabView.bottomContentInset)
             }
-            .refreshable { await library.refresh() }
+            .refreshable {
+                guard !connectivity.isOffline else { return }
+                await library.refresh()
+            }
         }
         .safeAreaInset(edge: .top, spacing: 0) { header }
         .toolbar(.hidden, for: .navigationBar)
@@ -406,11 +409,11 @@ struct LibraryRow: View {
         HStack(spacing: 12) {
             Group {
                 if let artistId = entry.artistId {
-                    ArtistAvatar(artistId: artistId, size: 56)
+                    ArtistAvatar(artistId: artistId, size: 52)
                 } else {
                     Artwork(
                         coverArt: entry.coverArt,
-                        size: 56,
+                        size: 52,
                         isCircular: entry.isCircular,
                         placeholderSymbol: entry.placeholderSymbol
                     )
@@ -429,7 +432,7 @@ struct LibraryRow: View {
             Spacer(minLength: 0)
         }
         .padding(.horizontal, Theme.Metric.screenPadding)
-        .padding(.vertical, 7)
+        .padding(.vertical, 6)
         .contentShape(Rectangle())
     }
 }
@@ -441,7 +444,7 @@ struct LikedSongsRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            LikedSongsTile(size: 56)
+            LikedSongsTile(size: 52)
             VStack(alignment: .leading, spacing: 3) {
                 Text("Brani che ti piacciono")
                     .font(Typography.rowTitle)
@@ -459,7 +462,7 @@ struct LikedSongsRow: View {
             Spacer(minLength: 0)
         }
         .padding(.horizontal, Theme.Metric.screenPadding)
-        .padding(.vertical, 7)
+        .padding(.vertical, 6)
         .contentShape(Rectangle())
     }
 }

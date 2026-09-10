@@ -1,6 +1,10 @@
 import SwiftUI
 
-/// Brani che ti piacciono: intestazione viola sfumata e lista dei preferiti.
+/// Brani che ti piacciono.
+///
+/// Ha un impianto tutto suo, diverso da album e playlist: in cima la barra di
+/// ricerca affiancata da Ordina, poi il titolo con il conteggio, e la riga di
+/// comandi con scarica, casuale e riproduci.
 struct LikedSongsView: View {
 
     @EnvironmentObject private var session: AppSession
@@ -12,14 +16,25 @@ struct LikedSongsView: View {
 
     @State private var scrollOffset: CGFloat = 0
     @State private var songMenuTarget: Song?
-    @State private var searchText = ""
-    @State private var isSearchVisible = false
+    @State private var findText = ""
+    @State private var isFinding = false
+    @State private var sort: LikedSort = .recent
+    @State private var isSortPresented = false
 
     /// Identificativo con cui i preferiti compaiono fra le raccolte scaricate.
     static let collectionId = "liked"
 
-    private let artworkSize: CGFloat = 200
     private let tint = Color(hex: 0x4300B0)
+    private var artworkSize: CGFloat { min(230, UIScreen.main.bounds.width * 0.56) }
+
+    enum LikedSort: String, CaseIterable, Identifiable {
+        case recent = "Aggiunti di recente"
+        case title = "Titolo"
+        case artist = "Artista"
+        case album = "Album"
+
+        var id: String { rawValue }
+    }
 
     /// Senza server si usano i preferiti salvati insieme ai file scaricati.
     private var source: [Song] {
@@ -31,15 +46,26 @@ struct LikedSongsView: View {
     }
 
     private var songs: [Song] {
-        guard !searchText.isEmpty else { return source }
-        return source.filter {
-            $0.title.localizedCaseInsensitiveContains(searchText)
-                || ($0.artist ?? "").localizedCaseInsensitiveContains(searchText)
+        var result = source
+        switch sort {
+        case .recent: break
+        case .title: result.sort { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
+        case .artist: result.sort { ($0.artist ?? "").localizedCaseInsensitiveCompare($1.artist ?? "") == .orderedAscending }
+        case .album: result.sort { ($0.album ?? "").localizedCaseInsensitiveCompare($1.album ?? "") == .orderedAscending }
+        }
+        guard !findText.isEmpty else { return result }
+        return result.filter {
+            $0.title.localizedCaseInsensitiveContains(findText)
+                || ($0.artist ?? "").localizedCaseInsensitiveContains(findText)
         }
     }
 
     private var isPlayingLiked: Bool {
         player.isPlaying && player.context.kind == .liked
+    }
+
+    private var context: PlaybackContext {
+        PlaybackContext(kind: .liked, title: "Brani che ti piacciono", id: nil)
     }
 
     var body: some View {
@@ -48,25 +74,25 @@ struct LikedSongsView: View {
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    header
+                    Color.clear.frame(height: 52)
+                    searchRow
+                    artworkHeader
                     titleBlock
                     actionRow
-
-                    if isSearchVisible {
-                        searchField
-                    }
-
                     trackList
                 }
                 .padding(.bottom, MainTabView.bottomContentInset)
                 .background(ScrollOffsetReader(offset: $scrollOffset))
             }
             .coordinateSpace(name: ScrollOffsetReader.space)
-            .refreshable { await library.refresh() }
+            .refreshable {
+                guard !connectivity.isOffline else { return }
+                await library.refresh()
+            }
 
             CollapsingNavBar(
                 title: "Brani che ti piacciono",
-                progress: min(1, max(0, (scrollOffset - artworkSize * 0.55) / 60)),
+                progress: min(1, max(0, (scrollOffset - artworkSize * 0.5) / 60)),
                 tint: tint,
                 onBack: { dismiss() },
                 trailing: { EmptyView() }
@@ -75,12 +101,67 @@ struct LikedSongsView: View {
         .toolbar(.hidden, for: .navigationBar)
         .task {
             await library.refresh()
-            downloads.restoreState(forCollection: Self.collectionId, songs: library.likedSongs)
+            downloads.restoreState(forCollection: Self.collectionId, songs: source)
         }
         .sheet(item: $songMenuTarget) { SongActionSheet(song: $0) }
+        #if DEBUG
+        .onAppear { if DebugAutoLogin.opensFind { isFinding = true } }
+        #endif
+        .sheet(isPresented: $isSortPresented) {
+            OptionSheet(
+                title: "Ordina per",
+                options: LikedSort.allCases,
+                label: { $0.rawValue },
+                selection: $sort
+            )
+        }
+        .fullScreenCover(isPresented: $isFinding) {
+            FindInListView(
+                title: "Cerca nei brani che ti piacciono",
+                songs: source,
+                context: context
+            )
+        }
     }
 
-    private var header: some View {
+    /// Campo di ricerca e pulsante Ordina, affiancati sopra la copertina.
+    private var searchRow: some View {
+        HStack(spacing: 10) {
+            Button {
+                isFinding = true
+            } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: "magnifyingglass")
+                        .font(.system(size: 15, weight: .semibold))
+                    Text("Cerca nei brani che ti piacciono")
+                        .font(.system(size: 14, weight: .semibold))
+                        .lineLimit(1)
+                    Spacer(minLength: 0)
+                }
+                .foregroundStyle(Theme.Color.textPrimary)
+                .padding(.horizontal, 12)
+                .frame(height: 40)
+                .background(RoundedRectangle(cornerRadius: 4).fill(Color.white.opacity(0.14)))
+            }
+            .buttonStyle(.plain)
+
+            Button {
+                isSortPresented = true
+            } label: {
+                Text("Ordina")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(Theme.Color.textPrimary)
+                    .padding(.horizontal, 14)
+                    .frame(height: 40)
+                    .background(RoundedRectangle(cornerRadius: 4).fill(Color.white.opacity(0.14)))
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.horizontal, Theme.Metric.screenPadding)
+        .padding(.bottom, 22)
+    }
+
+    private var artworkHeader: some View {
         let shrink = min(1, max(0, scrollOffset / (artworkSize * 1.2)))
         let size = artworkSize * (1 - shrink * 0.35)
 
@@ -89,22 +170,14 @@ struct LikedSongsView: View {
             .opacity(1 - shrink)
             .frame(maxWidth: .infinity)
             .frame(height: artworkSize)
-            .padding(.top, 96)
             .padding(.bottom, 18)
     }
 
     private var titleBlock: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 6) {
             Text("Brani che ti piacciono")
                 .font(Typography.display)
                 .foregroundStyle(Theme.Color.textPrimary)
-
-            HStack(spacing: 8) {
-                ProfileAvatar(name: session.username, size: 22)
-                Text(session.username)
-                    .font(.system(size: 14, weight: .bold))
-                    .foregroundStyle(Theme.Color.textPrimary)
-            }
 
             Text(source.count == 1 ? "1 brano" : "\(source.count) brani")
                 .font(Typography.subtitle)
@@ -116,20 +189,10 @@ struct LikedSongsView: View {
 
     private var actionRow: some View {
         HStack(spacing: 20) {
-            Button {
-                withAnimation(Theme.Motion.control) { isSearchVisible.toggle() }
-            } label: {
-                Image(systemName: "magnifyingglass")
-                    .font(.system(size: 22))
-                    .foregroundStyle(Theme.Color.textSecondary)
-            }
-            .buttonStyle(PressableButtonStyle())
-            .accessibilityLabel("Cerca fra i preferiti")
-
-            DownloadButton(state: downloads.state(forCollection: LikedSongsView.collectionId)) {
+            DownloadButton(state: downloads.state(forCollection: Self.collectionId)) {
                 downloads.toggle(
                     DownloadedCollection(
-                        id: LikedSongsView.collectionId,
+                        id: Self.collectionId,
                         kind: .liked,
                         title: "Brani che ti piacciono",
                         subtitle: "\(source.count) brani",
@@ -145,10 +208,7 @@ struct LikedSongsView: View {
             Button {
                 player.shuffleEnabled.toggle()
                 if player.shuffleEnabled, !songs.isEmpty {
-                    player.playShuffled(
-                        songs: songs,
-                        context: PlaybackContext(kind: .liked, title: "Brani che ti piacciono", id: nil)
-                    )
+                    player.playShuffled(songs: songs, context: context)
                 }
             } label: {
                 Image(systemName: "shuffle")
@@ -162,38 +222,12 @@ struct LikedSongsView: View {
                 if isPlayingLiked {
                     player.pause()
                 } else {
-                    player.play(
-                        songs: songs,
-                        startAt: 0,
-                        context: PlaybackContext(kind: .liked, title: "Brani che ti piacciono", id: nil)
-                    )
+                    player.play(songs: songs, startAt: 0, context: context)
                 }
             }
         }
         .padding(.horizontal, Theme.Metric.screenPadding)
-        .padding(.bottom, 16)
-    }
-
-    private var searchField: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "magnifyingglass")
-                .font(.system(size: 15))
-                .foregroundStyle(Theme.Color.textSecondary)
-            TextField(
-                "",
-                text: $searchText,
-                prompt: Text("Cerca fra i preferiti").foregroundStyle(Theme.Color.textSecondary)
-            )
-            .font(Typography.subtitle)
-            .foregroundStyle(Theme.Color.textPrimary)
-            .autocorrectionDisabled()
-        }
-        .padding(.horizontal, 12)
-        .frame(height: 40)
-        .background(RoundedRectangle(cornerRadius: 4).fill(Theme.Color.field))
-        .padding(.horizontal, Theme.Metric.screenPadding)
         .padding(.bottom, 12)
-        .transition(.opacity.combined(with: .move(edge: .top)))
     }
 
     private var trackList: some View {
@@ -202,13 +236,7 @@ struct LikedSongsView: View {
                 SongRow(
                     song: song,
                     isCurrent: player.currentSong?.id == song.id,
-                    onTap: {
-                        player.play(
-                            songs: songs,
-                            startAt: index,
-                            context: PlaybackContext(kind: .liked, title: "Brani che ti piacciono", id: nil)
-                        )
-                    },
+                    onTap: { player.play(songs: songs, startAt: index, context: context) },
                     onMenu: { songMenuTarget = song }
                 )
                 .padding(.horizontal, Theme.Metric.screenPadding)
@@ -217,10 +245,8 @@ struct LikedSongsView: View {
             if songs.isEmpty {
                 EmptyStateView(
                     symbol: "heart",
-                    title: searchText.isEmpty ? "Nessun brano preferito" : "Nessun risultato",
-                    message: searchText.isEmpty
-                        ? "Tocca il cuore su un brano per ritrovarlo qui."
-                        : nil
+                    title: "Nessun brano preferito",
+                    message: "Tocca il cuore su un brano per ritrovarlo qui."
                 )
                 .padding(.top, 50)
             }
