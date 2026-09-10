@@ -67,6 +67,8 @@ final class PlayerEngine: ObservableObject {
     /// Iniettato dalla sessione una volta effettuato l'accesso.
     var client: SubsonicClient?
     var quality: AudioQuality = .high
+    /// Restituisce il file già scaricato per un brano, quando esiste.
+    var localFileResolver: ((String) -> URL?)?
 
     // MARK: Interno
 
@@ -251,9 +253,10 @@ final class PlayerEngine: ObservableObject {
     }
 
     private func loadCurrent(autoplay: Bool) {
-        guard let song = currentSong,
-              let client,
-              let url = client.streamURL(for: song.id, quality: quality)
+        guard let song = currentSong else { return }
+        // Se il brano è stato scaricato si legge da disco, altrimenti si trasmette dal server.
+        guard let url = localFileResolver?(song.id)
+            ?? client?.streamURL(for: song.id, quality: quality)
         else { return }
 
         scrobbledSongId = nil

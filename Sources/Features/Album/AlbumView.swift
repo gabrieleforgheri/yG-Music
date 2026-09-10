@@ -7,6 +7,7 @@ struct AlbumView: View {
     @EnvironmentObject private var session: AppSession
     @EnvironmentObject private var player: PlayerEngine
     @EnvironmentObject private var library: LibraryStore
+    @EnvironmentObject private var downloads: DownloadManager
     @Environment(\.dismiss) private var dismiss
 
     let albumId: String
@@ -158,6 +159,10 @@ struct AlbumView: View {
             .buttonStyle(PressableButtonStyle())
             .accessibilityLabel(isSaved ? "Rimuovi dalla libreria" : "Salva nella libreria")
 
+            DownloadButton(state: downloads.state(forCollection: albumId)) {
+                downloads.toggle(collectionId: albumId, songs: tracks)
+            }
+
             Button {
                 isSheetPresented = true
             } label: {
@@ -279,6 +284,8 @@ struct AlbumView: View {
                 tint = resolved
             }
 
+            downloads.restoreState(forCollection: albumId, songs: loaded.tracks)
+
             if let artistId = loaded.artistId, !artistId.isEmpty {
                 let artist = try? await client.artist(id: artistId)
                 artistCoverArt = artist?.coverArt
@@ -363,6 +370,7 @@ struct AlbumActionSheet: View {
 
     @EnvironmentObject private var player: PlayerEngine
     @EnvironmentObject private var library: LibraryStore
+    @EnvironmentObject private var downloads: DownloadManager
     @Environment(\.dismiss) private var dismiss
 
     let album: Album

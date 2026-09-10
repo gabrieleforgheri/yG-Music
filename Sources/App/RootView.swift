@@ -6,6 +6,7 @@ struct RootView: View {
     @EnvironmentObject private var session: AppSession
     @EnvironmentObject private var player: PlayerEngine
     @EnvironmentObject private var library: LibraryStore
+    @EnvironmentObject private var downloads: DownloadManager
 
     var body: some View {
         ZStack {
@@ -29,9 +30,20 @@ struct RootView: View {
         .onReceive(session.$client) { client in
             player.client = client
             library.client = client
+            downloads.client = client
         }
-        .onAppear { player.quality = session.audioQuality }
-        .onChange(of: session.audioQuality) { _, quality in player.quality = quality }
+        .onAppear {
+            player.quality = session.audioQuality
+            downloads.quality = session.audioQuality
+            // Un brano già scaricato viene letto da disco invece che dalla rete.
+            player.localFileResolver = { [weak downloads] songId in
+                downloads?.localURL(for: songId)
+            }
+        }
+        .onChange(of: session.audioQuality) { _, quality in
+            player.quality = quality
+            downloads.quality = quality
+        }
     }
 }
 

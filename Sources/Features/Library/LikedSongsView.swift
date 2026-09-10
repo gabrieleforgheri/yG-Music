@@ -6,6 +6,7 @@ struct LikedSongsView: View {
     @EnvironmentObject private var session: AppSession
     @EnvironmentObject private var player: PlayerEngine
     @EnvironmentObject private var library: LibraryStore
+    @EnvironmentObject private var downloads: DownloadManager
     @Environment(\.dismiss) private var dismiss
 
     @State private var scrollOffset: CGFloat = 0
@@ -59,7 +60,10 @@ struct LikedSongsView: View {
             )
         }
         .toolbar(.hidden, for: .navigationBar)
-        .task { await library.refresh() }
+        .task {
+            await library.refresh()
+            downloads.restoreState(forCollection: "liked", songs: library.likedSongs)
+        }
         .sheet(item: $songMenuTarget) { SongActionSheet(song: $0) }
     }
 
@@ -108,6 +112,10 @@ struct LikedSongsView: View {
             }
             .buttonStyle(PressableButtonStyle())
             .accessibilityLabel("Cerca fra i preferiti")
+
+            DownloadButton(state: downloads.state(forCollection: "liked")) {
+                downloads.toggle(collectionId: "liked", songs: library.likedSongs)
+            }
 
             Spacer()
 

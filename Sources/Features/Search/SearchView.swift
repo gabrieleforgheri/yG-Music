@@ -332,9 +332,36 @@ struct SearchView: View {
     }
 }
 
+/// Ricorda quale copertina rappresenta ciascun genere, così scorrendo la griglia
+/// avanti e indietro non si ripete la stessa richiesta.
+@MainActor
+final class GenreCoverCache: ObservableObject {
+
+    static let shared = GenreCoverCache()
+
+    @Published private(set) var covers: [String: String] = [:]
+    private var pending: Set<String> = []
+
+    func cover(for genre: String) -> String? { covers[genre] }
+
+    func load(genre: String, client: SubsonicClient?) async {
+        guard covers[genre] == nil, !pending.contains(genre), let client else { return }
+        pending.insert(genre)
+        defer { pending.remove(genre) }
+
+        let albums = (try? await client.albumList(type: "byGenre", size: 1, genre: genre)) ?? []
+        if let cover = albums.first?.coverArt {
+            covers[genre] = cover
+        }
+    }
+}
+
 /// Riquadro colorato di un genere nella sezione "Sfoglia tutto",
 /// con la copertina ruotata che sbuca dall'angolo in basso a destra.
 struct BrowseTile: View {
+
+    @EnvironmentObject private var session: AppSession
+    @StateObject private var cache = GenreCoverCache.shared
 
     let title: String
 
@@ -361,16 +388,24 @@ struct BrowseTile: View {
                 .multilineTextAlignment(.leading)
                 .padding(10)
 
-            // Quadrato ruotato in basso a destra: richiama la copertina inclinata dell'originale.
-            RoundedRectangle(cornerRadius: 3, style: .continuous)
-                .fill(Color.black.opacity(0.28))
-                .frame(width: 62, height: 62)
-                .rotationEffect(.degrees(25))
-                .offset(x: 22, y: 22)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+            // Copertina inclinata che esce dall'angolo, come nei riquadri originali.
+            Group {
+                if let cover = cache.cover(for: title) {
+                    Artwork(coverArt: cover, size: 62, cornerRadius: 2)
+                } else {
+                    RoundedRectangle(cornerRadius: 2, style: .continuous)
+                        .fill(Color.black.opacity(0.28))
+                        .frame(width: 62, height: 62)
+                }
+            }
+            .shadow(color: .black.opacity(0.35), radius: 5, x: -2, y: 2)
+            .rotationEffect(.degrees(25))
+            .offset(x: 20, y: 20)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
         }
         .frame(height: 100)
         .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+        .task { await cache.load(genre: title, client: session.client) }
     }
 }
 

@@ -7,9 +7,11 @@ struct SettingsView: View {
     @EnvironmentObject private var session: AppSession
     @EnvironmentObject private var player: PlayerEngine
     @EnvironmentObject private var library: LibraryStore
+    @EnvironmentObject private var downloads: DownloadManager
     @Environment(\.dismiss) private var dismiss
 
     @State private var isConfirmingSignOut = false
+    @State private var isConfirmingClearDownloads = false
     @State private var serverStatus: ServerStatus = .checking
 
     enum ServerStatus: Equatable {
@@ -98,6 +100,25 @@ struct SettingsView: View {
                         .buttonStyle(.plain)
                     }
 
+                    section("Spazio") {
+                        row(title: "Brani scaricati", value: "\(downloads.downloadedSongIds.count)")
+                        row(title: "Spazio occupato", value: downloads.usedSpaceText)
+
+                        Button(role: .destructive) {
+                            isConfirmingClearDownloads = true
+                        } label: {
+                            Text("Rimuovi tutti i download")
+                                .font(Typography.rowTitle)
+                                .foregroundStyle(Color(hex: 0xF15E6C))
+                                .padding(.horizontal, Theme.Metric.screenPadding)
+                                .padding(.vertical, 12)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(downloads.downloadedSongIds.isEmpty)
+                    }
+
                     section("Informazioni") {
                         row(title: "Versione", value: appVersion)
                         row(title: "Protocollo", value: "Subsonic 1.16.1")
@@ -125,6 +146,12 @@ struct SettingsView: View {
         .toolbarBackground(Theme.Color.base, for: .navigationBar)
         .toolbarBackground(.visible, for: .navigationBar)
         .task { await checkServer() }
+        .alert("Rimuovere tutti i download?", isPresented: $isConfirmingClearDownloads) {
+            Button("Annulla", role: .cancel) {}
+            Button("Rimuovi", role: .destructive) { downloads.removeAll() }
+        } message: {
+            Text("I brani resteranno ascoltabili in streaming.")
+        }
         .alert("Vuoi disconnetterti?", isPresented: $isConfirmingSignOut) {
             Button("Annulla", role: .cancel) {}
             Button("Disconnetti", role: .destructive) { session.signOut() }

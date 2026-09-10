@@ -8,6 +8,7 @@ struct PlaylistView: View {
     @EnvironmentObject private var session: AppSession
     @EnvironmentObject private var player: PlayerEngine
     @EnvironmentObject private var library: LibraryStore
+    @EnvironmentObject private var downloads: DownloadManager
     @Environment(\.dismiss) private var dismiss
 
     let playlistId: String
@@ -196,6 +197,10 @@ struct PlaylistView: View {
             .buttonStyle(PressableButtonStyle())
             .accessibilityLabel("Cerca nella playlist")
 
+            DownloadButton(state: downloads.state(forCollection: playlistId)) {
+                downloads.toggle(collectionId: playlistId, songs: playlist?.tracks ?? [])
+            }
+
             Button {
                 draftName = playlist?.name ?? placeholderName
                 isRenaming = true
@@ -312,6 +317,7 @@ struct PlaylistView: View {
     private func load() async {
         guard let client = session.client else { return }
         playlist = try? await client.playlist(id: playlistId)
+        downloads.restoreState(forCollection: playlistId, songs: playlist?.tracks ?? [])
 
         // La tinta viene dalla copertina della playlist o, in mancanza, dal primo brano.
         let key = playlist?.coverArt ?? playlist?.tracks.first?.coverArt
