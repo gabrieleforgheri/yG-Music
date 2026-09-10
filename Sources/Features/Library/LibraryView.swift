@@ -90,6 +90,9 @@ struct LibraryView: View {
             filterRow
         }
         .background(Theme.Color.base)
+        // Senza raggruppare, l'ombra viene disegnata attorno a ogni pezzo con
+        // fondo proprio e se ne vedono due sovrapposte.
+        .compositingGroup()
         .shadow(color: .black.opacity(0.55), radius: 6, y: 3)
         .zIndex(1)
     }
@@ -121,7 +124,6 @@ struct LibraryView: View {
         }
         .padding(.horizontal, Theme.Metric.screenPadding)
         .padding(.vertical, 6)
-        .background(Theme.Color.base)
     }
 
     private var filterRow: some View {

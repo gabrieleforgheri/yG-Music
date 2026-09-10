@@ -31,21 +31,20 @@ struct SideMenuContainer<Content: View>: View {
             SideMenuPanel()
                 .frame(width: panelWidth)
                 .offset(x: -panelWidth * (1 - progress))
-                // Mentre entra il pannello sbiadisce appena: senza, la
-                // traslazione sembra un foglio che scivola sopra il vuoto.
-                .opacity(0.35 + 0.65 * progress)
 
             content()
-                .offset(x: panelWidth * progress)
+                // La velatura va applicata prima dello spostamento: dopo,
+                // resterebbe ferma al centro dello schermo e annerirebbe
+                // anche il pannello che sta a sinistra.
                 .overlay {
                     Color.black
                         .opacity(0.45 * progress)
-                        .ignoresSafeArea()
                         .allowsHitTesting(progress > 0.01)
                         .onTapGesture { close() }
                 }
                 // Il contenuto spostato non deve restare toccabile.
                 .disabled(progress > 0.5)
+                .offset(x: panelWidth * progress)
         }
         .gesture(edgeGesture)
         .animation(Theme.Motion.sheet, value: navigator.isSideMenuOpen)
@@ -130,10 +129,11 @@ struct SideMenuPanel: View {
 
             Spacer(minLength: 0)
 
-            HStack(spacing: 16) {
+            HStack(alignment: .firstTextBaseline, spacing: 22) {
                 summary(value: "\(library.likedSongs.count)", label: "Preferiti")
                 summary(value: "\(library.playlists.count)", label: "Playlist")
                 summary(value: "\(downloads.downloadedSongIds.count)", label: "Scaricati")
+                Spacer(minLength: 0)
             }
             .padding(.horizontal, 20)
             .padding(.bottom, 28)
@@ -141,16 +141,19 @@ struct SideMenuPanel: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
+    /// Numero e didascalia su una riga sola, così le tre voci restano
+    /// allineate fra loro invece di sbandare ciascuna nella propria colonna.
     private func summary(value: String, label: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
+        HStack(alignment: .firstTextBaseline, spacing: 4) {
             Text(value)
-                .font(.system(size: 18, weight: .bold))
+                .font(.system(size: 16, weight: .bold))
                 .foregroundStyle(Theme.Color.textPrimary)
+                .monospacedDigit()
             Text(label)
                 .font(Typography.caption)
                 .foregroundStyle(Theme.Color.textSecondary)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .fixedSize()
     }
 
     private func open(_ route: Route) {

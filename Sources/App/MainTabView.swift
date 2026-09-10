@@ -129,7 +129,9 @@ struct MainTabView: View {
                         selected: $selectedTab,
                         isCreateOpen: isCreatePresented,
                         onReselect: popToRoot,
-                        onAction: { isCreatePresented.toggle() }
+                        onAction: {
+                            withAnimation(Theme.Motion.sheet) { isCreatePresented.toggle() }
+                        }
                     )
                     .background(
                         Theme.Color.tabBar

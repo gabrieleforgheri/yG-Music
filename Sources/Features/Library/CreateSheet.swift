@@ -190,7 +190,11 @@ struct CreatePanel: View {
                     .padding(.horizontal, 8)
                     // Lascia scoperta la barra inferiore, che resta in primo piano.
                     .padding(.bottom, Theme.Metric.tabBarHeight + 18)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    // Entra scivolando da sotto e si ritira allo stesso modo.
+                    .transition(.asymmetric(
+                        insertion: .move(edge: .bottom).combined(with: .opacity),
+                        removal: .move(edge: .bottom).combined(with: .opacity)
+                    ))
             }
         }
         .animation(Theme.Motion.sheet, value: isOpen)

@@ -23,13 +23,11 @@ struct QueueView: View {
     }
 
     var body: some View {
-        ZStack(alignment: .bottom) {
-            Theme.Color.sheet.ignoresSafeArea()
-
+        VStack(spacing: 0) {
             list
-
             bottomBar
         }
+        .background(Theme.Color.sheet.ignoresSafeArea())
         .slideUpSheet(isPresented: $isTimerPresented, heightRatio: 0.58) {
             SleepTimerSheet()
         }
@@ -93,9 +91,9 @@ struct QueueView: View {
                 }
             }
 
-            // Spazio per non finire sotto i pulsanti in fondo.
+            // Un filo di spazio in coda alla lista, prima della fascia dei comandi.
             Color.clear
-                .frame(height: 92)
+                .frame(height: 8)
                 .listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)
         }
@@ -244,16 +242,10 @@ struct QueueView: View {
         }
         .padding(.horizontal, Theme.Metric.screenPadding)
         .padding(.top, 10)
-        .padding(.bottom, 10)
-        // Fondo pieno: senza, le righe della coda si vedrebbero dietro i pulsanti.
-        .background(
-            LinearGradient(
-                colors: [Theme.Color.sheet.opacity(0), Theme.Color.sheet, Theme.Color.sheet],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            .ignoresSafeArea(edges: .bottom)
-        )
+        // Lo spazio sotto tiene i pulsanti dentro l'area utile: senza, gli
+        // angoli finiscono oltre lo smusso dello schermo.
+        .padding(.bottom, 34)
+        .background(Theme.Color.sheet)
     }
 }
 
