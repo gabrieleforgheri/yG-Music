@@ -48,6 +48,7 @@ struct ArtistView: View {
                 .background(ScrollOffsetReader(offset: $scrollOffset))
             }
             .coordinateSpace(name: ScrollOffsetReader.space)
+            .ignoresSafeArea(edges: .top)
 
             CollapsingNavBar(
                 title: name,
@@ -113,6 +114,36 @@ struct ArtistView: View {
                     library.toggleFollow(artist: artist)
                 }
             }
+
+            Menu {
+                if let artist {
+                    Button {
+                        library.toggleFollow(artist: artist)
+                    } label: {
+                        Label(
+                            library.isFollowed(artist) ? "Smetti di seguire" : "Segui",
+                            systemImage: library.isFollowed(artist) ? "person.badge.minus" : "person.badge.plus"
+                        )
+                    }
+                }
+                Button {
+                    player.addToQueue(topSongs)
+                } label: {
+                    Label("Aggiungi i popolari alla coda", systemImage: "list.bullet")
+                }
+                Button {
+                    startRadio()
+                } label: {
+                    Label("Vai alla radio dell'artista", systemImage: "dot.radiowaves.left.and.right")
+                }
+            } label: {
+                Image(systemName: "ellipsis")
+                    .font(.system(size: 20))
+                    .foregroundStyle(Theme.Color.textSecondary)
+                    .frame(width: 32, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityLabel("Altre opzioni per l'artista")
 
             Button {
                 player.shuffleEnabled.toggle()
@@ -266,6 +297,27 @@ struct ArtistView: View {
                     .buttonStyle(PressableButtonStyle(scale: 0.97))
                 }
             }
+        }
+    }
+
+    /// Coda costruita sui brani più noti dell'artista e su quelli dei suoi simili.
+    private func startRadio() {
+        guard let client = session.client, let artist else { return }
+        Task {
+            var collected = topSongs
+            if let info = try? await client.artistInfo(id: artist.id) {
+                for similar in info.similar.prefix(6) {
+                    collected.append(contentsOf: (try? await client.topSongs(artist: similar.name, limit: 5)) ?? [])
+                }
+            }
+            var seen = Set<String>()
+            let queue = collected.filter { seen.insert($0.id).inserted }.shuffled()
+            guard !queue.isEmpty else { return }
+            player.play(
+                songs: queue,
+                startAt: 0,
+                context: PlaybackContext(kind: .radio, title: "Radio di \(artist.name)", id: artist.id)
+            )
         }
     }
 

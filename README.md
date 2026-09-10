@@ -1,0 +1,101 @@
+# Navify
+
+Client Navidrome per iPhone con l'interfaccia e i gesti di Spotify.
+
+L'unica differenza voluta rispetto all'originale è l'accesso: al posto
+dell'account Spotify si inseriscono indirizzo del server, utente e password
+Navidrome. Tutto il resto — struttura delle pagine, posizione dei comandi,
+animazioni, colori, tipografia — segue l'app di riferimento.
+
+Nessun asset proprietario è incluso: icone da SF Symbols, tipografia
+[Figtree](https://github.com/erikdkennedy/figtree) (licenza SIL OFL, in
+`Resources/Fonts`), simbolo dell'app disegnato per il progetto.
+
+## Requisiti
+
+- iPhone con iOS 17 o successivo
+- un server Navidrome raggiungibile (l'app parla il protocollo Subsonic 1.16.1)
+- per compilare: macOS con Xcode 26 e `xcodegen` (`brew install xcodegen`)
+
+## Compilare ed esportare l'IPA
+
+```sh
+./Scripts/build_ipa.sh          # build/Navify.ipa (Release, non firmato)
+./Scripts/build_ipa.sh Debug    # variante con simboli di debug
+```
+
+Lo script rigenera il progetto Xcode, compila per `iphoneos` senza firma e
+impacchetta `Payload/Navify.app` in un archivio `.ipa`.
+
+## Installare sull'iPhone
+
+L'IPA non è firmato: la firma avviene al momento dell'installazione, con il tuo
+Apple ID.
+
+- **Sideloadly** — collega l'iPhone, trascina `build/Navify.ipa` nella finestra,
+  inserisci il tuo Apple ID, premi Start.
+- **AltStore** — `My Apps` → `+` → scegli `build/Navify.ipa`.
+
+Con un Apple ID gratuito l'app scade dopo 7 giorni: AltStore la rinnova da solo
+finché il computer con AltServer è acceso sulla stessa rete, altrimenti si
+reinstalla a mano.
+
+## Struttura
+
+```
+Sources/
+  App/           avvio, sessione, struttura a schede, navigazione
+  DesignSystem/  colori, metriche, tipografia
+  Networking/    client Subsonic, credenziali nel portachiavi, qualità audio
+  Models/        libreria, mix generati in locale, download offline
+  Player/        motore audio, coda, mini player
+  Components/    copertine, righe, card, menu contestuali
+  Features/      una cartella per sezione dell'app
+Resources/       Info.plist, catalogo asset, font
+Scripts/         build_ipa.sh
+```
+
+## Cosa fa
+
+- **Home** — accessi rapidi, mix generati dalla tua libreria, ascoltati di
+  recente, artisti preferiti, aggiunti di recente, scaffali per genere
+- **Cerca** — ricerca a digitazione con risultato principale e filtri per tipo,
+  generi da sfogliare, ricerche recenti
+- **La tua libreria** — filtri, ordinamento, lista o griglia, creazione playlist
+- **Album, Artista, Playlist, Genere** — intestazioni con tinta presa dalla
+  copertina, liste tracce, discografia, biografia, artisti simili
+- **Riproduzione** — coda riordinabile, shuffle, ripetizione, testi
+  sincronizzati, controlli da schermata di blocco, riproduzione in background,
+  AirPlay
+- **Offline** — scaricamento di album, playlist e preferiti; i brani scaricati
+  vengono letti da disco
+
+## Sezioni adattate
+
+Podcast, DJ, Blend e radio algoritmica non hanno un corrispettivo in una
+libreria personale. Al loro posto, nelle stesse posizioni dell'originale:
+
+- **Fatti per te** — mix costruiti sui generi più presenti in libreria e sugli
+  artisti seguiti, rigenerabili e salvabili come playlist vere
+- **Radio** — coda costruita con `sonicSimilarity` di Navidrome, dal menu di un
+  brano o di un artista
+
+## Sviluppo
+
+`Scripts/build_ipa.sh` genera il progetto Xcode, che non è versionato.
+Per lavorarci da Xcode: `xcodegen generate && open Navify.xcodeproj`.
+
+In build di Debug l'app può accedere da sola leggendo le credenziali
+dall'ambiente di lancio, e aprire direttamente una pagina:
+
+| Variabile | Effetto |
+| --- | --- |
+| `NAVIFY_SERVER`, `NAVIFY_USER`, `NAVIFY_PASSWORD` | accesso automatico |
+| `NAVIFY_TAB` | `home`, `search`, `library` |
+| `NAVIFY_ROUTE` | `album:<id>`, `artist:<id>`, `playlist:<id>`, `genre:<nome>`, `liked`, `settings` |
+| `NAVIFY_PLAY` | `<idAlbum>` oppure `<idAlbum>:full` |
+
+Questi agganci sono racchiusi in `#if DEBUG` e non finiscono nella build
+Release: verificabile con `strings` sul binario impacchettato.
+
+Le credenziali di sviluppo vanno in `DevConfig.local.json`, ignorato da git.

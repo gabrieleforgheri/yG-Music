@@ -16,3 +16,4 @@ Navify.xcodeproj
 DevConfig.local.json
 Scripts/.env
 build/
+.simudid
