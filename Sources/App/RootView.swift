@@ -60,45 +60,19 @@ struct LaunchView: View {
     }
 }
 
-/// Simbolo dell'app: tre onde dentro un disco verde. Disegno originale.
+/// Simbolo dell'app, lo stesso dell'icona sulla schermata home.
 struct AppMark: View {
+
     var size: CGFloat
 
     var body: some View {
-        ZStack {
-            Circle().fill(Theme.Color.accent)
-            GeometryReader { proxy in
-                let side = min(proxy.size.width, proxy.size.height)
-                ZStack {
-                    ForEach(0..<3, id: \.self) { index in
-                        Arc(radiusRatio: 0.16 + CGFloat(index) * 0.10)
-                            .stroke(
-                                Theme.Color.black,
-                                style: StrokeStyle(lineWidth: side * (0.085 - CGFloat(index) * 0.012), lineCap: .round)
-                            )
-                    }
-                }
-                .frame(width: side, height: side)
-            }
-            .padding(size * 0.1)
-        }
-        .frame(width: size, height: size)
-    }
-
-    private struct Arc: Shape {
-        var radiusRatio: CGFloat
-
-        func path(in rect: CGRect) -> Path {
-            var path = Path()
-            let center = CGPoint(x: rect.midX, y: rect.midY + rect.height * 0.10)
-            path.addArc(
-                center: center,
-                radius: rect.width * radiusRatio,
-                startAngle: .degrees(-152),
-                endAngle: .degrees(-28),
-                clockwise: false
-            )
-            return path
-        }
+        Image("Logo")
+            .resizable()
+            .interpolation(.high)
+            .aspectRatio(contentMode: .fit)
+            .frame(width: size, height: size)
+            // Stessa curvatura delle icone di sistema, così l'avvio richiama
+            // il simbolo appena toccato sulla schermata home.
+            .clipShape(RoundedRectangle(cornerRadius: size * 0.225, style: .continuous))
     }
 }

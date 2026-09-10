@@ -16,7 +16,8 @@ struct LibraryView: View {
     @State private var layout: LibraryLayout = .list
     @State private var isSortPresented = false
     @State private var isCreatingPlaylist = false
-    @State private var newPlaylistName = ""
+    /// Quanto è stata scorsa la lista: serve a staccare l'intestazione.
+    @State private var scrollOffset: CGFloat = 0
 
     enum LibraryFilter: String, CaseIterable, Identifiable {
         case all = "Tutto"
@@ -44,7 +45,6 @@ struct LibraryView: View {
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    filterRow
                     sortRow
 
                     if layout == .list {
@@ -53,25 +53,24 @@ struct LibraryView: View {
                         gridContent
                     }
                 }
+                .padding(.top, 8)
                 .padding(.bottom, MainTabView.bottomContentInset)
+                .background(ScrollOffsetReader(offset: $scrollOffset))
             }
+            .coordinateSpace(name: ScrollOffsetReader.space)
             .refreshable {
                 guard !connectivity.isOffline else { return }
                 await library.refresh()
             }
         }
-        .safeAreaInset(edge: .top, spacing: 0) { header }
+        .safeAreaInset(edge: .top, spacing: 0) { headerBlock }
         .toolbar(.hidden, for: .navigationBar)
         .task { await library.refresh() }
-        .alert("Dai un nome alla playlist", isPresented: $isCreatingPlaylist) {
-            TextField("Le mie canzoni", text: $newPlaylistName)
-            Button("Annulla", role: .cancel) { newPlaylistName = "" }
-            Button("Crea") {
-                let name = newPlaylistName.trimmingCharacters(in: .whitespaces)
-                newPlaylistName = ""
-                guard !name.isEmpty else { return }
-                Task { await library.createPlaylist(named: name) }
-            }
+        #if DEBUG
+        .onAppear { if DebugAutoLogin.opensCreateSheet { isCreatingPlaylist = true } }
+        #endif
+        .slideUpSheet(isPresented: $isCreatingPlaylist, heightRatio: 0.42) {
+            CreateSheet()
         }
         .confirmationDialog("Ordina per", isPresented: $isSortPresented, titleVisibility: .visible) {
             ForEach(LibrarySort.allCases) { option in
@@ -81,6 +80,30 @@ struct LibraryView: View {
     }
 
     // MARK: Intestazione
+
+    /// Titolo e filtri stanno in un blocco fisso che, appena la lista scorre,
+    /// si stacca dal contenuto con una sottile ombra, come nell'originale.
+    private var headerBlock: some View {
+        VStack(spacing: 0) {
+            header
+            filterRow
+        }
+        .background(Theme.Color.base)
+        .overlay(alignment: .bottom) {
+            // L'ombra compare solo quando c'è del contenuto scorso sotto.
+            LinearGradient(
+                colors: [Color.black.opacity(0.35), Color.black.opacity(0)],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            .frame(height: 10)
+            .offset(y: 10)
+            .opacity(min(1, max(0, scrollOffset / 16)))
+            .allowsHitTesting(false)
+        }
+        .zIndex(1)
+        .animation(.easeOut(duration: 0.18), value: scrollOffset > 8)
+    }
 
     private var header: some View {
         HStack(spacing: 12) {
@@ -126,7 +149,7 @@ struct LibraryView: View {
             }
             .padding(.horizontal, Theme.Metric.screenPadding)
         }
-        .padding(.bottom, 14)
+        .padding(.bottom, 12)
     }
 
     private var sortRow: some View {

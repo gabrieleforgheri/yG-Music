@@ -18,8 +18,14 @@ final class LibraryStore: ObservableObject {
     private var savedAlbumIds: Set<String> = []
     private var followedArtistIds: Set<String> = []
 
+    private(set) var storedClient: SubsonicClient?
+
     var client: SubsonicClient? {
-        didSet { if client != nil { Task { await refresh() } } }
+        get { storedClient }
+        set {
+            storedClient = newValue
+            if newValue != nil { Task { await refresh() } }
+        }
     }
 
     // MARK: Interrogazioni
