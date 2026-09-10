@@ -63,40 +63,65 @@ final class HomeViewModel: ObservableObject {
             .sorted { ($0.songCount ?? 0) > ($1.songCount ?? 0) }
             .prefix(10)
 
-        mixes = buildMixes(genres: Array(topGenres), starred: starred, recent: recentAlbums)
+        // Gli album di ciascun genere servono sia alle copertine dei mix sia agli scaffali:
+        // si chiedono una volta sola, in parallelo.
+        let albumsByGenre = await fetchAlbumsByGenre(client: client, genres: Array(topGenres))
 
-        if isLoadingCancelled { return }
+        mixes = buildMixes(
+            genres: Array(topGenres),
+            starred: starred,
+            albumsByGenre: albumsByGenre,
+            fallback: recentAlbums
+        )
 
-        // Gli scaffali per genere arrivano dopo: sono richieste separate e la pagina
-        // è già utilizzabile senza di loro.
-        var shelves: [(String, [Album])] = []
-        for genre in topGenres.prefix(4) {
-            if let albums = try? await client.albumList(type: "byGenre", size: 12, genre: genre.value),
-               !albums.isEmpty {
-                shelves.append((genre.value, albums))
-            }
+        genreShelves = topGenres.prefix(4).compactMap { genre in
+            guard let albums = albumsByGenre[genre.value], !albums.isEmpty else { return nil }
+            return (genre: genre.value, albums: albums)
         }
-        genreShelves = shelves
 
         isLoading = false
         hasLoaded = true
     }
 
-    private var isLoadingCancelled: Bool { Task.isCancelled }
+    /// Scarica in parallelo gli album dei generi indicati.
+    private func fetchAlbumsByGenre(client: SubsonicClient, genres: [Genre]) async -> [String: [Album]] {
+        await withTaskGroup(of: (String, [Album]).self) { group in
+            for genre in genres {
+                group.addTask {
+                    let albums = (try? await client.albumList(type: "byGenre", size: 12, genre: genre.value)) ?? []
+                    return (genre.value, albums)
+                }
+            }
+            var result: [String: [Album]] = [:]
+            for await (name, albums) in group where !albums.isEmpty {
+                result[name] = albums
+            }
+            return result
+        }
+    }
 
     /// Costruisce i mix mostrati sotto "Fatti per te".
-    private func buildMixes(genres: [Genre], starred: StarredPayload?, recent: [Album]) -> [Mix] {
+    private func buildMixes(
+        genres: [Genre],
+        starred: StarredPayload?,
+        albumsByGenre: [String: [Album]],
+        fallback: [Album]
+    ) -> [Mix] {
         var result: [Mix] = []
 
-        // Un mix per ciascuno dei generi più presenti in libreria.
+        // Un mix per ciascuno dei generi più presenti in libreria; la copertina
+        // è quella di un album di quel genere, non un album qualsiasi.
         for (index, genre) in genres.prefix(6).enumerated() {
+            let genreCover = albumsByGenre[genre.value]?.first?.coverArt
+            let fallbackCover = fallback.indices.contains(index) ? fallback[index].coverArt : fallback.first?.coverArt
+            let cover = genreCover ?? fallbackCover
             result.append(
                 Mix(
                     id: "genre-\(genre.value)",
                     title: "Mix \(genre.value)",
                     subtitle: mixSubtitle(for: genre.value),
                     source: .genre(genre.value),
-                    coverArt: recent.indices.contains(index) ? recent[index].coverArt : recent.first?.coverArt,
+                    coverArt: cover,
                     tintHex: Self.mixTints[index % Self.mixTints.count]
                 )
             )
@@ -123,7 +148,7 @@ final class HomeViewModel: ObservableObject {
                 title: "Scoperta settimanale",
                 subtitle: "Brani pescati da tutta la tua libreria",
                 source: .discovery,
-                coverArt: recent.last?.coverArt,
+                coverArt: fallback.last?.coverArt,
                 tintHex: 0x1E3264
             )
         )

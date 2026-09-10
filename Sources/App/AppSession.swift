@@ -25,6 +25,17 @@ final class AppSession: ObservableObject {
 
     /// Ripristina la sessione salvata all'avvio; verifica che il server risponda ancora.
     func restore() async {
+        #if DEBUG
+        // In sviluppo le credenziali possono arrivare dall'ambiente di lancio.
+        if let injected = DebugAutoLogin.credentials {
+            let candidate = SubsonicClient(credentials: injected)
+            client = candidate
+            username = injected.username
+            phase = .signedIn
+            return
+        }
+        #endif
+
         guard let credentials = CredentialStore.load() else {
             phase = .signedOut
             return

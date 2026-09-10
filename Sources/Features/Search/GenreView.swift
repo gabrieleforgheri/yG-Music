@@ -1,13 +1,156 @@
 import SwiftUI
 
-// Segnaposto temporaneo: sostituito dall'implementazione definitiva.
+/// Pagina di un genere raggiunta da "Sfoglia tutto": testata colorata,
+/// griglia di album e una selezione di brani.
 struct GenreView: View {
+
+    @EnvironmentObject private var session: AppSession
+    @EnvironmentObject private var player: PlayerEngine
+    @Environment(\.dismiss) private var dismiss
+
     let genre: String
 
+    @State private var albums: [Album] = []
+    @State private var songs: [Song] = []
+    @State private var isLoading = true
+    @State private var scrollOffset: CGFloat = 0
+    @State private var songMenuTarget: Song?
+
+    private var tint: Color {
+        let hash = genre.unicodeScalars.reduce(UInt32(7)) { ($0 &* 31) &+ $1.value }
+        let palette: [UInt32] = [
+            0xE8115B, 0x1E3264, 0x148A08, 0x8D67AB, 0xE13300, 0x0D73EC, 0xBA5D07, 0x503750,
+            0x477D95, 0x777777, 0xD84000, 0x27856A, 0xAF2896, 0x8C1932, 0xDC148C, 0x006450
+        ]
+        return Color(hex: palette[Int(hash % UInt32(palette.count))])
+    }
+
     var body: some View {
-        ZStack {
-            Theme.Color.base.ignoresSafeArea()
-            Text(genre).font(Typography.title).foregroundStyle(Theme.Color.textPrimary)
+        ZStack(alignment: .top) {
+            DetailBackground(tint: tint, scrollOffset: scrollOffset)
+
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(genre)
+                        .font(.system(size: 36, weight: .black))
+                        .foregroundStyle(Theme.Color.textPrimary)
+                        .lineLimit(2)
+                        .padding(.horizontal, Theme.Metric.screenPadding)
+                        .padding(.top, 100)
+                        .padding(.bottom, 20)
+
+                    if !songs.isEmpty {
+                        HStack(spacing: 20) {
+                            Spacer()
+                            PrimaryPlayButton(isPlaying: isPlayingThisGenre) {
+                                if isPlayingThisGenre {
+                                    player.pause()
+                                } else {
+                                    player.playShuffled(songs: songs, context: context)
+                                }
+                            }
+                        }
+                        .padding(.horizontal, Theme.Metric.screenPadding)
+                        .padding(.bottom, 20)
+                    }
+
+                    if !albums.isEmpty {
+                        Text("Album")
+                            .font(Typography.sectionHeader)
+                            .foregroundStyle(Theme.Color.textPrimary)
+                            .padding(.horizontal, Theme.Metric.screenPadding)
+                            .padding(.bottom, 12)
+
+                        LazyVGrid(
+                            columns: [GridItem(.flexible(), spacing: 16), GridItem(.flexible(), spacing: 16)],
+                            spacing: 20
+                        ) {
+                            ForEach(albums) { album in
+                                NavigationLink(value: Route.album(id: album.id, title: album.name)) {
+                                    VStack(alignment: .leading, spacing: 8) {
+                                        Artwork(coverArt: album.coverArt, size: gridItemSize)
+                                        Text(album.name)
+                                            .font(Typography.cardTitle)
+                                            .foregroundStyle(Theme.Color.textPrimary)
+                                            .lineLimit(2)
+                                        Text(album.artist ?? "")
+                                            .font(Typography.subtitle)
+                                            .foregroundStyle(Theme.Color.textSecondary)
+                                            .lineLimit(1)
+                                    }
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                }
+                                .buttonStyle(PressableButtonStyle(scale: 0.97))
+                            }
+                        }
+                        .padding(.horizontal, Theme.Metric.screenPadding)
+                        .padding(.bottom, Theme.Metric.sectionSpacing)
+                    }
+
+                    if !songs.isEmpty {
+                        Text("Brani del genere")
+                            .font(Typography.sectionHeader)
+                            .foregroundStyle(Theme.Color.textPrimary)
+                            .padding(.horizontal, Theme.Metric.screenPadding)
+                            .padding(.bottom, 8)
+
+                        ForEach(Array(songs.prefix(30).enumerated()), id: \.element.id) { index, song in
+                            SongRow(
+                                song: song,
+                                isCurrent: player.currentSong?.id == song.id,
+                                onTap: { player.play(songs: songs, startAt: index, context: context) },
+                                onMenu: { songMenuTarget = song }
+                            )
+                            .padding(.horizontal, Theme.Metric.screenPadding)
+                        }
+                    }
+
+                    if isLoading {
+                        ProgressView()
+                            .tint(Theme.Color.textSecondary)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 60)
+                    }
+                }
+                .padding(.bottom, MainTabView.bottomContentInset)
+                .background(ScrollOffsetReader(offset: $scrollOffset))
+            }
+            .coordinateSpace(name: ScrollOffsetReader.space)
+
+            CollapsingNavBar(
+                title: genre,
+                progress: min(1, max(0, (scrollOffset - 90) / 60)),
+                tint: tint,
+                onBack: { dismiss() },
+                trailing: { EmptyView() }
+            )
         }
+        .toolbar(.hidden, for: .navigationBar)
+        .task { await load() }
+        .sheet(item: $songMenuTarget) { SongActionSheet(song: $0) }
+    }
+
+    private var gridItemSize: CGFloat {
+        (UIScreen.main.bounds.width - Theme.Metric.screenPadding * 2 - 16) / 2
+    }
+
+    private var isPlayingThisGenre: Bool {
+        player.isPlaying && player.context.kind == .mix && player.context.id == genre
+    }
+
+    private var context: PlaybackContext {
+        PlaybackContext(kind: .mix, title: genre, id: genre)
+    }
+
+    private func load() async {
+        guard let client = session.client else { return }
+        isLoading = true
+        defer { isLoading = false }
+
+        async let albumTask = try? client.albumList(type: "byGenre", size: 30, genre: genre)
+        async let songTask = try? client.randomSongs(limit: 50, genre: genre)
+
+        albums = await albumTask ?? []
+        songs = await songTask ?? []
     }
 }

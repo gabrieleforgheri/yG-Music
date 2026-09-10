@@ -1,11 +1,228 @@
 import SwiftUI
 
-// Segnaposto temporaneo: sostituito dall'implementazione definitiva.
+/// Impostazioni: account, qualità audio, riproduzione, informazioni.
+/// Ricalca la struttura a sezioni dell'originale, con le sole voci che qui hanno senso.
 struct SettingsView: View {
+
+    @EnvironmentObject private var session: AppSession
+    @EnvironmentObject private var player: PlayerEngine
+    @EnvironmentObject private var library: LibraryStore
+    @Environment(\.dismiss) private var dismiss
+
+    @State private var isConfirmingSignOut = false
+    @State private var serverStatus: ServerStatus = .checking
+
+    enum ServerStatus: Equatable {
+        case checking
+        case reachable
+        case unreachable(String)
+    }
+
     var body: some View {
         ZStack {
             Theme.Color.base.ignoresSafeArea()
-            Text("Impostazioni").font(Typography.title).foregroundStyle(Theme.Color.textPrimary)
+
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    accountHeader
+
+                    section("Account") {
+                        row(title: "Nome utente", value: session.username)
+                        row(title: "Server", value: session.client?.server.baseURL.host ?? "—")
+                        row(title: "Stato", value: statusText, valueColor: statusColor)
+                    }
+
+                    section("Qualità audio") {
+                        ForEach(AudioQuality.allCases) { quality in
+                            Button {
+                                session.audioQuality = quality
+                                player.quality = quality
+                            } label: {
+                                HStack(spacing: 12) {
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(quality.title)
+                                            .font(Typography.rowTitle)
+                                            .foregroundStyle(Theme.Color.textPrimary)
+                                        Text(quality.detail)
+                                            .font(Typography.subtitle)
+                                            .foregroundStyle(Theme.Color.textSecondary)
+                                    }
+                                    Spacer(minLength: 0)
+                                    if session.audioQuality == quality {
+                                        Image(systemName: "checkmark")
+                                            .font(.system(size: 15, weight: .semibold))
+                                            .foregroundStyle(Theme.Color.accent)
+                                    }
+                                }
+                                .padding(.horizontal, Theme.Metric.screenPadding)
+                                .padding(.vertical, 12)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                        }
+
+                        Text("La qualità si applica al brano successivo. \"Molto alta\" trasmette il file originale senza conversione: usa più banda ma non perde nulla.")
+                            .font(Typography.caption)
+                            .foregroundStyle(Theme.Color.textTertiary)
+                            .padding(.horizontal, Theme.Metric.screenPadding)
+                            .padding(.top, 4)
+                            .padding(.bottom, 8)
+                    }
+
+                    section("Riproduzione") {
+                        toggle("Riproduzione senza pause", isOn: $session.gaplessPlayback)
+                        toggle("Normalizza il volume", isOn: $session.normalizeVolume)
+                        toggle("Scarica solo via Wi-Fi", isOn: Binding(
+                            get: { !session.downloadOverCellular },
+                            set: { session.downloadOverCellular = !$0 }
+                        ))
+                    }
+
+                    section("Libreria") {
+                        row(title: "Brani preferiti", value: "\(library.likedSongs.count)")
+                        row(title: "Album salvati", value: "\(library.savedAlbums.count)")
+                        row(title: "Artisti seguiti", value: "\(library.followedArtists.count)")
+                        row(title: "Playlist", value: "\(library.playlists.count)")
+
+                        Button {
+                            Task { await library.refresh() }
+                        } label: {
+                            Text("Ricarica la libreria")
+                                .font(Typography.rowTitle)
+                                .foregroundStyle(Theme.Color.accent)
+                                .padding(.horizontal, Theme.Metric.screenPadding)
+                                .padding(.vertical, 12)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    }
+
+                    section("Informazioni") {
+                        row(title: "Versione", value: appVersion)
+                        row(title: "Protocollo", value: "Subsonic 1.16.1")
+                    }
+
+                    Button(role: .destructive) {
+                        isConfirmingSignOut = true
+                    } label: {
+                        Text("Disconnetti")
+                            .font(Typography.button)
+                            .foregroundStyle(Theme.Color.textPrimary)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 48)
+                            .background(Capsule().strokeBorder(Color.white.opacity(0.6), lineWidth: 1))
+                    }
+                    .buttonStyle(PressableButtonStyle(scale: 0.97))
+                    .padding(.horizontal, Theme.Metric.screenPadding)
+                    .padding(.top, 32)
+                }
+                .padding(.bottom, MainTabView.bottomContentInset)
+            }
+        }
+        .navigationTitle("Impostazioni")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(Theme.Color.base, for: .navigationBar)
+        .toolbarBackground(.visible, for: .navigationBar)
+        .task { await checkServer() }
+        .alert("Vuoi disconnetterti?", isPresented: $isConfirmingSignOut) {
+            Button("Annulla", role: .cancel) {}
+            Button("Disconnetti", role: .destructive) { session.signOut() }
+        } message: {
+            Text("Le credenziali verranno rimosse dal portachiavi di questo dispositivo.")
+        }
+    }
+
+    // MARK: Pezzi
+
+    private var accountHeader: some View {
+        HStack(spacing: 14) {
+            ProfileAvatar(name: session.username, size: 64)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(session.username)
+                    .font(.system(size: 20, weight: .bold))
+                    .foregroundStyle(Theme.Color.textPrimary)
+                Text(session.client?.server.baseURL.host ?? "")
+                    .font(Typography.subtitle)
+                    .foregroundStyle(Theme.Color.textSecondary)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, Theme.Metric.screenPadding)
+        .padding(.vertical, 20)
+    }
+
+    @ViewBuilder
+    private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(title)
+                .font(.system(size: 13, weight: .bold))
+                .foregroundStyle(Theme.Color.textSecondary)
+                .padding(.horizontal, Theme.Metric.screenPadding)
+                .padding(.top, 20)
+                .padding(.bottom, 6)
+            content()
+        }
+    }
+
+    private func row(title: String, value: String, valueColor: Color = Theme.Color.textSecondary) -> some View {
+        HStack {
+            Text(title)
+                .font(Typography.rowTitle)
+                .foregroundStyle(Theme.Color.textPrimary)
+            Spacer(minLength: 12)
+            Text(value)
+                .font(Typography.subtitle)
+                .foregroundStyle(valueColor)
+                .lineLimit(1)
+        }
+        .padding(.horizontal, Theme.Metric.screenPadding)
+        .padding(.vertical, 12)
+    }
+
+    private func toggle(_ title: String, isOn: Binding<Bool>) -> some View {
+        Toggle(isOn: isOn) {
+            Text(title)
+                .font(Typography.rowTitle)
+                .foregroundStyle(Theme.Color.textPrimary)
+        }
+        .tint(Theme.Color.accent)
+        .padding(.horizontal, Theme.Metric.screenPadding)
+        .padding(.vertical, 8)
+    }
+
+    private var statusText: String {
+        switch serverStatus {
+        case .checking: return "Verifica in corso…"
+        case .reachable: return "Connesso"
+        case .unreachable: return "Non raggiungibile"
+        }
+    }
+
+    private var statusColor: Color {
+        switch serverStatus {
+        case .checking: return Theme.Color.textSecondary
+        case .reachable: return Theme.Color.accent
+        case .unreachable: return Color(hex: 0xF15E6C)
+        }
+    }
+
+    private var appVersion: String {
+        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"
+        let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "1"
+        return "\(version) (\(build))"
+    }
+
+    private func checkServer() async {
+        guard let client = session.client else {
+            serverStatus = .unreachable("Nessun server configurato")
+            return
+        }
+        do {
+            try await client.ping()
+            serverStatus = .reachable
+        } catch {
+            serverStatus = .unreachable(error.localizedDescription)
         }
     }
 }

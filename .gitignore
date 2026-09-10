@@ -15,3 +15,4 @@ Navify.xcodeproj
 # Local secrets — never commit
 DevConfig.local.json
 Scripts/.env
+build/

@@ -14,6 +14,8 @@ struct AlbumView: View {
 
     @State private var album: Album?
     @State private var moreByArtist: [Album] = []
+    /// Copertina dell'artista, per il piccolo tondo accanto al nome.
+    @State private var artistCoverArt: String?
     @State private var tint: Color = Theme.Color.artworkPlaceholder
     @State private var scrollOffset: CGFloat = 0
     @State private var songMenuTarget: Song?
@@ -107,7 +109,7 @@ struct AlbumView: View {
                 NavigationLink(value: Route.artist(id: album?.artistId ?? "", name: artist)) {
                     HStack(spacing: 8) {
                         Artwork(
-                            coverArt: nil,
+                            coverArt: artistCoverArt,
                             size: 24,
                             isCircular: true,
                             placeholderSymbol: "person.fill"
@@ -279,6 +281,7 @@ struct AlbumView: View {
 
             if let artistId = loaded.artistId, !artistId.isEmpty {
                 let artist = try? await client.artist(id: artistId)
+                artistCoverArt = artist?.coverArt
                 moreByArtist = (artist?.albums ?? [])
                     .filter { $0.id != albumId }
                     .sorted { ($0.year ?? 0) > ($1.year ?? 0) }

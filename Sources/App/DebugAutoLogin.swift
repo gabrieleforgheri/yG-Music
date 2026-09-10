@@ -1,0 +1,54 @@
+import Foundation
+
+#if DEBUG
+/// Accesso automatico usato solo durante lo sviluppo, per aprire l'app già connessa
+/// e poter controllare le schermate. Le credenziali arrivano dall'ambiente di lancio,
+/// non sono scritte nel codice, e questo file non viene compilato in Release.
+enum DebugAutoLogin {
+
+    static var credentials: Credentials? {
+        let environment = ProcessInfo.processInfo.environment
+        guard let server = environment["NAVIFY_SERVER"],
+              let username = environment["NAVIFY_USER"],
+              let password = environment["NAVIFY_PASSWORD"],
+              let baseURL = Credentials.normalize(server: server)
+        else { return nil }
+        return Credentials(baseURL: baseURL, username: username, password: password)
+    }
+
+    /// Scheda da mostrare all'avvio: `home`, `search` o `library`.
+    static var initialTab: AppTab? {
+        switch ProcessInfo.processInfo.environment["NAVIFY_TAB"] {
+        case "search": return .search
+        case "library": return .library
+        case "home": return .home
+        default: return nil
+        }
+    }
+
+    /// Pagina da aprire subito, per poterla ispezionare senza navigare a mano.
+    /// Formato: `album:<id>`, `artist:<id>`, `playlist:<id>`, `genre:<nome>`, `liked`, `settings`.
+    static var initialRoute: Route? {
+        guard let raw = ProcessInfo.processInfo.environment["NAVIFY_ROUTE"] else { return nil }
+        let parts = raw.split(separator: ":", maxSplits: 1).map(String.init)
+        switch parts.first {
+        case "album" where parts.count == 2: return .album(id: parts[1], title: "")
+        case "artist" where parts.count == 2: return .artist(id: parts[1], name: "")
+        case "playlist" where parts.count == 2: return .playlist(id: parts[1], name: "")
+        case "genre" where parts.count == 2: return .genre(name: parts[1])
+        case "liked": return .likedSongs
+        case "settings": return .settings
+        default: return nil
+        }
+    }
+
+    /// Album da mettere subito in riproduzione, per ispezionare mini player e Now Playing.
+    /// Formato: `<idAlbum>` oppure `<idAlbum>:full` per aprire anche la schermata intera.
+    static var autoplayAlbum: (id: String, openFullScreen: Bool)? {
+        guard let raw = ProcessInfo.processInfo.environment["NAVIFY_PLAY"] else { return nil }
+        let parts = raw.split(separator: ":").map(String.init)
+        guard let id = parts.first else { return nil }
+        return (id, parts.count > 1 && parts[1] == "full")
+    }
+}
+#endif

@@ -35,6 +35,7 @@ enum AppTab: Int, CaseIterable, Identifiable {
 struct MainTabView: View {
 
     @EnvironmentObject private var player: PlayerEngine
+    @EnvironmentObject private var session: AppSession
 
     @State private var selectedTab: AppTab = .home
     @State private var isNowPlayingPresented = false
@@ -70,6 +71,24 @@ struct MainTabView: View {
                 }
             }
 
+            // La sfumatura è un livello a sé, ancorato in basso: sopra è trasparente
+            // e sotto è nera piena, così le icone restano leggibili su qualsiasi copertina.
+            VStack(spacing: 0) {
+                Spacer(minLength: 0)
+                LinearGradient(
+                    colors: [
+                        Theme.Color.black.opacity(0),
+                        Theme.Color.black.opacity(0.7),
+                        Theme.Color.black
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                .frame(height: player.hasActiveTrack ? 230 : 150)
+            }
+            .ignoresSafeArea(edges: .bottom)
+            .allowsHitTesting(false)
+
             VStack(spacing: 0) {
                 if player.hasActiveTrack {
                     MiniPlayerBar(onTap: { isNowPlayingPresented = true })
@@ -84,6 +103,36 @@ struct MainTabView: View {
         .fullScreenCover(isPresented: $isNowPlayingPresented) {
             NowPlayingView()
         }
+        #if DEBUG
+        .onAppear {
+            // Aggancio di sviluppo: apre direttamente una scheda o una pagina.
+            if let tab = DebugAutoLogin.initialTab { selectedTab = tab }
+            if let route = DebugAutoLogin.initialRoute {
+                switch selectedTab {
+                case .home: homePath.append(route)
+                case .search: searchPath.append(route)
+                case .library: libraryPath.append(route)
+                }
+            }
+            if let autoplay = DebugAutoLogin.autoplayAlbum {
+                Task {
+                    guard let client = session.client,
+                          let album = try? await client.album(id: autoplay.id),
+                          !album.tracks.isEmpty
+                    else { return }
+                    player.play(
+                        songs: album.tracks,
+                        startAt: 0,
+                        context: PlaybackContext(kind: .album, title: album.name, id: album.id)
+                    )
+                    if autoplay.openFullScreen {
+                        try? await Task.sleep(for: .seconds(1))
+                        isNowPlayingPresented = true
+                    }
+                }
+            }
+        }
+        #endif
     }
 
     /// Ritoccare la scheda già attiva riporta in cima allo stack, come nell'originale.
@@ -131,13 +180,5 @@ struct NavifyTabBar: View {
         }
         .frame(height: Theme.Metric.tabBarHeight)
         .padding(.top, 6)
-        .background(
-            LinearGradient(
-                colors: [Theme.Color.base.opacity(0), Theme.Color.black.opacity(0.92), Theme.Color.black],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            .ignoresSafeArea(edges: .bottom)
-        )
     }
 }
