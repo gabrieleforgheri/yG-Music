@@ -8,6 +8,7 @@ struct RootView: View {
     @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var downloads: DownloadManager
     @EnvironmentObject private var connectivity: Connectivity
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         ZStack {
@@ -33,9 +34,17 @@ struct RootView: View {
             library.client = client
             downloads.client = client
             connectivity.client = client
+            // Con il client pronto si può riprendere la sessione precedente.
+            if client != nil { player.restoreState() }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            // Uscendo si registra subito il punto raggiunto: se il sistema
+            // chiude l'app in seguito, il salvataggio è già a posto.
+            if phase != .active { player.saveState(force: true) }
         }
         .onAppear {
             connectivity.startPolling()
+            session.onSignOut = { [weak player] in player?.clearSavedState() }
             player.quality = session.audioQuality
             downloads.quality = session.audioQuality
             // Un brano già scaricato viene letto da disco invece che dalla rete.

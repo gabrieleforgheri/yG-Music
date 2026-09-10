@@ -1,8 +1,11 @@
 import SwiftUI
 
 /// Accesso al server Navidrome.
-/// È l'unica schermata che si discosta dall'originale: al posto di e-mail e password
-/// dell'account servono indirizzo del server, utente e password.
+///
+/// È l'unica schermata che si discosta dall'originale: al posto dell'account
+/// servono indirizzo del server, utente e password. L'impianto resta però
+/// quello del login di Spotify: logo in alto, titolo grande, campi con
+/// etichetta sopra e un unico pulsante verde pieno.
 struct LoginView: View {
 
     @EnvironmentObject private var session: AppSession
@@ -16,7 +19,9 @@ struct LoginView: View {
 
     @FocusState private var focusedField: Field?
 
-    private enum Field: Hashable { case server, username, password }
+    private enum Field: Hashable {
+        case server, username, password
+    }
 
     private var canSubmit: Bool {
         !server.trimmingCharacters(in: .whitespaces).isEmpty
@@ -32,16 +37,16 @@ struct LoginView: View {
             ScrollView {
                 VStack(spacing: 0) {
                     AppMark(size: 56)
-                        .padding(.top, 48)
-                        .padding(.bottom, 32)
+                        .padding(.top, 44)
+                        .padding(.bottom, 28)
 
                     Text("Accedi al tuo server")
-                        .font(Typography.displayLarge)
+                        .font(.system(size: 28, weight: .bold))
                         .foregroundStyle(Theme.Color.textPrimary)
                         .multilineTextAlignment(.center)
-                        .padding(.bottom, 36)
+                        .padding(.bottom, 32)
 
-                    VStack(spacing: 20) {
+                    VStack(spacing: 18) {
                         LoginField(
                             label: "Indirizzo del server",
                             placeholder: "musica.esempio.com",
@@ -58,7 +63,6 @@ struct LoginView: View {
                             placeholder: "Il tuo utente Navidrome",
                             text: $username,
                             contentType: .username,
-                            keyboard: .default,
                             submitLabel: .next
                         )
                         .focused($focusedField, equals: .username)
@@ -69,7 +73,6 @@ struct LoginView: View {
                             placeholder: "La tua password",
                             text: $password,
                             contentType: .password,
-                            keyboard: .default,
                             submitLabel: .go,
                             isSecure: !isPasswordVisible,
                             trailing: {
@@ -99,7 +102,7 @@ struct LoginView: View {
                         }
                         .foregroundStyle(Color(hex: 0xF15E6C))
                         .padding(.horizontal, 32)
-                        .padding(.top, 18)
+                        .padding(.top, 16)
                         .transition(.opacity.combined(with: .move(edge: .top)))
                     }
 
@@ -112,7 +115,7 @@ struct LoginView: View {
                                     .tint(.black)
                             } else {
                                 Text("Accedi")
-                                    .font(Typography.button)
+                                    .font(.system(size: 16, weight: .bold))
                                     .foregroundStyle(.black)
                             }
                         }
@@ -121,21 +124,25 @@ struct LoginView: View {
                     .disabled(!canSubmit)
                     .opacity(canSubmit ? 1 : 0.45)
                     .padding(.horizontal, 32)
-                    .padding(.top, 32)
+                    .padding(.top, 30)
 
-                    Text("Le credenziali restano sul dispositivo, protette dal portachiavi di sistema, e vengono inviate solo al server che indichi.")
+                    Text("Le credenziali restano su questo dispositivo, protette dal portachiavi, e vengono inviate solo al server che indichi.")
                         .font(Typography.caption)
                         .foregroundStyle(Theme.Color.textTertiary)
                         .multilineTextAlignment(.center)
                         .padding(.horizontal, 40)
-                        .padding(.top, 28)
-                        .padding(.bottom, 48)
+                        .padding(.top, 26)
+                        .padding(.bottom, 40)
                 }
+                // Toccando fuori dai campi la tastiera scende.
+                .contentShape(Rectangle())
+                .onTapGesture { focusedField = nil }
             }
             .scrollDismissesKeyboard(.interactively)
         }
+        .tint(Theme.Color.accent)
         .animation(Theme.Motion.control, value: errorMessage)
-        .onAppear { focusedField = .server }
+
     }
 
     private func submit() {
@@ -159,7 +166,8 @@ struct LoginView: View {
     }
 }
 
-/// Campo di testo con etichetta sopra, sfondo scuro e bordo sottile.
+/// Campo di testo con etichetta sopra e bordo sottile, che si accende quando
+/// il campo è attivo.
 private struct LoginField<Trailing: View>: View {
 
     let label: String
@@ -170,6 +178,8 @@ private struct LoginField<Trailing: View>: View {
     var submitLabel: SubmitLabel = .next
     var isSecure: Bool = false
     @ViewBuilder var trailing: () -> Trailing
+
+    @FocusState private var isFocused: Bool
 
     init(
         label: String,
@@ -192,9 +202,9 @@ private struct LoginField<Trailing: View>: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 7) {
             Text(label)
-                .font(Typography.cardTitle)
+                .font(.system(size: 13, weight: .bold))
                 .foregroundStyle(Theme.Color.textPrimary)
 
             HStack(spacing: 10) {
@@ -205,13 +215,15 @@ private struct LoginField<Trailing: View>: View {
                         TextField("", text: $text, prompt: promptText)
                     }
                 }
-                .font(Typography.rowTitle)
+                .font(.system(size: 15))
                 .foregroundStyle(Theme.Color.textPrimary)
+                .tint(Theme.Color.accent)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .textContentType(contentType)
                 .keyboardType(keyboard)
                 .submitLabel(submitLabel)
+                .focused($isFocused)
 
                 trailing()
             }
@@ -222,9 +234,13 @@ private struct LoginField<Trailing: View>: View {
                     .fill(Theme.Color.field)
                     .overlay(
                         RoundedRectangle(cornerRadius: 4)
-                            .strokeBorder(Color.white.opacity(0.15), lineWidth: 1)
+                            .strokeBorder(
+                                isFocused ? Theme.Color.textPrimary : Color.white.opacity(0.15),
+                                lineWidth: 1
+                            )
                     )
             )
+            .animation(Theme.Motion.control, value: isFocused)
         }
     }
 

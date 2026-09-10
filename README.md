@@ -69,6 +69,8 @@ Scripts/         build_ipa.sh
 - **Riproduzione** — coda riordinabile, shuffle, ripetizione, testi
   sincronizzati, controlli da schermata di blocco, riproduzione in background,
   AirPlay
+- **Ripresa** — chiudendo l'app la sessione viene registrata: al riavvio il
+  mini player riappare con lo stesso brano, in pausa, nel punto in cui era
 - **Offline** — scaricamento di album, playlist e preferiti, con copertine e
   dati salvati accanto ai file: senza server l'app parte lo stesso e mostra solo
   quello che è già sul telefono

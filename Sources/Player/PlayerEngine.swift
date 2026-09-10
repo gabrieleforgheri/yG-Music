@@ -42,8 +42,8 @@ enum SleepTimerOption: Identifiable, Hashable {
 }
 
 /// Da dove è partita la riproduzione: alimenta la riga "In riproduzione da…" del Now Playing.
-struct PlaybackContext: Equatable {
-    enum Kind: Equatable { case album, playlist, artist, search, radio, mix, liked, queue }
+struct PlaybackContext: Equatable, Codable {
+    enum Kind: Equatable, Codable { case album, playlist, artist, search, radio, mix, liked, queue }
 
     var kind: Kind
     var title: String
@@ -67,6 +67,17 @@ final class PlayerEngine: ObservableObject {
     @Published private(set) var context: PlaybackContext = .none
 
     @Published var shuffleEnabled: Bool = false { didSet { rebuildOrderForShuffle(wasEnabled: oldValue) } }
+
+    /// Imposta la modalità casuale senza toccare l'ordine della coda.
+    private var storedShuffle: Bool {
+        get { shuffleEnabled }
+        set {
+            guard newValue != shuffleEnabled else { return }
+            isRestoring = true
+            shuffleEnabled = newValue
+            isRestoring = false
+        }
+    }
     @Published var repeatMode: RepeatMode = .off
 
     /// Timer di spegnimento attivo, se impostato.
@@ -86,6 +97,10 @@ final class PlayerEngine: ObservableObject {
 
     /// Vero quando c'è qualcosa da mostrare nella mini player.
     var hasActiveTrack: Bool { currentSong != nil }
+
+    /// Vero mentre si sta riprendendo una sessione precedente: evita che il
+    /// ripristino venga scambiato per un ascolto e finisca nello storico.
+    private var isRestoring = false
 
     var progress: Double {
         guard duration > 0 else { return 0 }
@@ -183,6 +198,7 @@ final class PlayerEngine: ObservableObject {
         player.pause()
         isPlaying = false
         updateNowPlayingPlaybackState()
+        saveState()
     }
 
     func next() {
@@ -317,7 +333,7 @@ final class PlayerEngine: ObservableObject {
         loadCurrent(autoplay: autoplay)
     }
 
-    private func loadCurrent(autoplay: Bool) {
+    private func loadCurrent(autoplay: Bool, startAt seconds: Double = 0) {
         guard let song = currentSong else { return }
         // Se il brano è stato scaricato si legge da disco, altrimenti si trasmette dal server.
         guard let url = localFileResolver?(song.id)
@@ -339,6 +355,11 @@ final class PlayerEngine: ObservableObject {
                     if assetDuration.isFinite, assetDuration > 0 {
                         self.duration = assetDuration
                     }
+                    // Riprendendo una sessione ci si riposiziona appena il
+                    // brano è pronto: prima il salto verrebbe ignorato.
+                    if seconds > 1 {
+                        self.seek(to: seconds)
+                    }
                     self.updateNowPlayingInfo()
                 } else if item.status == .failed {
                     self.isBuffering = false
@@ -353,12 +374,17 @@ final class PlayerEngine: ObservableObject {
             player.play()
             isPlaying = true
         }
+        elapsed = seconds
         updateNowPlayingInfo()
-        notifyServerPlaybackStarted(song)
+        if !isRestoring {
+            notifyServerPlaybackStarted(song)
+        }
+        saveState()
     }
 
     private func rebuildOrderForShuffle(wasEnabled: Bool) {
-        guard shuffleEnabled != wasEnabled, !queue.isEmpty else { return }
+        // Durante il ripristino l'ordine salvato va tenuto com'è.
+        guard !isRestoring, shuffleEnabled != wasEnabled, !queue.isEmpty else { return }
         let playing = currentSong
 
         if shuffleEnabled {
@@ -381,6 +407,7 @@ final class PlayerEngine: ObservableObject {
                 guard let self, !self.isScrubbing else { return }
                 self.elapsed = time.seconds
                 self.maybeScrobble()
+                if self.isPlaying { self.saveState() }
             }
         }
 
@@ -423,6 +450,70 @@ final class PlayerEngine: ObservableObject {
     private func notifyServerPlaybackStarted(_ song: Song) {
         let client = self.client
         Task.detached { try? await client?.scrobble(songId: song.id, submission: false) }
+    }
+
+    // MARK: - Sessione salvata
+
+    /// Quanto basta per riaprire l'app dov'era: coda, brano, posizione e modalità.
+    private struct SavedSession: Codable {
+        var queue: [Song]
+        var index: Int
+        var elapsed: Double
+        var context: PlaybackContext
+        var shuffle: Bool
+        var repeatMode: Int
+    }
+
+    private static let sessionKey = "playbackSession"
+    /// Ultimo salvataggio: si scrive al più una volta ogni pochi secondi.
+    private var lastSaved = Date.distantPast
+
+    /// Registra lo stato corrente. Chiamata a ogni cambio di brano, in pausa,
+    /// e mentre si ascolta a intervalli radi.
+    func saveState(force: Bool = false) {
+        guard !queue.isEmpty, queue.indices.contains(currentIndex) else { return }
+        if !force, Date().timeIntervalSince(lastSaved) < 4 { return }
+        lastSaved = Date()
+
+        let session = SavedSession(
+            queue: queue,
+            index: currentIndex,
+            elapsed: elapsed,
+            context: context,
+            shuffle: shuffleEnabled,
+            repeatMode: repeatMode.rawValue
+        )
+        guard let data = try? JSONEncoder().encode(session) else { return }
+        UserDefaults.standard.set(data, forKey: Self.sessionKey)
+    }
+
+    /// Riprende la sessione precedente senza far partire l'audio: la barra in
+    /// basso riappare esattamente dov'era, e basta un tocco per continuare.
+    func restoreState() {
+        guard queue.isEmpty,
+              let data = UserDefaults.standard.data(forKey: Self.sessionKey),
+              let session = try? JSONDecoder().decode(SavedSession.self, from: data),
+              !session.queue.isEmpty,
+              session.queue.indices.contains(session.index)
+        else { return }
+
+        isRestoring = true
+        defer { isRestoring = false }
+
+        unshuffledQueue = session.queue
+        queue = session.queue
+        currentIndex = session.index
+        context = session.context
+        repeatMode = RepeatMode(rawValue: session.repeatMode) ?? .off
+        // Assegnato senza passare dal `didSet`, che rimescolerebbe la coda.
+        storedShuffle = session.shuffle
+
+        duration = Double(currentSong?.duration ?? 0)
+        loadCurrent(autoplay: false, startAt: session.elapsed)
+    }
+
+    func clearSavedState() {
+        UserDefaults.standard.removeObject(forKey: Self.sessionKey)
     }
 
     // MARK: - Sessione audio

@@ -74,7 +74,11 @@ final class AppSession: ObservableObject {
         phase = .signedIn
     }
 
+    /// Chiamata prima di chiudere la sessione, per ripulire quel che resta.
+    var onSignOut: (() -> Void)?
+
     func signOut() {
+        onSignOut?()
         CredentialStore.clear()
         client = nil
         username = ""
