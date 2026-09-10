@@ -91,6 +91,13 @@ struct Artist: Decodable, Identifiable, Hashable {
 
     var isStarred: Bool { starred != nil }
     var albums: [Album] { album ?? [] }
+
+    /// Indirizzo dell'immagine dell'artista fornito dal server.
+    /// Va preferito a `getCoverArt`, che per gli artisti può non avere la cache.
+    var imageURL: URL? {
+        guard let artistImageUrl, !artistImageUrl.isEmpty else { return nil }
+        return URL(string: artistImageUrl)
+    }
 }
 
 struct ArtistInfo: Decodable, Hashable {

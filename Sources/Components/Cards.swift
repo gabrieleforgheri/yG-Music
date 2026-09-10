@@ -6,19 +6,29 @@ struct ShelfCard: View {
     let coverArt: String?
     let title: String
     var subtitle: String?
+    var remoteURL: URL? = nil
+    /// Quando è un artista, la foto viene risolta dalla cache dedicata.
+    var artistId: String? = nil
     var size: CGFloat = Theme.Metric.shelfCard
     var isCircular: Bool = false
     var placeholderSymbol: String = "music.note"
 
     var body: some View {
         VStack(alignment: isCircular ? .center : .leading, spacing: 8) {
-            Artwork(
-                coverArt: coverArt,
-                size: size,
-                cornerRadius: Theme.Metric.artworkRadius,
-                isCircular: isCircular,
-                placeholderSymbol: placeholderSymbol
-            )
+            Group {
+                if let artistId {
+                    ArtistAvatar(artistId: artistId, size: size)
+                } else {
+                    Artwork(
+                        coverArt: coverArt,
+                        remoteURL: remoteURL,
+                        size: size,
+                        cornerRadius: Theme.Metric.artworkRadius,
+                        isCircular: isCircular,
+                        placeholderSymbol: placeholderSymbol
+                    )
+                }
+            }
             .shadow(color: .black.opacity(0.4), radius: 6, y: 3)
 
             VStack(alignment: isCircular ? .center : .leading, spacing: 2) {

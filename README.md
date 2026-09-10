@@ -62,6 +62,8 @@ Scripts/         build_ipa.sh
 - **Cerca** — ricerca a digitazione con risultato principale e filtri per tipo,
   generi da sfogliare, ricerche recenti
 - **La tua libreria** — filtri, ordinamento, lista o griglia, creazione playlist
+- **Playlist** — riordino dei brani, aggiunta per ricerca, ordinamento, nome e
+  descrizione, ricerca interna tirando giù la pagina
 - **Album, Artista, Playlist, Genere** — intestazioni con tinta presa dalla
   copertina, liste tracce, discografia, biografia, artisti simili
 - **Riproduzione** — coda riordinabile, shuffle, ripetizione, testi
@@ -94,6 +96,7 @@ dall'ambiente di lancio, e aprire direttamente una pagina:
 | `NAVIFY_TAB` | `home`, `search`, `library` |
 | `NAVIFY_ROUTE` | `album:<id>`, `artist:<id>`, `playlist:<id>`, `genre:<nome>`, `liked`, `settings` |
 | `NAVIFY_PLAY` | `<idAlbum>` oppure `<idAlbum>:full` |
+| `NAVIFY_QUEUE` | `1` per aprire subito la coda |
 
 Questi agganci sono racchiusi in `#if DEBUG` e non finiscono nella build
 Release: verificabile con `strings` sul binario impacchettato.

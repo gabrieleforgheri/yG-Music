@@ -29,10 +29,10 @@ enum Typography {
         }
     }
 
-    /// Titolo grande delle intestazioni album/playlist quando il nome è corto.
-    static let displayLarge = font(32, .black)
-    /// Titolo delle intestazioni di dettaglio.
-    static let display = font(26, .black)
+    /// Titolo grande della schermata di accesso.
+    static let displayLarge = font(30, .bold)
+    /// Titolo delle intestazioni di album e playlist: grassetto, non nero.
+    static let display = font(26, .bold)
     /// "Buonasera", titoli di pagina.
     static let title = font(24, .bold)
     /// Intestazione di una shelf ("Ascoltati di recente").

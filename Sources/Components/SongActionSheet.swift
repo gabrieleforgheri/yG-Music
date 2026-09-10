@@ -8,9 +8,13 @@ struct SongActionSheet: View {
     @EnvironmentObject private var player: PlayerEngine
     @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var session: AppSession
+    @EnvironmentObject private var navigator: Navigator
     @Environment(\.dismiss) private var dismiss
 
     let song: Song
+    /// Vero quando il menu è aperto dalla riproduzione a schermo intero:
+    /// per mostrare la pagina di destinazione va chiusa anche quella.
+    var opensOverNowPlaying: Bool = false
 
     @State private var isChoosingPlaylist = false
 
@@ -56,22 +60,19 @@ struct SongActionSheet: View {
                             startRadio()
                         }
 
-                        if let artistId = song.artistId, let artist = song.artist {
-                            NavigationLink {
-                                ArtistView(artistId: artistId, placeholderName: artist)
-                            } label: {
-                                ActionRowLabel(symbol: "person", title: "Vai all'artista")
+                        // Queste voci portano alla pagina vera, a schermo intero:
+                        // il menu si chiude e la destinazione viene aperta dalla
+                        // struttura principale, non dentro il foglio.
+                        if let artistId = song.artistId, let artist = song.artist, !artistId.isEmpty {
+                            ActionRow(symbol: "person", title: "Vai all'artista") {
+                                open(.artist(id: artistId, name: artist))
                             }
-                            .buttonStyle(.plain)
                         }
 
-                        if let albumId = song.albumId, let album = song.album {
-                            NavigationLink {
-                                AlbumView(albumId: albumId, placeholderTitle: album)
-                            } label: {
-                                ActionRowLabel(symbol: "square.stack", title: "Vai all'album")
+                        if let albumId = song.albumId, let album = song.album, !albumId.isEmpty {
+                            ActionRow(symbol: "square.stack", title: "Vai all'album") {
+                                open(.album(id: albumId, title: album))
                             }
-                            .buttonStyle(.plain)
                         }
 
                         ActionRow(symbol: "info.circle", title: "Mostra crediti") {
@@ -117,6 +118,11 @@ struct SongActionSheet: View {
         }
         .padding(.horizontal, Theme.Metric.screenPadding)
         .padding(.vertical, 16)
+    }
+
+    private func open(_ route: Route) {
+        dismiss()
+        navigator.open(route, closingNowPlaying: opensOverNowPlaying)
     }
 
     /// Coda costruita sui brani sonicamente simili a questo.

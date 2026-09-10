@@ -54,6 +54,7 @@ struct ArtistView: View {
                 title: name,
                 progress: min(1, max(0, (scrollOffset - headerHeight * 0.62) / 60)),
                 tint: tint,
+                showsBackdropCircle: true,
                 onBack: { dismiss() },
                 trailing: { EmptyView() }
             )
@@ -98,11 +99,11 @@ struct ArtistView: View {
         .frame(height: headerHeight)
     }
 
+    /// Solo l'immagine grande di `getArtistInfo2` è affidabile su Navidrome:
+    /// `artistImageUrl` e le varianti ridotte possono rispondere con un errore.
     private var photoURL: URL? {
-        if let raw = info?.largeImageUrl ?? artist?.artistImageUrl, let url = URL(string: raw) {
-            return url
-        }
-        return session.client?.coverArtURL(artist?.coverArt, size: 600)
+        guard let raw = info?.largeImageUrl ?? info?.mediumImageUrl else { return nil }
+        return URL(string: raw)
     }
 
     // MARK: Azioni
@@ -191,20 +192,13 @@ struct ArtistView: View {
 
                 let visible = isShowingAllTopSongs ? topSongs : Array(topSongs.prefix(5))
                 ForEach(Array(visible.enumerated()), id: \.element.id) { index, song in
-                    HStack(spacing: 12) {
-                        Text("\(index + 1)")
-                            .font(Typography.subtitle)
-                            .foregroundStyle(Theme.Color.textSecondary)
-                            .frame(width: 16)
-                            .monospacedDigit()
-
-                        SongRow(
-                            song: song,
-                            isCurrent: player.currentSong?.id == song.id,
-                            onTap: { player.play(songs: topSongs, startAt: index, context: context) },
-                            onMenu: { songMenuTarget = song }
-                        )
-                    }
+                    SongRow(
+                        song: song,
+                        style: .ranked(index + 1),
+                        isCurrent: player.currentSong?.id == song.id,
+                        onTap: { player.play(songs: topSongs, startAt: index, context: context) },
+                        onMenu: { songMenuTarget = song }
+                    )
                     .padding(.horizontal, Theme.Metric.screenPadding)
                 }
 
@@ -290,6 +284,7 @@ struct ArtistView: View {
                             coverArt: other.coverArt,
                             title: other.name,
                             subtitle: "Artista",
+                            artistId: other.id,
                             isCircular: true,
                             placeholderSymbol: "person.fill"
                         )

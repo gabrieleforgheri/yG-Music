@@ -1,15 +1,18 @@
 import SwiftUI
 
-/// Barra compatta sopra la tab bar: copertina, titolo, artista, cuore, play/pausa,
-/// e la sottile barra di avanzamento in basso.
+/// Barra compatta sopra la barra inferiore: copertina, titolo, artista,
+/// scelta del dispositivo, salvataggio e play/pausa, con il filo di
+/// avanzamento in basso. Il fondo prende la tinta della copertina.
 struct MiniPlayerBar: View {
 
+    @EnvironmentObject private var session: AppSession
     @EnvironmentObject private var player: PlayerEngine
     @EnvironmentObject private var library: LibraryStore
 
     var onTap: () -> Void
 
-    /// Trascinare verso l'alto apre il Now Playing, come nell'originale.
+    @State private var tint: Color = Theme.Color.surfaceHighlight
+    /// Trascinare verso l'alto apre la riproduzione a schermo intero.
     @State private var dragOffset: CGFloat = 0
 
     private var song: Song? { player.currentSong }
@@ -18,6 +21,7 @@ struct MiniPlayerBar: View {
         Group {
             if let song {
                 content(for: song)
+                    .task(id: song.id) { await refreshTint(for: song) }
             }
         }
     }
@@ -29,24 +33,29 @@ struct MiniPlayerBar: View {
 
                 VStack(alignment: .leading, spacing: 1) {
                     Text(song.title)
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(.system(size: 14, weight: .semibold))
                         .foregroundStyle(Theme.Color.textPrimary)
                         .lineLimit(1)
                     if let artist = song.artist, !artist.isEmpty {
                         Text(artist)
                             .font(.system(size: 12))
-                            .foregroundStyle(Theme.Color.textSecondary)
+                            .foregroundStyle(Theme.Color.textPrimary.opacity(0.7))
                             .lineLimit(1)
                     }
                 }
 
                 Spacer(minLength: 8)
 
+                // Uscita audio: il selettore è quello di sistema.
+                AirPlayRouteButton(tint: UIColor(Theme.Color.textPrimary))
+                    .frame(width: 30, height: 30)
+                    .accessibilityLabel("Scegli dispositivo di riproduzione")
+
                 Button {
                     library.toggleLike(song: song)
                 } label: {
-                    Image(systemName: library.isLiked(song) ? "heart.fill" : "heart")
-                        .font(.system(size: 19))
+                    Image(systemName: library.isLiked(song) ? "checkmark.circle.fill" : "plus.circle")
+                        .font(.system(size: 22))
                         .foregroundStyle(library.isLiked(song) ? Theme.Color.accent : Theme.Color.textPrimary)
                         .frame(width: 34, height: 34)
                         .contentShape(Rectangle())
@@ -69,7 +78,7 @@ struct MiniPlayerBar: View {
                                 .foregroundStyle(Theme.Color.textPrimary)
                         }
                     }
-                    .frame(width: 34, height: 34)
+                    .frame(width: 32, height: 32)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -78,10 +87,10 @@ struct MiniPlayerBar: View {
             .padding(.horizontal, 8)
             .frame(height: Theme.Metric.miniPlayerHeight)
 
-            // Avanzamento: filo bianco su traccia grigia, agli estremi rientrato di 8pt.
+            // Avanzamento: filo chiaro su traccia scura, rientrato agli estremi.
             GeometryReader { proxy in
                 ZStack(alignment: .leading) {
-                    Capsule().fill(Color.white.opacity(0.25))
+                    Capsule().fill(Color.black.opacity(0.35))
                     Capsule()
                         .fill(Theme.Color.textPrimary)
                         .frame(width: max(0, proxy.size.width * player.progress))
@@ -93,7 +102,11 @@ struct MiniPlayerBar: View {
         }
         .background(
             RoundedRectangle(cornerRadius: Theme.Metric.miniPlayerRadius, style: .continuous)
-                .fill(Theme.Color.surfaceHighlight)
+                .fill(tint)
+                .overlay(
+                    RoundedRectangle(cornerRadius: Theme.Metric.miniPlayerRadius, style: .continuous)
+                        .strokeBorder(Color.white.opacity(0.08), lineWidth: 1)
+                )
         )
         .contentShape(Rectangle())
         .onTapGesture(perform: onTap)
@@ -109,7 +122,39 @@ struct MiniPlayerBar: View {
                 }
         )
         .animation(Theme.Motion.control, value: dragOffset)
+        .animation(.easeInOut(duration: 0.4), value: tint)
         .accessibilityElement(children: .contain)
         .accessibilityHint("Tocca per aprire la schermata di riproduzione")
+    }
+
+    /// La barra si tinge del colore della copertina, scurito perché il testo
+    /// bianco resti leggibile.
+    private func refreshTint(for song: Song) async {
+        guard let client = session.client else { return }
+        var resolved = DominantColorCache.shared.cached(for: song.coverArt)
+        if resolved == nil {
+            resolved = await DominantColorCache.shared.resolve(
+                key: song.coverArt,
+                url: client.coverArtURL(song.coverArt, size: 120)
+            )
+        }
+        guard let resolved else {
+            tint = Theme.Color.surfaceHighlight
+            return
+        }
+        tint = Self.darkened(resolved)
+    }
+
+    /// Porta la tinta a una luminosità da barra: nell'originale il mini player
+    /// è più scuro dell'intestazione da cui prende il colore.
+    private static func darkened(_ color: Color) -> Color {
+        var hue: CGFloat = 0, saturation: CGFloat = 0, brightness: CGFloat = 0, alpha: CGFloat = 0
+        UIColor(color).getHue(&hue, saturation: &saturation, brightness: &brightness, alpha: &alpha)
+        return Color(UIColor(
+            hue: hue,
+            saturation: min(saturation, 0.75),
+            brightness: min(brightness * 0.52, 0.28),
+            alpha: 1
+        ))
     }
 }

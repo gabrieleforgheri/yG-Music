@@ -7,6 +7,10 @@ struct Artwork: View {
     @EnvironmentObject private var session: AppSession
 
     let coverArt: String?
+    /// Indirizzo diretto dell'immagine, usato quando non passa da `getCoverArt`.
+    /// Serve per le foto degli artisti: su Navidrome `getCoverArt` per gli artisti
+    /// può non avere la miniatura in cache, mentre `artistImageUrl` risponde sempre.
+    var remoteURL: URL? = nil
     var size: CGFloat
     var cornerRadius: CGFloat = Theme.Metric.artworkRadius
     /// Le foto degli artisti sono circolari, le copertine no.
@@ -20,7 +24,7 @@ struct Artwork: View {
             .fill(Theme.Color.artworkPlaceholder)
             .frame(width: size, height: size)
             .overlay {
-                if let url = session.client?.coverArtURL(coverArt, size: size) {
+                if let url = remoteURL ?? session.client?.coverArtURL(coverArt, size: size) {
                     AsyncImage(url: url, transaction: Transaction(animation: .easeOut(duration: 0.2))) { phase in
                         switch phase {
                         case .success(let image):

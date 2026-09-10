@@ -50,5 +50,10 @@ enum DebugAutoLogin {
         guard let id = parts.first else { return nil }
         return (id, parts.count > 1 && parts[1] == "full")
     }
+
+    /// Apre subito la coda sopra la riproduzione.
+    static var opensQueue: Bool {
+        ProcessInfo.processInfo.environment["NAVIFY_QUEUE"] == "1"
+    }
 }
 #endif

@@ -118,6 +118,7 @@ struct AllArtistsView: View {
                                 coverArt: artist.coverArt,
                                 title: artist.name,
                                 subtitle: albumCountText(artist),
+                                artistId: artist.id,
                                 isCircular: true,
                                 placeholderSymbol: "person.fill"
                             )

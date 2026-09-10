@@ -254,6 +254,7 @@ struct SearchView: View {
                                         coverArt: artist.coverArt,
                                         title: artist.name,
                                         subtitle: "Artista",
+                                        artistId: artist.id,
                                         isCircular: true,
                                         placeholderSymbol: "person.fill"
                                     )
@@ -419,13 +420,18 @@ struct TopResultCard: View {
     var body: some View {
         NavigationLink(value: route) {
             VStack(alignment: .leading, spacing: 12) {
-                Artwork(
-                    coverArt: coverArt,
-                    size: 92,
-                    cornerRadius: isArtist ? 46 : Theme.Metric.artworkRadius,
-                    isCircular: isArtist,
-                    placeholderSymbol: isArtist ? "person.fill" : "music.note"
-                )
+                Group {
+                    if case .artist(let artist) = result {
+                        ArtistAvatar(artistId: artist.id, size: 92)
+                    } else {
+                        Artwork(
+                            coverArt: coverArt,
+                            size: 92,
+                            cornerRadius: Theme.Metric.artworkRadius,
+                            placeholderSymbol: "music.note"
+                        )
+                    }
+                }
 
                 Text(title)
                     .font(.system(size: 22, weight: .bold))
@@ -492,17 +498,26 @@ struct ResultRow: View {
     let coverArt: String?
     let title: String
     let subtitle: String
+    var remoteURL: URL? = nil
+    var artistId: String? = nil
     var isCircular: Bool = false
     var placeholderSymbol: String = "music.note"
 
     var body: some View {
         HStack(spacing: 12) {
-            Artwork(
-                coverArt: coverArt,
-                size: Theme.Metric.rowArtwork,
-                isCircular: isCircular,
-                placeholderSymbol: placeholderSymbol
-            )
+            Group {
+                if let artistId {
+                    ArtistAvatar(artistId: artistId, size: Theme.Metric.rowArtwork)
+                } else {
+                    Artwork(
+                        coverArt: coverArt,
+                        remoteURL: remoteURL,
+                        size: Theme.Metric.rowArtwork,
+                        isCircular: isCircular,
+                        placeholderSymbol: placeholderSymbol
+                    )
+                }
+            }
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
                     .font(Typography.rowTitle)

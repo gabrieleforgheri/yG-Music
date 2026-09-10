@@ -36,11 +36,14 @@ final class DominantColorCache: ObservableObject {
         return color
     }
 
-    /// Media dei pixel della metà alta dell'immagine, riscalata a 24×24 per costare poco.
+    /// Colore dominante *vivo*: non la media dei pixel, che su copertine scure
+    /// restituisce sempre un grigio fangoso, ma il gruppo di tinte più presente
+    /// fra quelle sature. È l'approccio che dà il rosso acceso su copertine
+    /// come quella di "In Rainbows", dove la media darebbe marrone.
     nonisolated static func extract(from image: UIImage) -> Color? {
         guard let cgImage = image.cgImage else { return nil }
 
-        let side = 24
+        let side = 40
         var pixels = [UInt8](repeating: 0, count: side * side * 4)
         guard let context = CGContext(
             data: &pixels,
@@ -54,33 +57,68 @@ final class DominantColorCache: ObservableObject {
 
         context.draw(cgImage, in: CGRect(x: 0, y: 0, width: side, height: side))
 
-        var totalR = 0.0, totalG = 0.0, totalB = 0.0
-        var counted = 0.0
-        // Solo la metà superiore: è la parte che finisce sotto il gradiente.
-        for y in 0..<(side / 2) {
-            for x in 0..<side {
-                let offset = (y * side + x) * 4
-                let r = Double(pixels[offset]) / 255
-                let g = Double(pixels[offset + 1]) / 255
-                let b = Double(pixels[offset + 2]) / 255
-                // I pixel quasi neri o quasi bianchi non danno tinta: si scartano.
-                let maxComponent = max(r, g, b)
-                let minComponent = min(r, g, b)
-                guard maxComponent > 0.08, minComponent < 0.96 else { continue }
-                totalR += r; totalG += g; totalB += b; counted += 1
+        // I pixel vengono raggruppati per tonalità in 24 spicchi da 15°.
+        // Ogni spicchio accumula un punteggio che premia saturazione e luminosità:
+        // vince la tinta che colpisce l'occhio, non quella più diffusa.
+        let bucketCount = 24
+        var scores = [Double](repeating: 0, count: bucketCount)
+        var hueSums = [Double](repeating: 0, count: bucketCount)
+        var saturationSums = [Double](repeating: 0, count: bucketCount)
+        var brightnessSums = [Double](repeating: 0, count: bucketCount)
+        var weights = [Double](repeating: 0, count: bucketCount)
+        var greyCount = 0.0
+        var greyBrightness = 0.0
+
+        for index in stride(from: 0, to: pixels.count, by: 4) {
+            let red = Double(pixels[index]) / 255
+            let green = Double(pixels[index + 1]) / 255
+            let blue = Double(pixels[index + 2]) / 255
+
+            var hue: CGFloat = 0, saturation: CGFloat = 0, brightness: CGFloat = 0, alpha: CGFloat = 0
+            UIColor(red: red, green: green, blue: blue, alpha: 1)
+                .getHue(&hue, saturation: &saturation, brightness: &brightness, alpha: &alpha)
+
+            // Nero, bianco e grigi non danno tinta: si contano a parte.
+            guard saturation > 0.20, brightness > 0.15, brightness < 0.98 else {
+                greyCount += 1
+                greyBrightness += brightness
+                continue
             }
+
+            let bucket = min(bucketCount - 1, Int(hue * CGFloat(bucketCount)))
+            // Il peso cresce rapidamente con la saturazione: fra due tinte diffuse
+            // in egual misura vince quella più accesa, che è il criterio dell'originale.
+            let purity = Double(saturation)
+            let weight = purity * purity * purity * Double(min(brightness * 1.5, 1))
+            scores[bucket] += weight
+            hueSums[bucket] += Double(hue) * weight
+            saturationSums[bucket] += Double(saturation) * weight
+            brightnessSums[bucket] += Double(brightness) * weight
+            weights[bucket] += weight
         }
-        guard counted > 0 else { return nil }
 
-        var hue: CGFloat = 0, saturation: CGFloat = 0, brightness: CGFloat = 0, alpha: CGFloat = 0
-        UIColor(red: totalR / counted, green: totalG / counted, blue: totalB / counted, alpha: 1)
-            .getHue(&hue, saturation: &saturation, brightness: &brightness, alpha: &alpha)
+        guard let best = scores.indices.max(by: { scores[$0] < scores[$1] }),
+              weights[best] > 0,
+              // Se la copertina è praticamente in scala di grigi non si inventa una tinta.
+              scores[best] > greyCount * 0.02
+        else {
+            // Copertina senza colore: si usa un grigio della stessa luminosità.
+            guard greyCount > 0 else { return nil }
+            let level = min(max(greyBrightness / greyCount, 0.22), 0.42)
+            return Color(UIColor(white: level, alpha: 1))
+        }
 
-        // Vincoli scelti perché il testo bianco resti leggibile sopra il gradiente.
+        let weight = weights[best]
+        let hue = hueSums[best] / weight
+        let saturation = saturationSums[best] / weight
+        let brightness = brightnessSums[best] / weight
+
+        // Vincoli scelti perché il testo bianco resti leggibile sopra il gradiente,
+        // lasciando però passare tinte decise.
         let adjusted = UIColor(
             hue: hue,
-            saturation: min(max(saturation, 0.35), 0.72),
-            brightness: min(max(brightness, 0.28), 0.52),
+            saturation: min(max(saturation * 1.25, 0.62), 0.96),
+            brightness: min(max(brightness, 0.38), 0.56),
             alpha: 1
         )
         return Color(adjusted)

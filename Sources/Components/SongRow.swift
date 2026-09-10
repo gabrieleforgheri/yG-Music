@@ -1,53 +1,53 @@
 import SwiftUI
 
-/// Riga di un brano. Tre varianti a seconda del contesto, come nell'originale:
-/// nelle liste di album manca la copertina e compare il numero di traccia,
-/// altrove la copertina c'è e sotto il titolo si legge l'artista.
+/// Riga di un brano. Il contesto decide cosa compare a sinistra:
+/// nella lista tracce di un album non c'è nulla (né numero né copertina),
+/// nei "Popolari" di un artista c'è la posizione più la copertina,
+/// altrove la copertina.
 struct SongRow: View {
 
-    enum Style {
-        /// Lista tracce di un album: numero al posto della copertina.
-        case numbered(Int)
+    enum Style: Equatable {
+        /// Lista tracce di un album: solo titolo e artista, allineati al margine.
+        case plain
+        /// Popolari di un artista: numero di posizione e copertina.
+        case ranked(Int)
         /// Playlist, preferiti, risultati di ricerca: copertina a sinistra.
         case artwork
-        /// Coda di riproduzione: copertina più maniglia di riordino gestita dal contenitore.
+        /// Coda di riproduzione: copertina, e maniglia di riordino dal contenitore.
         case queue
     }
 
     @EnvironmentObject private var player: PlayerEngine
-    @EnvironmentObject private var library: LibraryStore
 
     let song: Song
     var style: Style = .artwork
-    /// Vero quando la riga rappresenta il brano in riproduzione: titolo verde.
+    /// Vero quando la riga è il brano in riproduzione: titolo verde e indicatore.
     var isCurrent: Bool = false
     var showsMenu: Bool = true
     var onTap: () -> Void
     var onMenu: (() -> Void)? = nil
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: style == .plain ? 0 : 12) {
             leading
 
             VStack(alignment: .leading, spacing: 2) {
-                Text(song.title)
-                    .font(Typography.rowTitle)
-                    .foregroundStyle(isCurrent ? Theme.Color.accent : Theme.Color.textPrimary)
-                    .lineLimit(1)
-
-                if case .numbered = style {
-                    if let artist = song.artist, !artist.isEmpty {
-                        Text(artist)
-                            .font(Typography.subtitle)
-                            .foregroundStyle(Theme.Color.textSecondary)
-                            .lineLimit(1)
+                HStack(spacing: 6) {
+                    // Nelle liste senza copertina l'indicatore va davanti al titolo,
+                    // come nell'originale.
+                    if isCurrent, player.isPlaying, style == .plain {
+                        PlayingIndicator()
                     }
-                } else {
-                    Text(secondaryLine)
-                        .font(Typography.subtitle)
-                        .foregroundStyle(Theme.Color.textSecondary)
+                    Text(song.title)
+                        .font(Typography.rowTitle)
+                        .foregroundStyle(isCurrent ? Theme.Color.accent : Theme.Color.textPrimary)
                         .lineLimit(1)
                 }
+
+                Text(secondaryLine)
+                    .font(Typography.subtitle)
+                    .foregroundStyle(Theme.Color.textSecondary)
+                    .lineLimit(1)
             }
 
             Spacer(minLength: 8)
@@ -66,7 +66,7 @@ struct SongRow: View {
                 .accessibilityLabel("Altre opzioni per \(song.title)")
             }
         }
-        .padding(.vertical, 6)
+        .padding(.vertical, style == .plain ? 8 : 6)
         .contentShape(Rectangle())
         .onTapGesture(perform: onTap)
     }
@@ -74,29 +74,32 @@ struct SongRow: View {
     @ViewBuilder
     private var leading: some View {
         switch style {
-        case .numbered(let number):
-            ZStack {
-                if isCurrent && player.isPlaying {
-                    PlayingIndicator()
-                } else {
-                    Text("\(number)")
-                        .font(Typography.rowTitle)
-                        .foregroundStyle(Theme.Color.textSecondary)
-                        .monospacedDigit()
-                }
+        case .plain:
+            EmptyView()
+        case .ranked(let position):
+            HStack(spacing: 12) {
+                Text("\(position)")
+                    .font(Typography.subtitle)
+                    .foregroundStyle(Theme.Color.textSecondary)
+                    .frame(width: 16, alignment: .center)
+                    .monospacedDigit()
+                Artwork(coverArt: song.coverArt, size: Theme.Metric.rowArtwork)
             }
-            .frame(width: 24)
         case .artwork, .queue:
             Artwork(coverArt: song.coverArt, size: Theme.Metric.rowArtwork)
         }
     }
 
-    /// Sotto il titolo: artista, e nelle liste miste anche l'album.
+    /// Sotto il titolo: l'artista, e nelle liste miste anche l'album.
     private var secondaryLine: String {
         let artist = song.artist ?? ""
-        if case .queue = style { return artist }
-        guard let album = song.album, !album.isEmpty, album != song.title else { return artist }
-        return artist.isEmpty ? album : "\(artist) • \(album)"
+        switch style {
+        case .plain, .queue:
+            return artist
+        case .ranked, .artwork:
+            guard let album = song.album, !album.isEmpty, album != song.title else { return artist }
+            return artist.isEmpty ? album : "\(artist) • \(album)"
+        }
     }
 }
 
@@ -113,7 +116,7 @@ struct PlayingIndicator: View {
                     .frame(width: 2.5, height: height(for: index))
             }
         }
-        .frame(width: 16, height: 14, alignment: .bottom)
+        .frame(width: 14, height: 14, alignment: .bottom)
         .onAppear {
             withAnimation(.easeInOut(duration: 0.55).repeatForever(autoreverses: true)) {
                 phase = 1

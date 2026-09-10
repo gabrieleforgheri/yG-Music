@@ -1,0 +1,28 @@
+import SwiftUI
+
+/// Ponte fra i fogli modali e gli stack di navigazione.
+///
+/// Un foglio ha una gerarchia propria: se ci spingi dentro una pagina, quella
+/// resta confinata nel foglio. Le voci "Vai all'artista" e "Vai all'album"
+/// devono invece portare alla pagina vera, a schermo intero: il foglio chiede
+/// qui la destinazione, si chiude, e la struttura principale la apre.
+@MainActor
+final class Navigator: ObservableObject {
+
+    /// Destinazione da aprire appena i fogli aperti si sono chiusi.
+    @Published var pendingRoute: Route?
+    /// Vero quando la richiesta arriva dalla riproduzione a schermo intero,
+    /// che va chiusa prima di poter mostrare la pagina.
+    @Published var shouldCloseNowPlaying = false
+
+    func open(_ route: Route, closingNowPlaying: Bool = false) {
+        shouldCloseNowPlaying = closingNowPlaying
+        pendingRoute = route
+    }
+
+    /// Consuma la destinazione in attesa.
+    func take() -> Route? {
+        defer { pendingRoute = nil }
+        return pendingRoute
+    }
+}

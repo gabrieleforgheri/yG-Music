@@ -1,8 +1,7 @@
 import SwiftUI
 
-/// Pagina di una playlist: copertina, nome, autore, riga di azioni e lista brani.
-/// Rispetto all'album cambiano la copertina (mosaico se il server non ne ha una)
-/// e la possibilità di rimuovere brani.
+/// Pagina di una playlist: copertina, nome, autore, riga di azioni,
+/// la fila di comandi (Aggiungi, Modifica, Ordina, Nome e dettagli) e i brani.
 struct PlaylistView: View {
 
     @EnvironmentObject private var session: AppSession
@@ -18,25 +17,57 @@ struct PlaylistView: View {
     @State private var tint: Color = Theme.Color.artworkPlaceholder
     @State private var scrollOffset: CGFloat = 0
     @State private var songMenuTarget: Song?
-    @State private var isRenaming = false
+
+    @State private var findText = ""
+    @State private var isFindRevealed = false
+
+    @State private var sort: PlaylistSort = .custom
+    @State private var isSortPresented = false
+    @State private var isEditPresented = false
+    @State private var isDetailsPresented = false
+    @State private var isAddPresented = false
     @State private var isConfirmingDelete = false
-    @State private var draftName = ""
-    @State private var searchText = ""
-    @State private var isSearchVisible = false
 
-    private let artworkSize: CGFloat = 200
+    private var artworkSize: CGFloat { min(260, UIScreen.main.bounds.width * 0.62) }
 
+    /// Ordinamenti offerti dal comando "Ordina".
+    enum PlaylistSort: String, CaseIterable, Identifiable {
+        case custom = "Ordine personalizzato"
+        case title = "Titolo"
+        case artist = "Artista"
+        case album = "Album"
+
+        var id: String { rawValue }
+    }
+
+    private var allTracks: [Song] { playlist?.tracks ?? [] }
+
+    /// Brani mostrati: ordinati come richiesto e filtrati dalla ricerca di pagina.
     private var tracks: [Song] {
-        let all = playlist?.tracks ?? []
-        guard !searchText.isEmpty else { return all }
-        return all.filter {
-            $0.title.localizedCaseInsensitiveContains(searchText)
-                || ($0.artist ?? "").localizedCaseInsensitiveContains(searchText)
+        var result = allTracks
+        switch sort {
+        case .custom:
+            break
+        case .title:
+            result.sort { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
+        case .artist:
+            result.sort { ($0.artist ?? "").localizedCaseInsensitiveCompare($1.artist ?? "") == .orderedAscending }
+        case .album:
+            result.sort { ($0.album ?? "").localizedCaseInsensitiveCompare($1.album ?? "") == .orderedAscending }
+        }
+        guard !findText.isEmpty else { return result }
+        return result.filter {
+            $0.title.localizedCaseInsensitiveContains(findText)
+                || ($0.artist ?? "").localizedCaseInsensitiveContains(findText)
         }
     }
 
     private var isPlayingThisPlaylist: Bool {
         player.isPlaying && player.context.kind == .playlist && player.context.id == playlistId
+    }
+
+    private var context: PlaybackContext {
+        PlaybackContext(kind: .playlist, title: playlist?.name ?? placeholderName, id: playlistId)
     }
 
     var body: some View {
@@ -45,69 +76,63 @@ struct PlaylistView: View {
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
+                    if isFindRevealed {
+                        FindOnPageField(text: $findText) { findText = "" }
+                    }
                     artworkHeader
                     titleBlock
                     actionRow
-
-                    if isSearchVisible {
-                        inlineSearchField
-                    }
-
+                    commandRow
                     trackList
                 }
                 .padding(.bottom, MainTabView.bottomContentInset)
                 .background(ScrollOffsetReader(offset: $scrollOffset))
             }
             .coordinateSpace(name: ScrollOffsetReader.space)
+            .onChange(of: scrollOffset) { _, offset in
+                let reveal = FindOnPageReveal.shouldReveal(
+                    isRevealed: isFindRevealed,
+                    scrollOffset: offset,
+                    hasText: !findText.isEmpty
+                )
+                if reveal != isFindRevealed {
+                    withAnimation(Theme.Motion.control) { isFindRevealed = reveal }
+                }
+            }
 
             CollapsingNavBar(
                 title: playlist?.name ?? placeholderName,
-                progress: min(1, max(0, (scrollOffset - artworkSize * 0.55) / 60)),
+                progress: min(1, max(0, (scrollOffset - artworkSize * 0.45) / 60)),
                 tint: tint,
                 onBack: { dismiss() },
-                trailing: {
-                    Menu {
-                        Button {
-                            draftName = playlist?.name ?? placeholderName
-                            isRenaming = true
-                        } label: {
-                            Label("Rinomina", systemImage: "pencil")
-                        }
-                        Button {
-                            withAnimation(Theme.Motion.control) { isSearchVisible.toggle() }
-                        } label: {
-                            Label("Cerca nella playlist", systemImage: "magnifyingglass")
-                        }
-                        Button(role: .destructive) {
-                            isConfirmingDelete = true
-                        } label: {
-                            Label("Elimina playlist", systemImage: "trash")
-                        }
-                    } label: {
-                        Image(systemName: "ellipsis")
-                            .font(.system(size: 18))
-                            .foregroundStyle(Theme.Color.textPrimary)
-                            .frame(width: 44, height: 44)
-                            .contentShape(Rectangle())
-                    }
-                    .accessibilityLabel("Altre opzioni per la playlist")
-                }
+                trailing: { menu }
             )
         }
         .toolbar(.hidden, for: .navigationBar)
         .task { await load() }
         .sheet(item: $songMenuTarget) { SongActionSheet(song: $0) }
-        .alert("Rinomina playlist", isPresented: $isRenaming) {
-            TextField("Nome", text: $draftName)
-            Button("Annulla", role: .cancel) {}
-            Button("Salva") {
-                let name = draftName.trimmingCharacters(in: .whitespaces)
-                guard !name.isEmpty else { return }
-                Task {
-                    await library.renamePlaylist(playlistId, to: name)
-                    await load()
-                }
+        .sheet(isPresented: $isDetailsPresented) {
+            PlaylistDetailsSheet(
+                playlistId: playlistId,
+                name: playlist?.name ?? placeholderName,
+                comment: playlist?.comment ?? ""
+            ) { await load() }
+        }
+        .sheet(isPresented: $isAddPresented) {
+            AddSongsSheet(playlistId: playlistId) { await load() }
+        }
+        .fullScreenCover(isPresented: $isEditPresented) {
+            PlaylistEditView(
+                playlistId: playlistId,
+                name: playlist?.name ?? placeholderName,
+                tracks: allTracks
+            ) { await load() }
+        }
+        .confirmationDialog("Ordina per", isPresented: $isSortPresented, titleVisibility: .visible) {
+            ForEach(PlaylistSort.allCases) { option in
+                Button(option.rawValue) { sort = option }
             }
+            Button("Annulla", role: .cancel) {}
         }
         .alert("Eliminare la playlist?", isPresented: $isConfirmingDelete) {
             Button("Annulla", role: .cancel) {}
@@ -122,6 +147,30 @@ struct PlaylistView: View {
         }
     }
 
+    private var menu: some View {
+        Menu {
+            Button { isAddPresented = true } label: {
+                Label("Aggiungi brani", systemImage: "plus")
+            }
+            Button { isEditPresented = true } label: {
+                Label("Modifica", systemImage: "line.3.horizontal")
+            }
+            Button { isDetailsPresented = true } label: {
+                Label("Nome e dettagli", systemImage: "pencil")
+            }
+            Button(role: .destructive) { isConfirmingDelete = true } label: {
+                Label("Elimina playlist", systemImage: "trash")
+            }
+        } label: {
+            Image(systemName: "ellipsis")
+                .font(.system(size: 18))
+                .foregroundStyle(Theme.Color.textPrimary)
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .accessibilityLabel("Altre opzioni per la playlist")
+    }
+
     // MARK: Intestazione
 
     private var artworkHeader: some View {
@@ -132,15 +181,15 @@ struct PlaylistView: View {
             if playlist?.coverArt != nil {
                 Artwork(coverArt: playlist?.coverArt, size: size)
             } else {
-                PlaylistMosaic(songs: playlist?.tracks ?? [], size: size)
+                PlaylistMosaic(songs: allTracks, size: size)
             }
         }
         .shadow(color: .black.opacity(0.5), radius: 18, y: 10)
         .opacity(1 - shrink)
         .frame(maxWidth: .infinity)
         .frame(height: artworkSize)
-        .padding(.top, 96)
-        .padding(.bottom, 18)
+        .padding(.top, 10)
+        .padding(.bottom, 20)
     }
 
     private var titleBlock: some View {
@@ -175,49 +224,38 @@ struct PlaylistView: View {
 
     private var metadataLine: String {
         var parts: [String] = []
-        let count = playlist?.songCount ?? 0
+        let count = playlist?.songCount ?? allTracks.count
         parts.append(count == 1 ? "1 brano" : "\(count) brani")
         if let duration = playlist?.duration, duration > 0 {
             parts.append(AlbumView.formatTotalDuration(duration))
         }
-        return parts.joined(separator: ", ")
+        return parts.joined(separator: " • ")
     }
 
     // MARK: Azioni
 
     private var actionRow: some View {
         HStack(spacing: 20) {
-            Button {
-                withAnimation(Theme.Motion.control) { isSearchVisible.toggle() }
-            } label: {
-                Image(systemName: "magnifyingglass")
-                    .font(.system(size: 22))
-                    .foregroundStyle(Theme.Color.textSecondary)
-            }
-            .buttonStyle(PressableButtonStyle())
-            .accessibilityLabel("Cerca nella playlist")
-
             DownloadButton(state: downloads.state(forCollection: playlistId)) {
-                downloads.toggle(collectionId: playlistId, songs: playlist?.tracks ?? [])
+                downloads.toggle(collectionId: playlistId, songs: allTracks)
             }
 
             Button {
-                draftName = playlist?.name ?? placeholderName
-                isRenaming = true
+                isDetailsPresented = true
             } label: {
                 Image(systemName: "pencil")
                     .font(.system(size: 20))
                     .foregroundStyle(Theme.Color.textSecondary)
             }
             .buttonStyle(PressableButtonStyle())
-            .accessibilityLabel("Rinomina la playlist")
+            .accessibilityLabel("Nome e dettagli")
 
             Spacer()
 
             Button {
                 player.shuffleEnabled.toggle()
-                if player.shuffleEnabled, !tracks.isEmpty {
-                    player.playShuffled(songs: tracks, context: context)
+                if player.shuffleEnabled, !allTracks.isEmpty {
+                    player.playShuffled(songs: allTracks, context: context)
                 }
             } label: {
                 Image(systemName: "shuffle")
@@ -239,37 +277,18 @@ struct PlaylistView: View {
         .padding(.bottom, 16)
     }
 
-    private var context: PlaybackContext {
-        PlaybackContext(kind: .playlist, title: playlist?.name ?? placeholderName, id: playlistId)
-    }
-
-    private var inlineSearchField: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "magnifyingglass")
-                .font(.system(size: 15))
-                .foregroundStyle(Theme.Color.textSecondary)
-            TextField(
-                "",
-                text: $searchText,
-                prompt: Text("Cerca nella playlist").foregroundStyle(Theme.Color.textSecondary)
-            )
-            .font(Typography.subtitle)
-            .foregroundStyle(Theme.Color.textPrimary)
-            .autocorrectionDisabled()
-            if !searchText.isEmpty {
-                Button { searchText = "" } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .foregroundStyle(Theme.Color.textSecondary)
-                }
-                .accessibilityLabel("Cancella")
+    /// La fila di pillole sotto i comandi principali, come nell'originale.
+    private var commandRow: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                CommandChip(symbol: "plus", title: "Aggiungi") { isAddPresented = true }
+                CommandChip(symbol: "line.3.horizontal", title: "Modifica") { isEditPresented = true }
+                CommandChip(symbol: "arrow.up.arrow.down", title: "Ordina") { isSortPresented = true }
+                CommandChip(symbol: "pencil", title: "Nome e dettagli") { isDetailsPresented = true }
             }
+            .padding(.horizontal, Theme.Metric.screenPadding)
         }
-        .padding(.horizontal, 12)
-        .frame(height: 40)
-        .background(RoundedRectangle(cornerRadius: 4).fill(Theme.Color.field))
-        .padding(.horizontal, Theme.Metric.screenPadding)
-        .padding(.bottom, 12)
-        .transition(.opacity.combined(with: .move(edge: .top)))
+        .padding(.bottom, 16)
     }
 
     // MARK: Brani
@@ -286,7 +305,7 @@ struct PlaylistView: View {
                 .padding(.horizontal, Theme.Metric.screenPadding)
                 .contextMenu {
                     Button(role: .destructive) {
-                        Task { await remove(at: index) }
+                        Task { await remove(song) }
                     } label: {
                         Label("Rimuovi da questa playlist", systemImage: "minus.circle")
                     }
@@ -295,19 +314,21 @@ struct PlaylistView: View {
 
             if tracks.isEmpty {
                 EmptyStateView(
-                    symbol: searchText.isEmpty ? "music.note.list" : "magnifyingglass",
-                    title: searchText.isEmpty ? "Questa playlist è vuota" : "Nessun brano trovato",
-                    message: searchText.isEmpty
-                        ? "Aggiungi brani dal menu dei tre puntini."
-                        : nil
+                    symbol: findText.isEmpty ? "music.note.list" : "magnifyingglass",
+                    title: findText.isEmpty ? "Questa playlist è vuota" : "Nessun brano trovato",
+                    message: findText.isEmpty ? "Tocca Aggiungi per riempirla." : nil
                 )
                 .padding(.top, 50)
             }
         }
     }
 
-    private func remove(at index: Int) async {
-        guard let client = session.client, searchText.isEmpty else { return }
+    /// Rimuove il brano usando la sua posizione reale nella playlist,
+    /// non quella nella lista ordinata o filtrata che si sta guardando.
+    private func remove(_ song: Song) async {
+        guard let client = session.client,
+              let index = allTracks.firstIndex(where: { $0.id == song.id })
+        else { return }
         try? await client.removeFromPlaylist(playlistId, indices: [index])
         await load()
     }
@@ -317,10 +338,10 @@ struct PlaylistView: View {
     private func load() async {
         guard let client = session.client else { return }
         playlist = try? await client.playlist(id: playlistId)
-        downloads.restoreState(forCollection: playlistId, songs: playlist?.tracks ?? [])
+        downloads.restoreState(forCollection: playlistId, songs: allTracks)
 
         // La tinta viene dalla copertina della playlist o, in mancanza, dal primo brano.
-        let key = playlist?.coverArt ?? playlist?.tracks.first?.coverArt
+        let key = playlist?.coverArt ?? allTracks.first?.coverArt
         if let cached = DominantColorCache.shared.cached(for: key) {
             tint = cached
         } else if let resolved = await DominantColorCache.shared.resolve(
@@ -329,6 +350,30 @@ struct PlaylistView: View {
         ) {
             tint = resolved
         }
+    }
+}
+
+/// Pillola con icona e testo della fila di comandi della playlist.
+struct CommandChip: View {
+
+    let symbol: String
+    let title: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 6) {
+                Image(systemName: symbol)
+                    .font(.system(size: 13, weight: .semibold))
+                Text(title)
+                    .font(Typography.button)
+            }
+            .foregroundStyle(Theme.Color.textPrimary)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 9)
+            .background(Capsule().fill(Theme.Color.surfaceHighlight))
+        }
+        .buttonStyle(PressableButtonStyle(scale: 0.96))
     }
 }
 

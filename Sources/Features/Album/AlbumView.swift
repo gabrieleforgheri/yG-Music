@@ -15,20 +15,30 @@ struct AlbumView: View {
 
     @State private var album: Album?
     @State private var moreByArtist: [Album] = []
-    /// Copertina dell'artista, per il piccolo tondo accanto al nome.
-    @State private var artistCoverArt: String?
     @State private var tint: Color = Theme.Color.artworkPlaceholder
     @State private var scrollOffset: CGFloat = 0
     @State private var songMenuTarget: Song?
     @State private var isSheetPresented = false
     @State private var errorMessage: String?
+    @State private var findText = ""
+    @State private var isFindRevealed = false
 
-    /// Dimensione della copertina a riposo, prima che lo scorrimento la riduca.
-    private let artworkSize: CGFloat = 200
+    /// Lato della copertina a riposo. Nell'originale occupa circa il 62% della
+    /// larghezza dello schermo e parte subito sotto la barra di stato.
+    private var artworkSize: CGFloat { min(260, UIScreen.main.bounds.width * 0.62) }
 
-    private var tracks: [Song] { album?.tracks ?? [] }
+    private var allTracks: [Song] { album?.tracks ?? [] }
+
+    /// Le tracce mostrate, filtrate dalla ricerca interna alla pagina.
+    private var tracks: [Song] {
+        guard !findText.isEmpty else { return allTracks }
+        return allTracks.filter {
+            $0.title.localizedCaseInsensitiveContains(findText)
+                || ($0.artist ?? "").localizedCaseInsensitiveContains(findText)
+        }
+    }
     private var isCurrentAlbumPlaying: Bool {
-        player.isPlaying && tracks.contains { $0.id == player.currentSong?.id }
+        player.isPlaying && allTracks.contains { $0.id == player.currentSong?.id }
     }
 
     var body: some View {
@@ -37,6 +47,9 @@ struct AlbumView: View {
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
+                    if isFindRevealed {
+                        FindOnPageField(text: $findText) { findText = "" }
+                    }
                     artworkHeader
                     titleBlock
                     actionRow
@@ -47,6 +60,17 @@ struct AlbumView: View {
                 .background(ScrollOffsetReader(offset: $scrollOffset))
             }
             .coordinateSpace(name: ScrollOffsetReader.space)
+            // Tirando giù la pagina compare la barra di ricerca, come nell'originale.
+            .onChange(of: scrollOffset) { _, offset in
+                let reveal = FindOnPageReveal.shouldReveal(
+                    isRevealed: isFindRevealed,
+                    scrollOffset: offset,
+                    hasText: !findText.isEmpty
+                )
+                if reveal != isFindRevealed {
+                    withAnimation(Theme.Motion.control) { isFindRevealed = reveal }
+                }
+            }
 
             CollapsingNavBar(
                 title: album?.name ?? placeholderTitle,
@@ -79,7 +103,7 @@ struct AlbumView: View {
 
     /// Quanto è avanzata la transizione della barra: 0 trasparente, 1 opaca col titolo.
     private var navBarProgress: CGFloat {
-        min(1, max(0, (scrollOffset - artworkSize * 0.55) / 60))
+        min(1, max(0, (scrollOffset - artworkSize * 0.45) / 60))
     }
 
     // MARK: Intestazione
@@ -94,8 +118,8 @@ struct AlbumView: View {
             .opacity(1 - shrink)
             .frame(maxWidth: .infinity)
             .frame(height: artworkSize)
-            .padding(.top, 96)
-            .padding(.bottom, 18)
+            .padding(.top, 10)
+            .padding(.bottom, 20)
     }
 
     private var titleBlock: some View {
@@ -109,12 +133,7 @@ struct AlbumView: View {
             if let artist = album?.artist {
                 NavigationLink(value: Route.artist(id: album?.artistId ?? "", name: artist)) {
                     HStack(spacing: 8) {
-                        Artwork(
-                            coverArt: artistCoverArt,
-                            size: 24,
-                            isCircular: true,
-                            placeholderSymbol: "person.fill"
-                        )
+                        ArtistAvatar(artistId: album?.artistId, size: 24)
                         Text(artist)
                             .font(.system(size: 14, weight: .bold))
                             .foregroundStyle(Theme.Color.textPrimary)
@@ -133,16 +152,11 @@ struct AlbumView: View {
         .padding(.bottom, 14)
     }
 
+    /// "Album • 2007". Il server non espone la data di uscita completa
+    /// (`releaseDate` arriva vuoto), quindi si mostra l'anno.
     private var metadataLine: String {
-        var parts: [String] = ["Album"]
-        if let year = album?.year, year > 0 { parts.append("\(year)") }
-        if let count = album?.songCount, count > 0 {
-            parts.append(count == 1 ? "1 brano" : "\(count) brani")
-        }
-        if let duration = album?.duration, duration > 0 {
-            parts.append(Self.formatTotalDuration(duration))
-        }
-        return parts.joined(separator: " • ")
+        guard let year = album?.year, year > 0 else { return "Album" }
+        return "Album • \(year)"
     }
 
     // MARK: Riga di azioni
@@ -160,7 +174,7 @@ struct AlbumView: View {
             .accessibilityLabel(isSaved ? "Rimuovi dalla libreria" : "Salva nella libreria")
 
             DownloadButton(state: downloads.state(forCollection: albumId)) {
-                downloads.toggle(collectionId: albumId, songs: tracks)
+                downloads.toggle(collectionId: albumId, songs: allTracks)
             }
 
             Button {
@@ -177,8 +191,8 @@ struct AlbumView: View {
 
             Button {
                 player.shuffleEnabled.toggle()
-                if player.shuffleEnabled, !tracks.isEmpty, player.currentSong == nil {
-                    player.playShuffled(songs: tracks, context: context)
+                if player.shuffleEnabled, !allTracks.isEmpty, player.currentSong == nil {
+                    player.playShuffled(songs: allTracks, context: context)
                 }
             } label: {
                 Image(systemName: "shuffle")
@@ -191,10 +205,10 @@ struct AlbumView: View {
             PrimaryPlayButton(isPlaying: isCurrentAlbumPlaying) {
                 if isCurrentAlbumPlaying {
                     player.pause()
-                } else if tracks.contains(where: { $0.id == player.currentSong?.id }) {
+                } else if allTracks.contains(where: { $0.id == player.currentSong?.id }) {
                     player.resume()
                 } else {
-                    player.play(songs: tracks, startAt: 0, context: context)
+                    player.play(songs: allTracks, startAt: 0, context: context)
                 }
             }
         }
@@ -218,7 +232,7 @@ struct AlbumView: View {
             ForEach(Array(tracks.enumerated()), id: \.element.id) { index, song in
                 SongRow(
                     song: song,
-                    style: .numbered(song.track ?? index + 1),
+                    style: .plain,
                     isCurrent: player.currentSong?.id == song.id,
                     onTap: { player.play(songs: tracks, startAt: index, context: context) },
                     onMenu: { songMenuTarget = song }
@@ -227,10 +241,19 @@ struct AlbumView: View {
             }
 
             if tracks.isEmpty {
-                ProgressView()
-                    .tint(Theme.Color.textSecondary)
-                    .frame(maxWidth: .infinity)
+                if !findText.isEmpty {
+                    EmptyStateView(
+                        symbol: "magnifyingglass",
+                        title: "Nessun brano trovato",
+                        message: "Nessuna traccia di questo album corrisponde a \"\(findText)\"."
+                    )
                     .padding(.vertical, 40)
+                } else {
+                    ProgressView()
+                        .tint(Theme.Color.textSecondary)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 40)
+                }
             }
         }
     }
@@ -273,23 +296,31 @@ struct AlbumView: View {
         do {
             let loaded = try await client.album(id: albumId)
             album = loaded
+            downloads.restoreState(forCollection: albumId, songs: loaded.tracks)
 
-            // La tinta dell'intestazione arriva dalla copertina appena disponibile.
-            if let cached = DominantColorCache.shared.cached(for: loaded.coverArt) {
-                tint = cached
-            } else if let resolved = await DominantColorCache.shared.resolve(
-                key: loaded.coverArt,
-                url: client.coverArtURL(loaded.coverArt, size: 120)
-            ) {
+            // Tinta dell'intestazione e dati dell'artista viaggiano in parallelo:
+            // in sequenza l'avatar comparirebbe con secondi di ritardo.
+            async let tintTask: Color? = {
+                if let cached = await DominantColorCache.shared.cached(for: loaded.coverArt) {
+                    return cached
+                }
+                return await DominantColorCache.shared.resolve(
+                    key: loaded.coverArt,
+                    url: client.coverArtURL(loaded.coverArt, size: 160)
+                )
+            }()
+
+            async let artistTask: Artist? = {
+                guard let artistId = loaded.artistId, !artistId.isEmpty else { return nil }
+                return try? await client.artist(id: artistId)
+            }()
+
+            if let resolved = await tintTask {
                 tint = resolved
             }
 
-            downloads.restoreState(forCollection: albumId, songs: loaded.tracks)
-
-            if let artistId = loaded.artistId, !artistId.isEmpty {
-                let artist = try? await client.artist(id: artistId)
-                artistCoverArt = artist?.coverArt
-                moreByArtist = (artist?.albums ?? [])
+            if let artist = await artistTask {
+                moreByArtist = artist.albums
                     .filter { $0.id != albumId }
                     .sorted { ($0.year ?? 0) > ($1.year ?? 0) }
                     .prefix(10)
@@ -326,6 +357,9 @@ struct CollapsingNavBar<Trailing: View>: View {
     /// Da 0 (trasparente) a 1 (fondo pieno con titolo).
     let progress: CGFloat
     var tint: Color = Theme.Color.base
+    /// Il cerchio scuro dietro la freccia serve solo dove sotto c'è una foto,
+    /// come nella pagina dell'artista.
+    var showsBackdropCircle: Bool = false
     var onBack: () -> Void
     @ViewBuilder var trailing: () -> Trailing
 
@@ -338,7 +372,7 @@ struct CollapsingNavBar<Trailing: View>: View {
                     .frame(width: 44, height: 44)
                     .background(
                         Circle()
-                            .fill(Color.black.opacity(0.28 * (1 - progress)))
+                            .fill(Color.black.opacity(showsBackdropCircle ? 0.28 * (1 - progress) : 0))
                             .frame(width: 32, height: 32)
                     )
                     .contentShape(Rectangle())
@@ -371,6 +405,7 @@ struct AlbumActionSheet: View {
     @EnvironmentObject private var player: PlayerEngine
     @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var downloads: DownloadManager
+    @EnvironmentObject private var navigator: Navigator
     @Environment(\.dismiss) private var dismiss
 
     let album: Album
@@ -423,12 +458,10 @@ struct AlbumActionSheet: View {
                         }
 
                         if let artistId = album.artistId, let artist = album.artist, !artistId.isEmpty {
-                            NavigationLink {
-                                ArtistView(artistId: artistId, placeholderName: artist)
-                            } label: {
-                                ActionRowLabel(symbol: "person", title: "Vai all'artista")
+                            ActionRow(symbol: "person", title: "Vai all'artista") {
+                                dismiss()
+                                navigator.open(.artist(id: artistId, name: artist))
                             }
-                            .buttonStyle(.plain)
                         }
                     }
                     .padding(.bottom, 32)

@@ -207,12 +207,18 @@ struct LibraryView: View {
             ForEach(entries) { entry in
                 NavigationLink(value: entry.route) {
                     VStack(alignment: entry.isCircular ? .center : .leading, spacing: 8) {
-                        Artwork(
-                            coverArt: entry.coverArt,
-                            size: gridItemSize,
-                            isCircular: entry.isCircular,
-                            placeholderSymbol: entry.placeholderSymbol
-                        )
+                        Group {
+                            if let artistId = entry.artistId {
+                                ArtistAvatar(artistId: artistId, size: gridItemSize)
+                            } else {
+                                Artwork(
+                                    coverArt: entry.coverArt,
+                                    size: gridItemSize,
+                                    isCircular: entry.isCircular,
+                                    placeholderSymbol: entry.placeholderSymbol
+                                )
+                            }
+                        }
                         Text(entry.title)
                             .font(Typography.cardTitle)
                             .foregroundStyle(Theme.Color.textPrimary)
@@ -271,6 +277,7 @@ struct LibraryView: View {
                     title: $0.name,
                     subtitle: "Artista",
                     coverArt: $0.coverArt,
+                    artistId: $0.id,
                     isCircular: true,
                     placeholderSymbol: "person.fill",
                     sortKey: $0.name,
@@ -338,6 +345,8 @@ struct LibraryEntry: Identifiable {
     let title: String
     let subtitle: String
     let coverArt: String?
+    /// Presente per gli artisti: la foto viene risolta dalla cache dedicata.
+    var artistId: String? = nil
     let isCircular: Bool
     let placeholderSymbol: String
     let sortKey: String
@@ -351,12 +360,18 @@ struct LibraryRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            Artwork(
-                coverArt: entry.coverArt,
-                size: 56,
-                isCircular: entry.isCircular,
-                placeholderSymbol: entry.placeholderSymbol
-            )
+            Group {
+                if let artistId = entry.artistId {
+                    ArtistAvatar(artistId: artistId, size: 56)
+                } else {
+                    Artwork(
+                        coverArt: entry.coverArt,
+                        size: 56,
+                        isCircular: entry.isCircular,
+                        placeholderSymbol: entry.placeholderSymbol
+                    )
+                }
+            }
             VStack(alignment: .leading, spacing: 3) {
                 Text(entry.title)
                     .font(Typography.rowTitle)

@@ -134,6 +134,7 @@ struct HomeView: View {
                                 coverArt: artist.coverArt,
                                 title: artist.name,
                                 subtitle: "Artista",
+                                artistId: artist.id,
                                 isCircular: true,
                                 placeholderSymbol: "person.fill"
                             )

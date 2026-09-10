@@ -70,9 +70,19 @@ struct NowPlayingView: View {
         .gesture(dismissGesture)
         .animation(Theme.Motion.sheet, value: dragOffset)
         .task(id: song?.id) { await refreshForCurrentSong() }
+        #if DEBUG
+        .onAppear {
+            if DebugAutoLogin.opensQueue {
+                Task {
+                    try? await Task.sleep(for: .milliseconds(700))
+                    isQueuePresented = true
+                }
+            }
+        }
+        #endif
         .sheet(isPresented: $isQueuePresented) { QueueView() }
         .sheet(isPresented: $isMenuPresented) {
-            if let song { SongActionSheet(song: song) }
+            if let song { SongActionSheet(song: song, opensOverNowPlaying: true) }
         }
         .sheet(isPresented: $isLyricsPresented) {
             if let song, let lyrics { LyricsView(song: song, lyric: lyrics, tint: tint) }

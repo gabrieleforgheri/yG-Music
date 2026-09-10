@@ -304,8 +304,32 @@ final class SubsonicClient: @unchecked Sendable {
         )
     }
 
-    func renamePlaylist(_ playlistId: String, to name: String) async throws {
-        _ = try await request("updatePlaylist", parameters: ["playlistId": playlistId, "name": name], as: EmptyPayload.self)
+    /// Riordina i brani di una playlist.
+    ///
+    /// Subsonic non ha un comando di riordino: `updatePlaylist` sa solo togliere
+    /// per posizione e aggiungere in fondo. Si sfrutta il fatto che il server
+    /// applica prima le rimozioni e poi le aggiunte, quindi togliendo tutto e
+    /// riaggiungendo nell'ordine voluto la playlist finisce come si desidera.
+    func reorderPlaylist(_ playlistId: String, songIds: [String], previousCount: Int) async throws {
+        guard previousCount > 0 else {
+            try await addToPlaylist(playlistId, songIds: songIds)
+            return
+        }
+        _ = try await requestRepeating(
+            "updatePlaylist",
+            parameters: ["playlistId": playlistId],
+            repeatedGroups: [
+                ("songIndexToRemove", (0..<previousCount).map(String.init)),
+                ("songIdToAdd", songIds)
+            ],
+            as: EmptyPayload.self
+        )
+    }
+
+    func renamePlaylist(_ playlistId: String, to name: String, comment: String? = nil) async throws {
+        var parameters = ["playlistId": playlistId, "name": name]
+        if let comment { parameters["comment"] = comment }
+        _ = try await request("updatePlaylist", parameters: parameters, as: EmptyPayload.self)
     }
 
     func deletePlaylist(_ playlistId: String) async throws {
@@ -387,21 +411,67 @@ final class SubsonicClient: @unchecked Sendable {
         repeated: (name: String, values: [String]),
         as type: P.Type
     ) async throws -> P {
+        try await requestRepeating(
+            endpoint,
+            parameters: parameters,
+            repeatedGroups: [repeated],
+            as: type
+        )
+    }
+
+    /// Variante con più parametri ripetuti, nell'ordine in cui vanno inviati.
+    private func requestRepeating<P: Decodable>(
+        _ endpoint: String,
+        parameters: [String: String],
+        repeatedGroups: [(name: String, values: [String])],
+        as type: P.Type
+    ) async throws -> P {
         var components = URLComponents(
             url: credentials.baseURL.appendingPathComponent("rest/\(endpoint).view"),
             resolvingAgainstBaseURL: false
         )
         var items = authParameters()
         items.append(contentsOf: parameters.map { URLQueryItem(name: $0.key, value: $0.value) })
-        items.append(contentsOf: repeated.values.map { URLQueryItem(name: repeated.name, value: $0) })
+        for group in repeatedGroups {
+            items.append(contentsOf: group.values.map { URLQueryItem(name: group.name, value: $0) })
+        }
         components?.queryItems = items
 
-        guard let url = components?.url else { throw SubsonicError.invalidServer }
+        guard let url = components?.url, let queryItems = components?.queryItems else {
+            throw SubsonicError.invalidServer
+        }
+
+        // Riordinare una playlist lunga produrrebbe un URL enorme: oltre una certa
+        // soglia i parametri viaggiano nel corpo della richiesta, sfruttando
+        // l'estensione `formPost` dichiarata dal server.
+        let repeatedCount = repeatedGroups.reduce(0) { $0 + $1.values.count }
+        let request: URLRequest = {
+            guard repeatedCount > 40 else { return URLRequest(url: url) }
+
+            var endpointComponents = URLComponents(
+                url: credentials.baseURL.appendingPathComponent("rest/\(endpoint).view"),
+                resolvingAgainstBaseURL: false
+            )
+            endpointComponents?.queryItems = nil
+            var post = URLRequest(url: endpointComponents?.url ?? url)
+            post.httpMethod = "POST"
+            post.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
+
+            var body = URLComponents()
+            body.queryItems = queryItems
+            post.httpBody = body.percentEncodedQuery?.data(using: .utf8)
+            return post
+        }()
 
         let data: Data
         do {
-            let (payload, _) = try await session.data(from: url)
+            let (payload, response) = try await session.data(for: request)
+            if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
+                throw SubsonicError.network("Il server ha risposto con codice \(http.statusCode).")
+            }
             data = payload
+        } catch let error as SubsonicError {
+            throw error
         } catch {
             throw SubsonicError.network(Self.friendlyMessage(for: error))
         }

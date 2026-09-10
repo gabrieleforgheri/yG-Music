@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Le tre destinazioni della barra inferiore.
 enum AppTab: Int, CaseIterable, Identifiable {
-    case home, search, library
+    case home, search, library, create
 
     var id: Int { rawValue }
 
@@ -11,6 +11,7 @@ enum AppTab: Int, CaseIterable, Identifiable {
         case .home: return "Home"
         case .search: return "Cerca"
         case .library: return "La tua libreria"
+        case .create: return "Crea"
         }
     }
 
@@ -19,6 +20,7 @@ enum AppTab: Int, CaseIterable, Identifiable {
         case .home: return "house.fill"
         case .search: return "magnifyingglass"
         case .library: return "books.vertical.fill"
+        case .create: return "plus"
         }
     }
 
@@ -27,8 +29,12 @@ enum AppTab: Int, CaseIterable, Identifiable {
         case .home: return "house"
         case .search: return "magnifyingglass"
         case .library: return "books.vertical"
+        case .create: return "plus"
         }
     }
+
+    /// "Crea" non è una schermata: apre un foglio e lascia la scheda dov'era.
+    var isAction: Bool { self == .create }
 }
 
 /// Struttura principale: contenuto a tutta pagina, mini player e barra inferiore sovrapposte.
@@ -36,9 +42,11 @@ struct MainTabView: View {
 
     @EnvironmentObject private var player: PlayerEngine
     @EnvironmentObject private var session: AppSession
+    @EnvironmentObject private var navigator: Navigator
 
     @State private var selectedTab: AppTab = .home
     @State private var isNowPlayingPresented = false
+    @State private var isCreatePresented = false
     /// Ogni tab ha il proprio stack, così la profondità di navigazione si conserva cambiando scheda.
     @State private var homePath = NavigationPath()
     @State private var searchPath = NavigationPath()
@@ -64,7 +72,7 @@ struct MainTabView: View {
                     NavigationStack(path: $searchPath) {
                         SearchView().withAppDestinations()
                     }
-                case .library:
+                case .library, .create:
                     NavigationStack(path: $libraryPath) {
                         LibraryView().withAppDestinations()
                     }
@@ -96,12 +104,35 @@ struct MainTabView: View {
                         .padding(.bottom, 6)
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
-                NavifyTabBar(selected: $selectedTab, onReselect: popToRoot)
+                NavifyTabBar(
+                    selected: $selectedTab,
+                    onReselect: popToRoot,
+                    onAction: { isCreatePresented = true }
+                )
             }
             .animation(Theme.Motion.sheet, value: player.hasActiveTrack)
         }
         .fullScreenCover(isPresented: $isNowPlayingPresented) {
             NowPlayingView()
+        }
+        .sheet(isPresented: $isCreatePresented) {
+            CreateSheet()
+        }
+        .onChange(of: navigator.pendingRoute) { _, route in
+            guard route != nil else { return }
+            if navigator.shouldCloseNowPlaying { isNowPlayingPresented = false }
+            // Un istante di attesa: i fogli devono chiudersi prima che la pagina
+            // venga spinta, altrimenti la transizione salta.
+            Task {
+                try? await Task.sleep(for: .milliseconds(320))
+                guard let destination = navigator.take() else { return }
+                switch selectedTab {
+                case .home: homePath.append(destination)
+                case .search: searchPath.append(destination)
+                case .library: libraryPath.append(destination)
+                case .create: break
+                }
+            }
         }
         #if DEBUG
         .onAppear {
@@ -112,6 +143,7 @@ struct MainTabView: View {
                 case .home: homePath.append(route)
                 case .search: searchPath.append(route)
                 case .library: libraryPath.append(route)
+                case .create: break
                 }
             }
             if let autoplay = DebugAutoLogin.autoplayAlbum {
@@ -140,7 +172,7 @@ struct MainTabView: View {
         switch tab {
         case .home: homePath = NavigationPath()
         case .search: searchPath = NavigationPath()
-        case .library: libraryPath = NavigationPath()
+        case .library, .create: libraryPath = NavigationPath()
         }
     }
 }
@@ -150,12 +182,15 @@ struct NavifyTabBar: View {
 
     @Binding var selected: AppTab
     var onReselect: (AppTab) -> Void
+    var onAction: () -> Void
 
     var body: some View {
         HStack(spacing: 0) {
             ForEach(AppTab.allCases) { tab in
                 Button {
-                    if tab == selected {
+                    if tab.isAction {
+                        onAction()
+                    } else if tab == selected {
                         onReselect(tab)
                     } else {
                         selected = tab
@@ -163,13 +198,13 @@ struct NavifyTabBar: View {
                 } label: {
                     VStack(spacing: 4) {
                         Image(systemName: tab == selected ? tab.iconFilled : tab.iconOutline)
-                            .font(.system(size: 22, weight: tab == selected ? .semibold : .regular))
+                            .font(.system(size: 22, weight: tab == selected && !tab.isAction ? .semibold : .regular))
                             .frame(height: 24)
                         Text(tab.title)
                             .font(Typography.tabLabel)
                             .lineLimit(1)
                     }
-                    .foregroundStyle(tab == selected ? Theme.Color.textPrimary : Theme.Color.textSecondary)
+                    .foregroundStyle(tab == selected && !tab.isAction ? Theme.Color.textPrimary : Theme.Color.textSecondary)
                     .frame(maxWidth: .infinity)
                     .contentShape(Rectangle())
                 }

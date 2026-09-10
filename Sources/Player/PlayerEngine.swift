@@ -12,6 +12,35 @@ enum RepeatMode: Int, CaseIterable {
     }
 }
 
+/// Durata scelta per il timer di spegnimento.
+enum SleepTimerOption: Identifiable, Hashable {
+    case minutes(Int)
+    /// Si ferma quando finisce il brano in corso.
+    case endOfTrack
+
+    var id: String {
+        switch self {
+        case .minutes(let value): return "m\(value)"
+        case .endOfTrack: return "track"
+        }
+    }
+
+    var title: String {
+        switch self {
+        case .minutes(let value) where value >= 60:
+            let hours = value / 60
+            return hours == 1 ? "1 ora" : "\(hours) ore"
+        case .minutes(let value): return "\(value) minuti"
+        case .endOfTrack: return "Fine del brano"
+        }
+    }
+
+    static let all: [SleepTimerOption] = [
+        .minutes(5), .minutes(10), .minutes(15), .minutes(30),
+        .minutes(45), .minutes(60), .endOfTrack
+    ]
+}
+
 /// Da dove è partita la riproduzione: alimenta la riga "In riproduzione da…" del Now Playing.
 struct PlaybackContext: Equatable {
     enum Kind: Equatable { case album, playlist, artist, search, radio, mix, liked, queue }
@@ -39,6 +68,11 @@ final class PlayerEngine: ObservableObject {
 
     @Published var shuffleEnabled: Bool = false { didSet { rebuildOrderForShuffle(wasEnabled: oldValue) } }
     @Published var repeatMode: RepeatMode = .off
+
+    /// Timer di spegnimento attivo, se impostato.
+    @Published private(set) var sleepTimer: SleepTimerOption?
+    /// Istante in cui la riproduzione si fermerà, per il conto alla rovescia.
+    @Published private(set) var sleepTimerFiresAt: Date?
 
     /// Posizione corrente in secondi. Aggiornata ~4 volte al secondo.
     @Published private(set) var elapsed: Double = 0
@@ -80,6 +114,9 @@ final class PlayerEngine: ObservableObject {
     private var unshuffledQueue: [Song] = []
     /// Evita di inviare due volte lo scrobble per lo stesso brano.
     private var scrobbledSongId: String?
+    private var sleepTask: Task<Void, Never>?
+    /// Vero quando il timer deve fermare tutto alla fine del brano in corso.
+    private var stopsAtEndOfTrack = false
 
     init() {
         configureAudioSession()
@@ -183,6 +220,34 @@ final class PlayerEngine: ObservableObject {
 
     func cycleRepeatMode() {
         repeatMode = repeatMode.next
+    }
+
+    // MARK: - Timer di spegnimento
+
+    func setSleepTimer(_ option: SleepTimerOption?) {
+        sleepTask?.cancel()
+        sleepTask = nil
+        stopsAtEndOfTrack = false
+        sleepTimer = option
+        sleepTimerFiresAt = nil
+
+        guard let option else { return }
+
+        switch option {
+        case .endOfTrack:
+            stopsAtEndOfTrack = true
+        case .minutes(let value):
+            let deadline = Date().addingTimeInterval(TimeInterval(value * 60))
+            sleepTimerFiresAt = deadline
+            sleepTask = Task { [weak self] in
+                try? await Task.sleep(for: .seconds(Double(value * 60)))
+                guard !Task.isCancelled else { return }
+                await MainActor.run {
+                    self?.pause()
+                    self?.setSleepTimer(nil)
+                }
+            }
+        }
     }
 
     // MARK: - Modifica della coda
@@ -326,6 +391,12 @@ final class PlayerEngine: ObservableObject {
         ) { [weak self] _ in
             Task { @MainActor in
                 guard let self else { return }
+                if self.stopsAtEndOfTrack {
+                    self.pause()
+                    self.seek(to: 0)
+                    self.setSleepTimer(nil)
+                    return
+                }
                 if self.repeatMode == .one {
                     self.seek(to: 0)
                     self.player.play()
