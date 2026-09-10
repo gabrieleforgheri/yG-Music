@@ -164,7 +164,8 @@ struct ActionRowLabel: View {
     }
 }
 
-/// Elenco delle playlist a cui aggiungere i brani scelti, più la voce per crearne una nuova.
+/// Elenco delle playlist a cui aggiungere i brani scelti, più la voce per
+/// crearne una nuova. Il segno di spunta conferma l'aggiunta.
 struct PlaylistPickerSheet: View {
 
     @EnvironmentObject private var library: LibraryStore
@@ -174,29 +175,37 @@ struct PlaylistPickerSheet: View {
 
     @State private var isCreating = false
     @State private var newName = ""
+    /// Playlist a cui i brani sono già stati aggiunti da questa schermata.
+    @State private var added: Set<String> = []
 
     var body: some View {
-        NavigationStack {
-            ZStack {
-                Theme.Color.base.ignoresSafeArea()
+        ZStack {
+            Theme.Color.sheet.ignoresSafeArea()
+
+            VStack(alignment: .leading, spacing: 0) {
+                HStack {
+                    Text("Aggiungi a una playlist")
+                        .font(.system(size: 20, weight: .bold))
+                        .foregroundStyle(Theme.Color.textPrimary)
+                    Spacer(minLength: 8)
+                    Button("Nuova playlist") { isCreating = true }
+                        .font(.system(size: 15, weight: .bold))
+                        .foregroundStyle(Theme.Color.accent)
+                }
+                .padding(.horizontal, Theme.Metric.screenPadding)
+                .padding(.top, 12)
+                .padding(.bottom, 14)
 
                 ScrollView {
-                    VStack(spacing: 0) {
-                        ActionRow(symbol: "plus", title: "Nuova playlist") {
-                            isCreating = true
-                        }
-
+                    LazyVStack(spacing: 0) {
                         ForEach(library.playlists) { playlist in
                             Button {
-                                Task {
-                                    await library.addSongs(songIds, toPlaylist: playlist.id)
-                                    dismiss()
-                                }
+                                add(to: playlist)
                             } label: {
                                 HStack(spacing: 12) {
                                     Artwork(
                                         coverArt: playlist.coverArt,
-                                        size: 48,
+                                        size: Theme.Metric.rowArtwork,
                                         placeholderSymbol: "music.note.list"
                                     )
                                     VStack(alignment: .leading, spacing: 2) {
@@ -204,14 +213,19 @@ struct PlaylistPickerSheet: View {
                                             .font(Typography.rowTitle)
                                             .foregroundStyle(Theme.Color.textPrimary)
                                             .lineLimit(1)
-                                        Text("\(playlist.songCount ?? 0) brani")
+                                        Text(tCount(playlist.songCount ?? 0, one: "1 brano", many: "%lld brani"))
                                             .font(Typography.subtitle)
                                             .foregroundStyle(Theme.Color.textSecondary)
                                     }
-                                    Spacer(minLength: 0)
+                                    Spacer(minLength: 8)
+
+                                    Image(systemName: added.contains(playlist.id) ? "checkmark.circle.fill" : "plus.circle")
+                                        .font(.system(size: 22))
+                                        .foregroundStyle(added.contains(playlist.id) ? Theme.Color.accent : Theme.Color.textSecondary)
+                                        .contentTransition(.symbolEffect(.replace.offUp))
                                 }
                                 .padding(.horizontal, Theme.Metric.screenPadding)
-                                .padding(.vertical, 8)
+                                .padding(.vertical, Theme.Metric.rowVerticalPadding)
                                 .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
@@ -226,32 +240,37 @@ struct PlaylistPickerSheet: View {
                             .padding(.top, 40)
                         }
                     }
-                    .padding(.vertical, 12)
+                    .padding(.bottom, 24)
                 }
             }
-            .navigationTitle("Aggiungi a una playlist")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("Chiudi") { dismiss() }
-                        .font(Typography.button)
-                        .foregroundStyle(Theme.Color.textPrimary)
-                }
-            }
-            .toolbarBackground(Theme.Color.base, for: .navigationBar)
         }
         .alert("Nuova playlist", isPresented: $isCreating) {
             TextField("Nome della playlist", text: $newName)
             Button("Annulla", role: .cancel) { newName = "" }
             Button("Crea") {
                 let name = newName.trimmingCharacters(in: .whitespaces)
-                guard !name.isEmpty else { return }
                 newName = ""
+                guard !name.isEmpty else { return }
+                Haptics.check()
                 Task {
                     await library.createPlaylist(named: name, songIds: songIds)
                     dismiss()
                 }
             }
+        }
+    }
+
+    private func add(to playlist: Playlist) {
+        guard !added.contains(playlist.id) else { return }
+        Haptics.check()
+        withAnimation(.spring(response: 0.25, dampingFraction: 0.6)) {
+            _ = added.insert(playlist.id)
+        }
+        Task {
+            await library.addSongs(songIds, toPlaylist: playlist.id)
+            // Un attimo perché la spunta si veda, poi la tendina si chiude.
+            try? await Task.sleep(for: .milliseconds(450))
+            dismiss()
         }
     }
 }

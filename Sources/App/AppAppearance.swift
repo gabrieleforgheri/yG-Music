@@ -2,6 +2,17 @@ import UIKit
 
 /// Aspetto globale di UIKit, che SwiftUI eredita per navigazione e liste.
 enum AppAppearance {
+
+    /// AsyncImage passa da `URLSession.shared`: senza una cache capiente le
+    /// copertine già viste vengono riscaricate a ogni comparsa.
+    static func configureImageCache() {
+        URLCache.shared = URLCache(
+            memoryCapacity: 64 << 20,
+            diskCapacity: 512 << 20,
+            diskPath: "navify-images"
+        )
+    }
+
     static func apply() {
         let navigation = UINavigationBarAppearance()
         navigation.configureWithTransparentBackground()

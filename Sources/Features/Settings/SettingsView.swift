@@ -141,7 +141,7 @@ struct SettingsView: View {
                 .padding(.bottom, MainTabView.bottomContentInset)
             }
         }
-        .navigationTitle("Impostazioni")
+        .navigationTitle(t("Impostazioni"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(Theme.Color.base, for: .navigationBar)
         .toolbarBackground(.visible, for: .navigationBar)

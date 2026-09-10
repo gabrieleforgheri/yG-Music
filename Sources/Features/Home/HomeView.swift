@@ -107,6 +107,8 @@ struct HomeView: View {
     @ViewBuilder
     private var offlineContent: some View {
         if downloads.collections.isEmpty {
+            // Senza nulla da mostrare il messaggio sta al centro dello schermo,
+            // non appeso in alto.
             VStack(spacing: 14) {
                 Image(systemName: "wifi.slash")
                     .font(.system(size: 40))
@@ -135,7 +137,8 @@ struct HomeView: View {
                 .padding(.top, 6)
             }
             .padding(.horizontal, 36)
-            .padding(.top, 90)
+            .frame(maxWidth: .infinity)
+            .frame(height: UIScreen.main.bounds.height * 0.62)
         } else {
             VStack(alignment: .leading, spacing: 14) {
                 VStack(alignment: .leading, spacing: 4) {

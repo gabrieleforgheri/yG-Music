@@ -49,7 +49,7 @@ extension View {
             case .listeningStats:
                 ListeningStatsView()
             case .recentlyPlayed:
-                AlbumCollectionView(title: "Ascoltati di recente", listType: "recent", genre: nil)
+                AlbumCollectionView(title: t("Ascoltati di recente"), listType: "recent", genre: nil)
             case .downloads:
                 DownloadsView()
             }

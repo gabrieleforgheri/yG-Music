@@ -130,7 +130,7 @@ struct ListeningStatsView: View {
                 }
             }
         }
-        .navigationTitle("Statistiche di ascolto")
+        .navigationTitle(t("Statistiche di ascolto"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(Theme.Color.base, for: .navigationBar)
         .toolbarBackground(.visible, for: .navigationBar)
@@ -239,7 +239,7 @@ struct DownloadsView: View {
                 .padding(.bottom, MainTabView.bottomContentInset)
             }
         }
-        .navigationTitle("Scaricati")
+        .navigationTitle(t("Scaricati"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(Theme.Color.base, for: .navigationBar)
         .toolbarBackground(.visible, for: .navigationBar)

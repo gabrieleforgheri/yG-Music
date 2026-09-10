@@ -314,3 +314,5 @@
 "%lld minuti" = "%lld minutes";
 "%lld ore" = "%lld hr";
 "Riproduci in ordine casuale" = "Shuffle play";
+"Rendi pubblica" = "Make public";
+"Rendi privata" = "Make private";

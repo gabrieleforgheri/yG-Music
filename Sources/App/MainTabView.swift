@@ -95,12 +95,14 @@ struct MainTabView: View {
                 // La sfumatura va verso il grigio scuro della barra, non verso il nero.
                 // Sopra è trasparente, ma sotto il mini player diventa subito
                 // piena: le etichette della barra non devono avere copertine dietro.
+                // La sfumatura parte trasparente e chiude sullo stesso colore
+                // del fondo pagina, senza passare da tinte intermedie.
                 LinearGradient(
                     stops: [
-                        .init(color: Theme.Color.tabBar.opacity(0), location: 0),
-                        .init(color: Theme.Color.tabBar.opacity(0.9), location: 0.3),
-                        .init(color: Theme.Color.tabBar, location: 0.5),
-                        .init(color: Theme.Color.tabBar, location: 1)
+                        .init(color: Theme.Color.base.opacity(0), location: 0),
+                        .init(color: Theme.Color.base.opacity(0.92), location: 0.32),
+                        .init(color: Theme.Color.base, location: 0.5),
+                        .init(color: Theme.Color.base, location: 1)
                     ],
                     startPoint: .top,
                     endPoint: .bottom
@@ -134,7 +136,7 @@ struct MainTabView: View {
                         }
                     )
                     .background(
-                        Theme.Color.tabBar
+                        Theme.Color.base
                             .opacity(isCreatePresented ? 1 : 0)
                             .ignoresSafeArea(edges: .bottom)
                     )
@@ -146,7 +148,7 @@ struct MainTabView: View {
                         .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(Theme.Color.textSecondary)
                         .frame(maxWidth: .infinity)
-                        .padding(.top, 2)
+                        .padding(.top, 6)
                         .padding(.bottom, 2)
                         .transition(.opacity)
                 }

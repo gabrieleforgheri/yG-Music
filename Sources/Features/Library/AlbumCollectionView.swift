@@ -57,7 +57,7 @@ struct AlbumCollectionView: View {
                 .padding(.bottom, MainTabView.bottomContentInset)
             }
         }
-        .navigationTitle(title)
+        .navigationTitle(t(title))
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(Theme.Color.base, for: .navigationBar)
         .toolbarBackground(.visible, for: .navigationBar)
@@ -138,7 +138,7 @@ struct AllArtistsView: View {
             }
         }
         .searchable(text: $searchText, prompt: "Cerca fra gli artisti")
-        .navigationTitle("Artisti")
+        .navigationTitle(t("Artisti"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(Theme.Color.base, for: .navigationBar)
         .toolbarBackground(.visible, for: .navigationBar)
@@ -159,7 +159,7 @@ struct AllArtistsView: View {
 /// Tutti gli album della libreria, in ordine alfabetico.
 struct AllAlbumsView: View {
     var body: some View {
-        AlbumCollectionView(title: "Album", listType: "alphabeticalByName", genre: nil)
+        AlbumCollectionView(title: t("Album"), listType: "alphabeticalByName", genre: nil)
     }
 }
 
@@ -200,7 +200,7 @@ struct AllPlaylistsView: View {
             }
             .refreshable { await library.refresh() }
         }
-        .navigationTitle("Playlist")
+        .navigationTitle(t("Playlist"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(Theme.Color.base, for: .navigationBar)
         .toolbarBackground(.visible, for: .navigationBar)

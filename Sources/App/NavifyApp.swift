@@ -11,6 +11,7 @@ struct NavifyApp: App {
     @StateObject private var connectivity = Connectivity()
 
     init() {
+        AppAppearance.configureImageCache()
         AppAppearance.apply()
         Haptics.prepareAll()
     }

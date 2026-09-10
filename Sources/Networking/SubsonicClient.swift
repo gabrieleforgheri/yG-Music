@@ -64,6 +64,8 @@ final class SubsonicClient: @unchecked Sendable {
 
     private let credentials: Credentials
     private let session: URLSession
+    /// Salt fisso per gli indirizzi di copertine e brani.
+    private let stableSalt = SubsonicClient.randomSalt()
 
     /// Nome client inviato a ogni richiesta; compare nei log di Navidrome.
     private static let clientName = "Navify"
@@ -92,7 +94,20 @@ final class SubsonicClient: @unchecked Sendable {
 
     /// Parametri di autenticazione, con salt nuovo a ogni chiamata.
     private func authParameters() -> [URLQueryItem] {
-        let salt = Self.randomSalt()
+        parameters(salt: Self.randomSalt())
+    }
+
+    /// Parametri con un salt fisso per tutta la sessione.
+    ///
+    /// Copertine e brani vanno chiesti sempre con lo stesso indirizzo: con un
+    /// salt nuovo ogni volta l'URL cambia a ogni disegno, la cache non
+    /// riconosce più l'immagine e la copertina sparisce per poi ricomparire
+    /// quando finisce di riscaricarsi.
+    private func mediaParameters() -> [URLQueryItem] {
+        parameters(salt: stableSalt)
+    }
+
+    private func parameters(salt: String) -> [URLQueryItem] {
         let token = Insecure.MD5
             .hash(data: Data((credentials.password + salt).utf8))
             .map { String(format: "%02x", $0) }
@@ -112,12 +127,13 @@ final class SubsonicClient: @unchecked Sendable {
     }
 
     /// URL completo per un endpoint, autenticato. Usato anche per stream e copertine.
-    func url(for endpoint: String, parameters: [String: String] = [:]) -> URL? {
+    /// `stableAuth` tiene fermo l'indirizzo fra una richiesta e l'altra.
+    func url(for endpoint: String, parameters: [String: String] = [:], stableAuth: Bool = false) -> URL? {
         var components = URLComponents(
             url: credentials.baseURL.appendingPathComponent("rest/\(endpoint).view"),
             resolvingAgainstBaseURL: false
         )
-        var items = authParameters()
+        var items = stableAuth ? mediaParameters() : authParameters()
         items.append(contentsOf: parameters.map { URLQueryItem(name: $0.key, value: $0.value) })
         components?.queryItems = items
         return components?.url
@@ -401,14 +417,14 @@ final class SubsonicClient: @unchecked Sendable {
         } else {
             parameters["format"] = "raw"
         }
-        return url(for: "stream", parameters: parameters)
+        return url(for: "stream", parameters: parameters, stableAuth: true)
     }
 
     /// URL della copertina alla dimensione richiesta in punti (moltiplicata per la scala schermo).
     func coverArtURL(_ coverArt: String?, size: CGFloat) -> URL? {
         guard let coverArt, !coverArt.isEmpty else { return nil }
         let pixels = Int(size * UIScreen.main.scale)
-        return url(for: "getCoverArt", parameters: ["id": coverArt, "size": "\(pixels)"])
+        return url(for: "getCoverArt", parameters: ["id": coverArt, "size": "\(pixels)"], stableAuth: true)
     }
 
     // MARK: Richieste con parametri ripetuti

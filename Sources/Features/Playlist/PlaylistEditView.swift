@@ -180,7 +180,7 @@ struct PlaylistDetailsSheet: View {
 
                 ActionRow(
                     symbol: draftPublic ? "lock" : "lock.open",
-                    title: draftPublic ? "Rendi privata" : "Rendi pubblica"
+                    title: draftPublic ? t("Rendi privata") : t("Rendi pubblica")
                 ) {
                     draftPublic.toggle()
                 }
