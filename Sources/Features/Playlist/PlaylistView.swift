@@ -18,6 +18,7 @@ struct PlaylistView: View {
     @State private var tint: Color = Theme.Color.artworkPlaceholder
     @State private var scrollOffset: CGFloat = 0
     @State private var songMenuTarget: Song?
+    @State private var savedInTarget: Song?
 
     @State private var isFinding = false
     @State private var isMenuPresented = false
@@ -101,6 +102,7 @@ struct PlaylistView: View {
         .toolbar(.hidden, for: .navigationBar)
         .task { await load() }
         .slideUpSheet(item: $songMenuTarget, heightRatio: 0.62) { SongActionSheet(song: $0) }
+        .slideUpSheet(item: $savedInTarget, heightRatio: 0.62) { SavedInSheet(song: $0) }
         .slideUpSheet(isPresented: $isMenuPresented, heightRatio: 0.55) {
             PlaylistActionSheet(
                 name: playlist?.name ?? placeholderName,
@@ -304,8 +306,10 @@ struct PlaylistView: View {
                 SongRow(
                     song: song,
                     isCurrent: player.currentSong?.id == song.id,
+                    showsSaveButton: true,
                     onTap: { player.play(songs: tracks, startAt: index, context: context) },
-                    onMenu: { songMenuTarget = song }
+                    onMenu: { songMenuTarget = song },
+                    onSavedTapped: { savedInTarget = $0 }
                 )
                 .padding(.horizontal, Theme.Metric.screenPadding)
                 .contextMenu {

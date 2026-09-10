@@ -20,6 +20,7 @@ struct NowPlayingView: View {
     @State private var isMenuPresented = false
     @State private var isLyricsPresented = false
     @State private var isTimerPresented = false
+    @State private var savedInTarget: Song?
     @State private var lyrics: LyricsPayload.Lyric?
     @State private var artist: Artist?
     @State private var artistInfo: ArtistInfo?
@@ -93,6 +94,7 @@ struct NowPlayingView: View {
         .slideUpSheet(isPresented: $isTimerPresented, heightRatio: 0.58) {
             SleepTimerSheet()
         }
+        .slideUpSheet(item: $savedInTarget, heightRatio: 0.62) { SavedInSheet(song: $0) }
         #if DEBUG
         .onAppear {
             if DebugAutoLogin.opensQueue {
@@ -149,15 +151,14 @@ struct NowPlayingView: View {
         VStack(spacing: 0) {
             topBar
 
-            // Le due aree vuote hanno pesi diversi: sopra la copertina ne resta
-            // circa il doppio, come nel lettore originale.
-            Spacer(minLength: 12).frame(maxHeight: height * 0.10)
-
             Artwork(coverArt: song.coverArt, size: artworkSize, cornerRadius: 6)
                 .shadow(color: .black.opacity(0.45), radius: 22, y: 12)
                 .id(song.id)
+                .padding(.top, height * 0.045)
 
-            Spacer(minLength: 12).frame(maxHeight: height * 0.09)
+            // Lo spazio libero sta tutto qui: titolo e comandi restano ancorati
+            // in fondo alla schermata, come nel lettore originale.
+            Spacer(minLength: 16)
 
             titleRow(for: song)
                 .padding(.bottom, 18)
@@ -166,13 +167,12 @@ struct NowPlayingView: View {
                 .padding(.bottom, 16)
 
             transportControls
-                .padding(.bottom, 26)
+                .padding(.bottom, 20)
 
             bottomBar
-                .padding(.bottom, 6)
         }
         .padding(.horizontal, 24)
-        .frame(height: max(0, height - 66))
+        .frame(height: max(0, height - 44))
     }
 
     private var artworkSize: CGFloat {
@@ -241,7 +241,11 @@ struct NowPlayingView: View {
             Spacer(minLength: 0)
 
             Button {
-                library.toggleLike(song: song)
+                if library.isLiked(song) {
+                    savedInTarget = song
+                } else {
+                    library.toggleLike(song: song)
+                }
             } label: {
                 Image(systemName: library.isLiked(song) ? "checkmark.circle.fill" : "plus.circle")
                     .font(.system(size: 26))
@@ -250,7 +254,7 @@ struct NowPlayingView: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(PressableButtonStyle())
-            .accessibilityLabel(library.isLiked(song) ? "Rimuovi dai preferiti" : "Aggiungi ai preferiti")
+            .accessibilityLabel(library.isLiked(song) ? "Salvato: mostra le playlist" : "Aggiungi ai preferiti")
         }
     }
 
@@ -408,14 +412,18 @@ struct NowPlayingView: View {
             Spacer(minLength: 0)
 
             Button {
-                library.toggleLike(song: song)
+                if library.isLiked(song) {
+                    savedInTarget = song
+                } else {
+                    library.toggleLike(song: song)
+                }
             } label: {
                 Image(systemName: library.isLiked(song) ? "checkmark.circle.fill" : "plus.circle")
                     .font(.system(size: 24))
                     .foregroundStyle(library.isLiked(song) ? Theme.Color.accent : Theme.Color.textPrimary)
             }
             .buttonStyle(PressableButtonStyle())
-            .accessibilityLabel(library.isLiked(song) ? "Rimuovi dai preferiti" : "Aggiungi ai preferiti")
+            .accessibilityLabel(library.isLiked(song) ? "Salvato: mostra le playlist" : "Aggiungi ai preferiti")
 
             Button {
                 player.togglePlayPause()

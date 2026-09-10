@@ -16,6 +16,7 @@ struct LikedSongsView: View {
 
     @State private var scrollOffset: CGFloat = 0
     @State private var songMenuTarget: Song?
+    @State private var savedInTarget: Song?
     @State private var findText = ""
     @State private var isFinding = false
     @State private var sort: LikedSort = .recent
@@ -104,6 +105,7 @@ struct LikedSongsView: View {
             downloads.restoreState(forCollection: Self.collectionId, songs: source)
         }
         .slideUpSheet(item: $songMenuTarget, heightRatio: 0.62) { SongActionSheet(song: $0) }
+        .slideUpSheet(item: $savedInTarget, heightRatio: 0.62) { SavedInSheet(song: $0) }
         #if DEBUG
         .onAppear { if DebugAutoLogin.opensFind { isFinding = true } }
         #endif
@@ -236,8 +238,10 @@ struct LikedSongsView: View {
                 SongRow(
                     song: song,
                     isCurrent: player.currentSong?.id == song.id,
+                    showsSaveButton: true,
                     onTap: { player.play(songs: songs, startAt: index, context: context) },
-                    onMenu: { songMenuTarget = song }
+                    onMenu: { songMenuTarget = song },
+                    onSavedTapped: { savedInTarget = $0 }
                 )
                 .padding(.horizontal, Theme.Metric.screenPadding)
             }

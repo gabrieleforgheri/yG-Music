@@ -49,6 +49,7 @@ struct MainTabView: View {
     @State private var selectedTab: AppTab = .home
     @State private var isNowPlayingPresented = false
     @State private var isCreatePresented = false
+    @State private var savedInTarget: Song?
     /// Ogni tab ha il proprio stack, così la profondità di navigazione si conserva cambiando scheda.
     @State private var homePath = NavigationPath()
     @State private var searchPath = NavigationPath()
@@ -91,8 +92,8 @@ struct MainTabView: View {
                 LinearGradient(
                     stops: [
                         .init(color: Theme.Color.tabBar.opacity(0), location: 0),
-                        .init(color: Theme.Color.tabBar.opacity(0.85), location: 0.45),
-                        .init(color: Theme.Color.tabBar, location: 0.62),
+                        .init(color: Theme.Color.tabBar.opacity(0.9), location: 0.3),
+                        .init(color: Theme.Color.tabBar, location: 0.5),
                         .init(color: Theme.Color.tabBar, location: 1)
                     ],
                     startPoint: .top,
@@ -109,7 +110,10 @@ struct MainTabView: View {
 
             VStack(spacing: 0) {
                 if player.hasActiveTrack, !navigator.isSearchFocused, !isCreatePresented {
-                    MiniPlayerBar(onTap: { isNowPlayingPresented = true })
+                    MiniPlayerBar(
+                        onTap: { isNowPlayingPresented = true },
+                        onSavedTapped: { savedInTarget = $0 }
+                    )
                         .padding(.horizontal, Theme.Metric.miniPlayerInset)
                         .padding(.bottom, 6)
                         .transition(.move(edge: .bottom).combined(with: .opacity))
@@ -146,6 +150,7 @@ struct MainTabView: View {
         .overlay {
             SideMenu(isOpen: $navigator.isSideMenuOpen)
         }
+        .slideUpSheet(item: $savedInTarget, heightRatio: 0.62) { SavedInSheet(song: $0) }
         .fullScreenCover(isPresented: $isNowPlayingPresented) {
             NowPlayingView()
         }

@@ -22,6 +22,7 @@ struct AlbumView: View {
     @State private var isSheetPresented = false
     @State private var errorMessage: String?
     @State private var isFinding = false
+    @State private var savedInTarget: Song?
 
     /// Lato della copertina a riposo. Nell'originale occupa circa il 62% della
     /// larghezza dello schermo e parte subito sotto la barra di stato.
@@ -68,6 +69,7 @@ struct AlbumView: View {
         .toolbar(.hidden, for: .navigationBar)
         .task { await load() }
         .slideUpSheet(item: $songMenuTarget, heightRatio: 0.62) { SongActionSheet(song: $0) }
+        .slideUpSheet(item: $savedInTarget, heightRatio: 0.62) { SavedInSheet(song: $0) }
         #if DEBUG
         .onChange(of: allTracks.count) { _, count in
             if DebugAutoLogin.opensSongMenu, count > 0, songMenuTarget == nil {
@@ -239,8 +241,10 @@ struct AlbumView: View {
                     song: song,
                     style: .plain,
                     isCurrent: player.currentSong?.id == song.id,
+                    showsSaveButton: true,
                     onTap: { player.play(songs: tracks, startAt: index, context: context) },
-                    onMenu: { songMenuTarget = song }
+                    onMenu: { songMenuTarget = song },
+                    onSavedTapped: { savedInTarget = $0 }
                 )
                 .padding(.horizontal, Theme.Metric.screenPadding)
             }

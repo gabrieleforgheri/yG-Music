@@ -10,6 +10,8 @@ struct MiniPlayerBar: View {
     @EnvironmentObject private var library: LibraryStore
 
     var onTap: () -> Void
+    /// Aperto toccando il segno di spunta di un brano già salvato.
+    var onSavedTapped: (Song) -> Void = { _ in }
 
     @State private var tint: Color = Theme.Color.surfaceHighlight
     /// Trascinare verso l'alto apre la riproduzione a schermo intero.
@@ -50,7 +52,11 @@ struct MiniPlayerBar: View {
                 .accessibilityLabel("Scegli dispositivo di riproduzione")
 
             Button {
-                library.toggleLike(song: song)
+                if library.isLiked(song) {
+                    onSavedTapped(song)
+                } else {
+                    library.toggleLike(song: song)
+                }
             } label: {
                 Image(systemName: library.isLiked(song) ? "checkmark.circle.fill" : "plus.circle")
                     .font(.system(size: 21))
@@ -59,7 +65,7 @@ struct MiniPlayerBar: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(library.isLiked(song) ? "Rimuovi dai brani che ti piacciono" : "Aggiungi ai brani che ti piacciono")
+            .accessibilityLabel(library.isLiked(song) ? "Salvato: mostra le playlist" : "Aggiungi ai brani che ti piacciono")
 
             Button {
                 player.togglePlayPause()
@@ -89,19 +95,18 @@ struct MiniPlayerBar: View {
                 .fill(tint)
         )
         // Il filo di avanzamento sta sul bordo inferiore e attraversa tutta la barra.
+        // L'avanzamento corre sul bordo inferiore, da un lato all'altro,
+        // senza margini: è la riga che si vede in fondo alla barra originale.
         .overlay(alignment: .bottom) {
             GeometryReader { proxy in
                 ZStack(alignment: .leading) {
-                    // Traccia appena percettibile e sopra il filo bianco pieno.
-                    Capsule().fill(Color.white.opacity(0.22))
-                    Capsule()
+                    Rectangle().fill(Color.white.opacity(0.22))
+                    Rectangle()
                         .fill(Color.white)
                         .frame(width: max(3, proxy.size.width * player.progress))
                 }
                 .frame(height: 3)
                 .frame(maxHeight: .infinity, alignment: .bottom)
-                .padding(.horizontal, 6)
-                .padding(.bottom, 3)
             }
             .allowsHitTesting(false)
         }

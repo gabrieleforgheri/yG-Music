@@ -25,3 +25,29 @@ enum AppAppearance {
         UIScrollView.appearance().keyboardDismissMode = .interactive
     }
 }
+
+/// Ripristina il ritorno indietro con lo scorrimento dal bordo sinistro.
+///
+/// Le pagine di dettaglio nascondono la barra di navigazione per disegnarne una
+/// propria, e in quel caso il sistema disattiva il gesto. Facendo da delegato
+/// del riconoscitore lo si riabilita ovunque ci sia una pagina da cui tornare.
+extension UINavigationController: @retroactive UIGestureRecognizerDelegate {
+
+    open override func viewDidLoad() {
+        super.viewDidLoad()
+        interactivePopGestureRecognizer?.delegate = self
+    }
+
+    public func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+        viewControllers.count > 1
+    }
+
+    /// Il gesto non deve rubare gli scorrimenti orizzontali interni alla pagina,
+    /// come quelli delle liste di card.
+    public func gestureRecognizer(
+        _ gestureRecognizer: UIGestureRecognizer,
+        shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer
+    ) -> Bool {
+        false
+    }
+}

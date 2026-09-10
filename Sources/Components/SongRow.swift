@@ -26,8 +26,12 @@ struct SongRow: View {
     /// Vero quando la riga è il brano in riproduzione: titolo verde e indicatore.
     var isCurrent: Bool = false
     var showsMenu: Bool = true
+    /// Mostra il segno di salvataggio a destra, come nelle liste di un album.
+    var showsSaveButton: Bool = false
     var onTap: () -> Void
     var onMenu: (() -> Void)? = nil
+    /// Chiamata quando si tocca il segno di salvataggio su un brano già salvato.
+    var onSavedTapped: ((Song) -> Void)? = nil
 
     var body: some View {
         HStack(spacing: style == .plain ? 0 : 12) {
@@ -55,7 +59,7 @@ struct SongRow: View {
                             .foregroundStyle(Theme.Color.accent)
                             .accessibilityLabel("Scaricato")
                     }
-                    if library.isLiked(song) {
+                    if library.isLiked(song), !showsSaveButton {
                         Image(systemName: "heart.fill")
                             .font(.system(size: 11))
                             .foregroundStyle(Theme.Color.accent)
@@ -69,6 +73,25 @@ struct SongRow: View {
             }
 
             Spacer(minLength: 8)
+
+            if showsSaveButton {
+                Button {
+                    if library.isLiked(song) {
+                        // Un brano già salvato apre l'elenco delle playlist che lo contengono.
+                        onSavedTapped?(song)
+                    } else {
+                        library.toggleLike(song: song)
+                    }
+                } label: {
+                    Image(systemName: library.isLiked(song) ? "checkmark.circle.fill" : "plus.circle")
+                        .font(.system(size: 21))
+                        .foregroundStyle(library.isLiked(song) ? Theme.Color.accent : Theme.Color.textSecondary)
+                        .frame(width: 34, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(library.isLiked(song) ? "Salvato: mostra le playlist" : "Aggiungi ai brani che ti piacciono")
+            }
 
             if showsMenu {
                 Button {
