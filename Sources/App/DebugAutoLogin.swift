@@ -61,6 +61,11 @@ enum DebugAutoLogin {
         ProcessInfo.processInfo.environment["NAVIFY_UI"]
     }
 
+    /// Apre il menu contestuale del primo brano, per verificarne l'aspetto.
+    static var opensSongMenu: Bool {
+        ProcessInfo.processInfo.environment["NAVIFY_SONGMENU"] == "1"
+    }
+
     /// Scorre in fondo alla riproduzione, per ispezionare le schede sotto.
     static var scrollsToBottom: Bool {
         ProcessInfo.processInfo.environment["NAVIFY_SCROLL"] == "1"

@@ -84,9 +84,19 @@ struct SongRow: View {
                 .accessibilityLabel("Altre opzioni per \(song.title)")
             }
         }
-        .padding(.vertical, style == .plain ? 7 : Theme.Metric.rowVerticalPadding)
+        .padding(.vertical, verticalPadding)
         .contentShape(Rectangle())
         .onTapGesture(perform: onTap)
+    }
+
+    /// Le righe con la posizione stanno più strette: nella pagina artista
+    /// altrimenti le copertine risultano troppo distanziate.
+    private var verticalPadding: CGFloat {
+        switch style {
+        case .plain: return 7
+        case .ranked: return 4
+        case .artwork, .queue: return Theme.Metric.rowVerticalPadding
+        }
     }
 
     @ViewBuilder
@@ -95,13 +105,13 @@ struct SongRow: View {
         case .plain:
             EmptyView()
         case .ranked(let position):
-            HStack(spacing: 12) {
+            HStack(spacing: 10) {
                 Text("\(position)")
                     .font(Typography.subtitle)
                     .foregroundStyle(Theme.Color.textSecondary)
-                    .frame(width: 16, alignment: .center)
+                    .frame(width: 14, alignment: .center)
                     .monospacedDigit()
-                Artwork(coverArt: song.coverArt, size: Theme.Metric.rowArtwork)
+                Artwork(coverArt: song.coverArt, size: 40)
             }
         case .artwork, .queue:
             Artwork(coverArt: song.coverArt, size: Theme.Metric.rowArtwork)

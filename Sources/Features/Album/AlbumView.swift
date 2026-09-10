@@ -67,8 +67,15 @@ struct AlbumView: View {
         }
         .toolbar(.hidden, for: .navigationBar)
         .task { await load() }
-        .sheet(item: $songMenuTarget) { SongActionSheet(song: $0) }
-        .sheet(isPresented: $isSheetPresented) {
+        .slideUpSheet(item: $songMenuTarget, heightRatio: 0.62) { SongActionSheet(song: $0) }
+        #if DEBUG
+        .onChange(of: allTracks.count) { _, count in
+            if DebugAutoLogin.opensSongMenu, count > 0, songMenuTarget == nil {
+                songMenuTarget = allTracks.first
+            }
+        }
+        #endif
+        .slideUpSheet(isPresented: $isSheetPresented, heightRatio: 0.5) {
             if let album { AlbumActionSheet(album: album) }
         }
         .fullScreenCover(isPresented: $isFinding) {
@@ -436,7 +443,7 @@ struct AlbumActionSheet: View {
 
     var body: some View {
         ZStack {
-            Theme.Color.base.ignoresSafeArea()
+            Theme.Color.sheet.ignoresSafeArea()
 
             ScrollView {
                 VStack(spacing: 0) {
@@ -490,11 +497,7 @@ struct AlbumActionSheet: View {
                 .padding(.bottom, 32)
             }
         }
-        .presentationDetents([.medium, .large])
-        .presentationDragIndicator(.visible)
-        .presentationBackground(Theme.Color.base)
-        .presentationCornerRadius(14)
-        .sheet(isPresented: $isChoosingPlaylist) {
+        .slideUpSheet(isPresented: $isChoosingPlaylist, heightRatio: 0.8) {
             PlaylistPickerSheet(songIds: album.tracks.map(\.id))
         }
     }

@@ -85,22 +85,30 @@ struct MainTabView: View {
             // e sotto è nera piena, così le icone restano leggibili su qualsiasi copertina.
             VStack(spacing: 0) {
                 Spacer(minLength: 0)
+                // La sfumatura va verso il grigio scuro della barra, non verso il nero.
+                // Sopra è trasparente, ma sotto il mini player diventa subito
+                // piena: le etichette della barra non devono avere copertine dietro.
                 LinearGradient(
-                    colors: [
-                        Theme.Color.black.opacity(0),
-                        Theme.Color.black.opacity(0.7),
-                        Theme.Color.black
+                    stops: [
+                        .init(color: Theme.Color.tabBar.opacity(0), location: 0),
+                        .init(color: Theme.Color.tabBar.opacity(0.85), location: 0.45),
+                        .init(color: Theme.Color.tabBar, location: 0.62),
+                        .init(color: Theme.Color.tabBar, location: 1)
                     ],
                     startPoint: .top,
                     endPoint: .bottom
                 )
-                .frame(height: navigator.isSearchFocused ? 0 : (player.hasActiveTrack ? 230 : 150))
+                .frame(height: navigator.isSearchFocused ? 0 : (player.hasActiveTrack ? 210 : 130))
             }
             .ignoresSafeArea(edges: .bottom)
             .allowsHitTesting(false)
 
+            // La velatura della scheda Crea sta sotto la barra inferiore, che
+            // resta leggibile e utilizzabile come nell'originale.
+            CreatePanel(isOpen: $isCreatePresented)
+
             VStack(spacing: 0) {
-                if player.hasActiveTrack, !navigator.isSearchFocused {
+                if player.hasActiveTrack, !navigator.isSearchFocused, !isCreatePresented {
                     MiniPlayerBar(onTap: { isNowPlayingPresented = true })
                         .padding(.horizontal, Theme.Metric.miniPlayerInset)
                         .padding(.bottom, 6)
@@ -112,6 +120,11 @@ struct MainTabView: View {
                         isCreateOpen: isCreatePresented,
                         onReselect: popToRoot,
                         onAction: { isCreatePresented.toggle() }
+                    )
+                    .background(
+                        Theme.Color.tabBar
+                            .opacity(isCreatePresented ? 1 : 0)
+                            .ignoresSafeArea(edges: .bottom)
                     )
                     .transition(.opacity)
                 }
@@ -129,9 +142,6 @@ struct MainTabView: View {
             .animation(Theme.Motion.control, value: connectivity.isOffline)
             .animation(Theme.Motion.control, value: navigator.isSearchFocused)
             .animation(Theme.Motion.sheet, value: player.hasActiveTrack)
-        }
-        .overlay {
-            CreatePanel(isOpen: $isCreatePresented)
         }
         .overlay {
             SideMenu(isOpen: $navigator.isSideMenuOpen)
@@ -252,12 +262,12 @@ struct NavifyTabBar: View {
                     VStack(spacing: 4) {
                         if tab.isAction, isCreateOpen {
                             ZStack {
-                                Circle().fill(Theme.Color.textPrimary)
+                                Circle().fill(Color.white)
                                 Image(systemName: "xmark")
-                                    .font(.system(size: 17, weight: .semibold))
+                                    .font(.system(size: 18, weight: .semibold))
                                     .foregroundStyle(.black)
                             }
-                            .frame(width: 42, height: 42)
+                            .frame(width: 46, height: 46)
                             .frame(height: 24)
                         } else {
                             Image(systemName: tab == selected ? tab.iconFilled : tab.iconOutline)

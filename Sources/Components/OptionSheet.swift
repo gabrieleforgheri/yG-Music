@@ -13,7 +13,7 @@ struct OptionSheet<Option: Identifiable & Equatable>: View {
 
     var body: some View {
         ZStack {
-            Theme.Color.base.ignoresSafeArea()
+            Theme.Color.sheet.ignoresSafeArea()
 
             VStack(alignment: .leading, spacing: 0) {
                 Text(title)
@@ -62,9 +62,5 @@ struct OptionSheet<Option: Identifiable & Equatable>: View {
                 .padding(.bottom, 8)
             }
         }
-        .presentationDetents([.height(CGFloat(options.count) * 50 + 150)])
-        .presentationDragIndicator(.visible)
-        .presentationBackground(Theme.Color.base)
-        .presentationCornerRadius(14)
     }
 }

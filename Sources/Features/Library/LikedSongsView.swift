@@ -103,11 +103,11 @@ struct LikedSongsView: View {
             await library.refresh()
             downloads.restoreState(forCollection: Self.collectionId, songs: source)
         }
-        .sheet(item: $songMenuTarget) { SongActionSheet(song: $0) }
+        .slideUpSheet(item: $songMenuTarget, heightRatio: 0.62) { SongActionSheet(song: $0) }
         #if DEBUG
         .onAppear { if DebugAutoLogin.opensFind { isFinding = true } }
         #endif
-        .sheet(isPresented: $isSortPresented) {
+        .slideUpSheet(isPresented: $isSortPresented, heightRatio: 0.42) {
             OptionSheet(
                 title: "Ordina per",
                 options: LikedSort.allCases,

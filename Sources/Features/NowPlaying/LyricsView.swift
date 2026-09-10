@@ -143,7 +143,6 @@ struct LyricsView: View {
                 footer
             }
         }
-        .presentationBackground(background)
     }
 
     private func colour(for index: Int) -> Color {

@@ -16,16 +16,16 @@ struct CreatePanel: View {
     var body: some View {
         ZStack(alignment: .bottom) {
             Color.black
-                .opacity(isOpen ? 0.55 : 0)
+                .opacity(isOpen ? 0.6 : 0)
                 .ignoresSafeArea()
                 .onTapGesture { close() }
                 .allowsHitTesting(isOpen)
 
             if isOpen {
                 card
-                    .padding(.horizontal, 12)
-                    // Lascia scoperta la barra inferiore, che resta usabile.
-                    .padding(.bottom, Theme.Metric.tabBarHeight + 14)
+                    .padding(.horizontal, 8)
+                    // Lascia scoperta la barra inferiore, che resta in primo piano.
+                    .padding(.bottom, Theme.Metric.tabBarHeight + 18)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
@@ -68,7 +68,7 @@ struct CreatePanel: View {
             }
         }
         .background(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
                 .fill(Theme.Color.surfaceHighlight)
         )
     }

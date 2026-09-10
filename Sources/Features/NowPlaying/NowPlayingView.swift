@@ -83,14 +83,14 @@ struct NowPlayingView: View {
         .animation(Theme.Motion.sheet, value: dragOffset)
         .animation(Theme.Motion.control, value: isScrolledPastPlayer)
         .task(id: song?.id) { await refreshForCurrentSong() }
-        .sheet(isPresented: $isQueuePresented) { QueueView() }
-        .sheet(isPresented: $isMenuPresented) {
+        .slideUpSheet(isPresented: $isQueuePresented, heightRatio: 0.8) { QueueView() }
+        .slideUpSheet(isPresented: $isMenuPresented, heightRatio: 0.62) {
             if let song { SongActionSheet(song: song, opensOverNowPlaying: true) }
         }
         .sheet(isPresented: $isLyricsPresented) {
             if let song, let lyrics { LyricsView(song: song, lyric: lyrics, tint: tint) }
         }
-        .sheet(isPresented: $isTimerPresented) {
+        .slideUpSheet(isPresented: $isTimerPresented, heightRatio: 0.58) {
             SleepTimerSheet()
         }
         #if DEBUG
@@ -149,32 +149,35 @@ struct NowPlayingView: View {
         VStack(spacing: 0) {
             topBar
 
-            Spacer(minLength: 10)
+            // Le due aree vuote hanno pesi diversi: sopra la copertina ne resta
+            // circa il doppio, come nel lettore originale.
+            Spacer(minLength: 12).frame(maxHeight: height * 0.10)
 
             Artwork(coverArt: song.coverArt, size: artworkSize, cornerRadius: 6)
                 .shadow(color: .black.opacity(0.45), radius: 22, y: 12)
                 .id(song.id)
 
-            Spacer(minLength: 10)
+            Spacer(minLength: 12).frame(maxHeight: height * 0.09)
 
             titleRow(for: song)
-                .padding(.bottom, 16)
+                .padding(.bottom, 18)
 
             progressSection
-                .padding(.bottom, 12)
+                .padding(.bottom, 16)
 
             transportControls
-                .padding(.bottom, 22)
+                .padding(.bottom, 26)
 
             bottomBar
+                .padding(.bottom, 6)
         }
         .padding(.horizontal, 24)
-        .frame(height: max(0, height - 74))
+        .frame(height: max(0, height - 66))
     }
 
     private var artworkSize: CGFloat {
         let screen = UIScreen.main.bounds
-        return min(screen.width - 48, screen.height * 0.42)
+        return min(screen.width - 48, screen.height * 0.40)
     }
 
     /// In cima solo il nome della sorgente, su una riga sola.
@@ -613,7 +616,7 @@ struct SleepTimerSheet: View {
 
     var body: some View {
         ZStack {
-            Theme.Color.base.ignoresSafeArea()
+            Theme.Color.sheet.ignoresSafeArea()
 
             VStack(alignment: .leading, spacing: 0) {
                 Text("Timer di spegnimento")
@@ -665,9 +668,5 @@ struct SleepTimerSheet: View {
                 Spacer(minLength: 0)
             }
         }
-        .presentationDetents([.height(CGFloat(SleepTimerOption.all.count) * 48 + 130)])
-        .presentationDragIndicator(.visible)
-        .presentationBackground(Theme.Color.base)
-        .presentationCornerRadius(14)
     }
 }

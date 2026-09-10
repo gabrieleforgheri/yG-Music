@@ -65,7 +65,7 @@ struct SearchView: View {
             }
         }
         #endif
-        .sheet(item: $songMenuTarget) { SongActionSheet(song: $0) }
+        .slideUpSheet(item: $songMenuTarget, heightRatio: 0.62) { SongActionSheet(song: $0) }
     }
 
     // MARK: Pagina di partenza

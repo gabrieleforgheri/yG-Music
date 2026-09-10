@@ -15,8 +15,12 @@ enum Theme {
         static let surfaceHighlight = SwiftUI.Color(hex: 0x242424)
         /// Chip e campi di ricerca sopra fondo scuro.
         static let field = SwiftUI.Color(hex: 0x2A2A2A)
-        /// Nero pieno: barra di navigazione inferiore, gradienti.
+        /// Nero pieno: usato solo dove serve davvero (ricerca a fuoco, testi).
         static let black = SwiftUI.Color.black
+        /// Fondo della barra inferiore: grigio scuro, non nero.
+        static let tabBar = SwiftUI.Color(hex: 0x1A1A1A)
+        /// Fondo delle tendine che salgono dal basso.
+        static let sheet = SwiftUI.Color(hex: 0x1F1F1F)
 
         /// Verde brand: pulsante play, indicatori attivi.
         static let accent = SwiftUI.Color(hex: 0x1DB954)
@@ -56,7 +60,7 @@ enum Theme {
         static let quickPickArtwork: CGFloat = 52
 
         /// Altezza della barra mini player.
-        static let miniPlayerHeight: CGFloat = 52
+        static let miniPlayerHeight: CGFloat = 56
         /// Rientro laterale della mini player rispetto ai bordi schermo.
         static let miniPlayerInset: CGFloat = 8
         /// Altezza della tab bar senza safe area.
@@ -68,6 +72,8 @@ enum Theme {
         static let cardRadius: CGFloat = 8
         /// Raggio della mini player.
         static let miniPlayerRadius: CGFloat = 6
+        /// Raggio degli angoli superiori delle tendine.
+        static let sheetRadius: CGFloat = 16
 
         /// Diametro del pulsante play circolare nelle intestazioni album/playlist.
         static let headerPlayButton: CGFloat = 52

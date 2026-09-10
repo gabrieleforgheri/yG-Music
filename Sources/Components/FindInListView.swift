@@ -69,7 +69,7 @@ struct FindInListView: View {
                 }
             }
         }
-        .sheet(item: $songMenuTarget) { SongActionSheet(song: $0) }
+        .slideUpSheet(item: $songMenuTarget, heightRatio: 0.62) { SongActionSheet(song: $0) }
         .onAppear { isFocused = true }
     }
 

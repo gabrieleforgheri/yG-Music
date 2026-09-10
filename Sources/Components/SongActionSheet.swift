@@ -20,7 +20,7 @@ struct SongActionSheet: View {
 
     var body: some View {
         ZStack {
-            Theme.Color.base.ignoresSafeArea()
+            Theme.Color.sheet.ignoresSafeArea()
 
             ScrollView {
                 VStack(spacing: 0) {
@@ -78,11 +78,7 @@ struct SongActionSheet: View {
                 .padding(.bottom, 32)
             }
         }
-        .presentationDetents([.medium, .large])
-        .presentationDragIndicator(.visible)
-        .presentationBackground(Theme.Color.base)
-        .presentationCornerRadius(14)
-        .sheet(isPresented: $isChoosingPlaylist) {
+        .slideUpSheet(isPresented: $isChoosingPlaylist, heightRatio: 0.8) {
             PlaylistPickerSheet(songIds: [song.id])
         }
     }
@@ -244,7 +240,6 @@ struct PlaylistPickerSheet: View {
             }
             .toolbarBackground(Theme.Color.base, for: .navigationBar)
         }
-        .presentationBackground(Theme.Color.base)
         .alert("Nuova playlist", isPresented: $isCreating) {
             TextField("Nome della playlist", text: $newName)
             Button("Annulla", role: .cancel) { newName = "" }

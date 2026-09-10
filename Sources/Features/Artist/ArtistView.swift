@@ -61,7 +61,7 @@ struct ArtistView: View {
         }
         .toolbar(.hidden, for: .navigationBar)
         .task { await load() }
-        .sheet(item: $songMenuTarget) { SongActionSheet(song: $0) }
+        .slideUpSheet(item: $songMenuTarget, heightRatio: 0.62) { SongActionSheet(song: $0) }
     }
 
     // MARK: Testata

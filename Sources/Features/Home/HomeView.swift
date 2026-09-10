@@ -60,19 +60,9 @@ struct HomeView: View {
 
     // MARK: Sfondo
 
-    /// In cima la Home ha una velatura verde scuro che sfuma nel fondo, come nell'originale.
+    /// Fondo uniforme: la velatura verde in cima non c'è più nell'originale.
     private var background: some View {
-        ZStack(alignment: .top) {
-            Theme.Color.base
-            LinearGradient(
-                colors: [Color(hex: 0x1F3D2B), Theme.Color.base],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            .frame(height: 380)
-            .opacity(max(0, 1 - scrollOffset / 220))
-        }
-        .ignoresSafeArea()
+        Theme.Color.base.ignoresSafeArea()
     }
 
     // MARK: Barra superiore

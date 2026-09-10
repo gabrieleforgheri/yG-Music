@@ -89,12 +89,19 @@ struct MiniPlayerBar: View {
                 .fill(tint)
         )
         // Il filo di avanzamento sta sul bordo inferiore e attraversa tutta la barra.
-        .overlay(alignment: .bottomLeading) {
+        .overlay(alignment: .bottom) {
             GeometryReader { proxy in
-                Capsule()
-                    .fill(Theme.Color.textPrimary)
-                    .frame(width: max(0, proxy.size.width * player.progress), height: 2)
-                    .frame(maxHeight: .infinity, alignment: .bottom)
+                ZStack(alignment: .leading) {
+                    // Traccia appena percettibile e sopra il filo bianco pieno.
+                    Capsule().fill(Color.white.opacity(0.22))
+                    Capsule()
+                        .fill(Color.white)
+                        .frame(width: max(3, proxy.size.width * player.progress))
+                }
+                .frame(height: 3)
+                .frame(maxHeight: .infinity, alignment: .bottom)
+                .padding(.horizontal, 6)
+                .padding(.bottom, 3)
             }
             .allowsHitTesting(false)
         }

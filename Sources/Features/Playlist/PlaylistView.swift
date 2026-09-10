@@ -100,8 +100,8 @@ struct PlaylistView: View {
         }
         .toolbar(.hidden, for: .navigationBar)
         .task { await load() }
-        .sheet(item: $songMenuTarget) { SongActionSheet(song: $0) }
-        .sheet(isPresented: $isMenuPresented) {
+        .slideUpSheet(item: $songMenuTarget, heightRatio: 0.62) { SongActionSheet(song: $0) }
+        .slideUpSheet(isPresented: $isMenuPresented, heightRatio: 0.55) {
             PlaylistActionSheet(
                 name: playlist?.name ?? placeholderName,
                 owner: playlist?.owner ?? session.username,
@@ -121,7 +121,7 @@ struct PlaylistView: View {
                 context: context
             )
         }
-        .sheet(isPresented: $isDetailsPresented) {
+        .slideUpSheet(isPresented: $isDetailsPresented, heightRatio: 0.55) {
             PlaylistDetailsSheet(
                 playlistId: playlistId,
                 name: playlist?.name ?? placeholderName,
@@ -144,7 +144,7 @@ struct PlaylistView: View {
                 tracks: allTracks
             ) { await load() }
         }
-        .sheet(isPresented: $isSortPresented) {
+        .slideUpSheet(isPresented: $isSortPresented, heightRatio: 0.42) {
             OptionSheet(
                 title: "Ordina per",
                 options: PlaylistSort.allCases,
@@ -471,7 +471,7 @@ struct PlaylistActionSheet: View {
 
     var body: some View {
         ZStack {
-            Theme.Color.base.ignoresSafeArea()
+            Theme.Color.sheet.ignoresSafeArea()
 
             ScrollView {
                 VStack(spacing: 0) {
@@ -529,9 +529,5 @@ struct PlaylistActionSheet: View {
                 .padding(.bottom, 32)
             }
         }
-        .presentationDetents([.medium])
-        .presentationDragIndicator(.visible)
-        .presentationBackground(Theme.Color.base)
-        .presentationCornerRadius(14)
     }
 }

@@ -9,8 +9,8 @@ struct QueueView: View {
     @Environment(\.dismiss) private var dismiss
 
     @State private var isTimerPresented = false
-    /// Come nell'originale la coda si apre a metà schermo e si tira su per allargarla.
-    @State private var detent: PresentationDetent = .fraction(0.55)
+    /// La coda si riordina trascinando; il pulsante Modifica accende le maniglie.
+    @State private var isEditing = false
 
     private var upcoming: [Song] {
         guard player.queue.indices.contains(player.currentIndex + 1) else { return [] }
@@ -24,24 +24,14 @@ struct QueueView: View {
 
     var body: some View {
         ZStack(alignment: .bottom) {
-            Theme.Color.surface.ignoresSafeArea()
+            Theme.Color.sheet.ignoresSafeArea()
 
             list
 
             bottomBar
         }
-        .presentationDetents([.fraction(0.55), .large], selection: $detent)
-        .presentationDragIndicator(.visible)
-        .presentationBackground(Theme.Color.surface)
-        .presentationCornerRadius(14)
-        .confirmationDialog("Timer di spegnimento", isPresented: $isTimerPresented, titleVisibility: .visible) {
-            ForEach(SleepTimerOption.all) { option in
-                Button(option.title) { player.setSleepTimer(option) }
-            }
-            if player.sleepTimer != nil {
-                Button("Disattiva il timer", role: .destructive) { player.setSleepTimer(nil) }
-            }
-            Button("Annulla", role: .cancel) {}
+        .slideUpSheet(isPresented: $isTimerPresented, heightRatio: 0.58) {
+            SleepTimerSheet()
         }
     }
 
@@ -51,8 +41,13 @@ struct QueueView: View {
         List {
             Section {
                 if let current = player.currentSong {
-                    currentRow(current)
-                        .queueRowStyle()
+                    VStack(spacing: 0) {
+                        currentRow(current)
+                        Divider()
+                            .overlay(Theme.Color.divider)
+                            .padding(.top, 6)
+                    }
+                    .queueRowStyle()
                 }
             } header: {
                 header
@@ -67,7 +62,7 @@ struct QueueView: View {
                             showsMenu: false,
                             onTap: { player.jump(to: queueIndex(forUpcoming: offset)) }
                         )
-                        .deleteDisabled(true)
+                        .deleteDisabled(!isEditing)
                         .swipeActions(edge: .trailing) {
                             Button(role: .destructive) {
                                 player.removeFromQueue(at: IndexSet(integer: queueIndex(forUpcoming: offset)))
@@ -117,17 +112,34 @@ struct QueueView: View {
     }
 
     private var header: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text("Coda")
-                .font(.system(size: 26, weight: .bold))
-                .foregroundStyle(Theme.Color.textPrimary)
-            Text("In riproduzione da \(player.context.title)")
-                .font(Typography.subtitle)
-                .foregroundStyle(Theme.Color.textSecondary)
+        HStack(alignment: .top) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Coda")
+                    .font(.system(size: 24, weight: .bold))
+                    .foregroundStyle(Theme.Color.textPrimary)
+                Text("In riproduzione da \(player.context.title)")
+                    .font(Typography.subtitle)
+                    .foregroundStyle(Theme.Color.textSecondary)
+                    .lineLimit(1)
+            }
+
+            Spacer(minLength: 8)
+
+            Button {
+                withAnimation(Theme.Motion.control) { isEditing.toggle() }
+            } label: {
+                Text(isEditing ? "Fine" : "Modifica")
+                    .font(.system(size: 14, weight: .bold))
+                    .foregroundStyle(Theme.Color.textPrimary)
+                    .padding(.horizontal, 16)
+                    .frame(height: 34)
+                    .background(Capsule().fill(Theme.Color.surfaceHighlight))
+            }
+            .buttonStyle(PressableButtonStyle(scale: 0.96))
         }
         .textCase(nil)
-        .padding(.bottom, 10)
-        .padding(.top, 4)
+        .padding(.bottom, 8)
+        .padding(.top, 2)
         .listRowInsets(EdgeInsets(top: 0, leading: Theme.Metric.screenPadding, bottom: 0, trailing: Theme.Metric.screenPadding))
     }
 
@@ -144,8 +156,8 @@ struct QueueView: View {
         }
         .foregroundStyle(Theme.Color.textSecondary)
         .textCase(nil)
-        .padding(.top, 12)
-        .padding(.bottom, 4)
+        .padding(.top, 6)
+        .padding(.bottom, 2)
         .listRowInsets(EdgeInsets(top: 0, leading: Theme.Metric.screenPadding, bottom: 0, trailing: Theme.Metric.screenPadding))
     }
 
@@ -190,16 +202,32 @@ struct QueueView: View {
         .deleteDisabled(true)
     }
 
+    private var repeatTitle: String {
+        switch player.repeatMode {
+        case .off: return "Ripeti"
+        case .all: return "Ripeti tutto"
+        case .one: return "Ripeti uno"
+        }
+    }
+
     // MARK: Pulsanti in fondo
 
     private var bottomBar: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 10) {
             QueueActionButton(
                 symbol: "shuffle",
                 title: "Casuale",
                 isActive: player.shuffleEnabled
             ) {
                 player.shuffleEnabled.toggle()
+            }
+
+            QueueActionButton(
+                symbol: player.repeatMode == .one ? "repeat.1" : "repeat",
+                title: repeatTitle,
+                isActive: player.repeatMode != .off
+            ) {
+                player.cycleRepeatMode()
             }
 
             QueueActionButton(
@@ -216,7 +244,7 @@ struct QueueView: View {
         // Fondo pieno: senza, le righe della coda si vedrebbero dietro i pulsanti.
         .background(
             LinearGradient(
-                colors: [Theme.Color.surface.opacity(0), Theme.Color.surface, Theme.Color.surface],
+                colors: [Theme.Color.sheet.opacity(0), Theme.Color.sheet, Theme.Color.sheet],
                 startPoint: .top,
                 endPoint: .bottom
             )

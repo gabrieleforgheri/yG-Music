@@ -156,7 +156,7 @@ struct PlaylistDetailsSheet: View {
 
     var body: some View {
         ZStack {
-            Theme.Color.base.ignoresSafeArea()
+            Theme.Color.sheet.ignoresSafeArea()
 
             VStack(alignment: .leading, spacing: 0) {
                 header
@@ -192,10 +192,6 @@ struct PlaylistDetailsSheet: View {
                 ProgressView().tint(Theme.Color.textPrimary)
             }
         }
-        .presentationDetents([.height(430)])
-        .presentationDragIndicator(.visible)
-        .presentationBackground(Theme.Color.base)
-        .presentationCornerRadius(14)
         .onAppear {
             draftName = name
             draftComment = comment
@@ -331,7 +327,6 @@ struct AddSongsSheet: View {
             .toolbarBackground(Theme.Color.base, for: .navigationBar)
             .toolbarBackground(.visible, for: .navigationBar)
         }
-        .presentationBackground(Theme.Color.base)
     }
 
     private var searchField: some View {
