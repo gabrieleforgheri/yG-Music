@@ -44,6 +44,7 @@ struct MainTabView: View {
     @EnvironmentObject private var session: AppSession
     @EnvironmentObject private var navigator: Navigator
     @EnvironmentObject private var connectivity: Connectivity
+    @EnvironmentObject private var downloads: DownloadManager
 
     @State private var selectedTab: AppTab = .home
     @State private var isNowPlayingPresented = false
@@ -171,16 +172,41 @@ struct MainTabView: View {
                 case .create: break
                 }
             }
-            if let autoplay = DebugAutoLogin.autoplayAlbum {
+            if let albumId = DebugAutoLogin.albumToDownload {
                 Task {
                     guard let client = session.client,
-                          let album = try? await client.album(id: autoplay.id),
+                          let album = try? await client.album(id: albumId),
                           !album.tracks.isEmpty
                     else { return }
+                    downloads.download(
+                        DownloadedCollection(
+                            id: album.id,
+                            kind: .album,
+                            title: album.name,
+                            subtitle: album.artist ?? "",
+                            coverArt: album.coverArt,
+                            songIds: album.tracks.map(\.id)
+                        ),
+                        songs: album.tracks
+                    )
+                }
+            }
+            if let autoplay = DebugAutoLogin.autoplayAlbum {
+                Task {
+                    var tracks: [Song] = []
+                    var title = ""
+                    if let album = try? await session.client?.album(id: autoplay.id), !album.tracks.isEmpty {
+                        tracks = album.tracks
+                        title = album.name
+                    } else {
+                        tracks = downloads.songs(inCollection: autoplay.id)
+                        title = downloads.collections.first { $0.id == autoplay.id }?.title ?? ""
+                    }
+                    guard !tracks.isEmpty else { return }
                     player.play(
-                        songs: album.tracks,
+                        songs: tracks,
                         startAt: 0,
-                        context: PlaybackContext(kind: .album, title: album.name, id: album.id)
+                        context: PlaybackContext(kind: .album, title: title, id: autoplay.id)
                     )
                     if autoplay.openFullScreen {
                         try? await Task.sleep(for: .seconds(1))

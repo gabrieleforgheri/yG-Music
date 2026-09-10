@@ -75,8 +75,11 @@ final class SubsonicClient: @unchecked Sendable {
             self.session = session
         } else {
             let config = URLSessionConfiguration.default
-            config.timeoutIntervalForRequest = 25
-            config.waitsForConnectivity = true
+            config.timeoutIntervalForRequest = 20
+            // Senza rete le richieste devono fallire subito: aspettare che la
+            // connettività torni lascerebbe l'app appesa in modalità aereo.
+            config.waitsForConnectivity = false
+            config.timeoutIntervalForResource = 60
             config.requestCachePolicy = .returnCacheDataElseLoad
             config.urlCache = URLCache(memoryCapacity: 16 << 20, diskCapacity: 256 << 20)
             self.session = URLSession(configuration: config)

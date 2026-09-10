@@ -422,19 +422,24 @@ struct HomeSkeleton: View {
                         .frame(width: 180, height: 20)
                         .padding(.horizontal, Theme.Metric.screenPadding)
 
-                    HStack(spacing: Theme.Metric.cardSpacing) {
-                        ForEach(0..<3, id: \.self) { _ in
-                            VStack(alignment: .leading, spacing: 8) {
-                                RoundedRectangle(cornerRadius: 4)
-                                    .fill(Color.white.opacity(0.08))
-                                    .frame(width: Theme.Metric.shelfCard, height: Theme.Metric.shelfCard)
-                                RoundedRectangle(cornerRadius: 3)
-                                    .fill(Color.white.opacity(0.08))
-                                    .frame(width: 110, height: 12)
+                    // Le tre card sono più larghe dello schermo: senza scorrimento
+                    // orizzontale allargherebbero la pagina e la sposterebbero di lato.
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: Theme.Metric.cardSpacing) {
+                            ForEach(0..<3, id: \.self) { _ in
+                                VStack(alignment: .leading, spacing: 8) {
+                                    RoundedRectangle(cornerRadius: 4)
+                                        .fill(Color.white.opacity(0.08))
+                                        .frame(width: Theme.Metric.shelfCard, height: Theme.Metric.shelfCard)
+                                    RoundedRectangle(cornerRadius: 3)
+                                        .fill(Color.white.opacity(0.08))
+                                        .frame(width: 110, height: 12)
+                                }
                             }
                         }
+                        .padding(.horizontal, Theme.Metric.screenPadding)
                     }
-                    .padding(.horizontal, Theme.Metric.screenPadding)
+                    .scrollDisabled(true)
                 }
             }
         }

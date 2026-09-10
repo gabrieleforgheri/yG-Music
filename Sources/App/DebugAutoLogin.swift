@@ -51,6 +51,11 @@ enum DebugAutoLogin {
         return (id, parts.count > 1 && parts[1] == "full")
     }
 
+    /// Album da scaricare all'avvio, per provare la modalità non in linea.
+    static var albumToDownload: String? {
+        ProcessInfo.processInfo.environment["NAVIFY_DOWNLOAD"]
+    }
+
     /// Elemento di interfaccia da aprire all'avvio: `menu`, `create`, `search`.
     static var initialOverlay: String? {
         ProcessInfo.processInfo.environment["NAVIFY_UI"]

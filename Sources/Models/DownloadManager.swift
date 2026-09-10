@@ -143,6 +143,9 @@ final class DownloadManager: ObservableObject {
                 await downloadSong(track)
                 completed += 1
                 collectionStates[collection.id] = .inProgress(Double(completed) / Double(tracks.count))
+                // L'indice viene salvato a ogni brano: se l'app viene chiusa a metà
+                // scaricamento, quello che è già su disco resta utilizzabile.
+                saveIndex()
             }
             // La copertina della raccolta viene salvata a parte: senza rete
             // serve anche quando i brani hanno copertine proprie.

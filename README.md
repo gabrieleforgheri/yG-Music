@@ -99,6 +99,7 @@ dall'ambiente di lancio, e aprire direttamente una pagina:
 | `NAVIFY_PLAY` | `<idAlbum>` oppure `<idAlbum>:full` |
 | `NAVIFY_QUEUE` | `1` per aprire subito la coda |
 | `NAVIFY_UI` | `menu`, `create`, `search` |
+| `NAVIFY_DOWNLOAD` | `<idAlbum>` da scaricare all'avvio, per provare la modalità non in linea |
 
 Questi agganci sono racchiusi in `#if DEBUG` e non finiscono nella build
 Release: verificabile con `strings` sul binario impacchettato.
