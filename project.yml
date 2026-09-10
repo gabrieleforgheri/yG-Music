@@ -39,3 +39,17 @@ targets:
         SUPPORTED_PLATFORMS: iphoneos iphonesimulator
         SUPPORTS_MACCATALYST: NO
         SWIFT_STRICT_CONCURRENCY: minimal
+
+  NavifyUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - path: Tests/NavifyUITests
+    dependencies:
+      - target: Navify
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.federico.navify.uitests
+        TEST_TARGET_NAME: Navify
+        CODE_SIGNING_ALLOWED: NO

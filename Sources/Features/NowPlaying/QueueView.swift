@@ -117,6 +117,7 @@ struct QueueView: View {
                 Text("Coda")
                     .font(.system(size: 24, weight: .bold))
                     .foregroundStyle(Theme.Color.textPrimary)
+                    .accessibilityIdentifier("queue.title")
                 Text("In riproduzione da \(player.context.title)")
                     .font(Typography.subtitle)
                     .foregroundStyle(Theme.Color.textSecondary)

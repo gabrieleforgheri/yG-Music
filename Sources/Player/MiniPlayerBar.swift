@@ -47,9 +47,8 @@ struct MiniPlayerBar: View {
 
             Spacer(minLength: 8)
 
-            AirPlayRouteButton(tint: UIColor(Theme.Color.textPrimary))
-                .frame(width: 28, height: 28)
-                .accessibilityLabel("Scegli dispositivo di riproduzione")
+            AirPlayRouteButton(tint: UIColor(Theme.Color.textPrimary), size: 16, identifier: "mini.route")
+                .frame(width: 30, height: 30)
 
             SaveToggleButton(
                 isSaved: library.isLiked(song),

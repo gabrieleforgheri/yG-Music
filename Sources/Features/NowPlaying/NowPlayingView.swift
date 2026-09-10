@@ -385,9 +385,7 @@ struct NowPlayingView: View {
 
     private var bottomBar: some View {
         HStack {
-            AirPlayRouteButton(tint: UIColor(Theme.Color.textPrimary))
-                .frame(width: 44, height: 44)
-                .accessibilityLabel("Scegli dispositivo di riproduzione")
+            AirPlayRouteButton(tint: UIColor(Theme.Color.textPrimary), identifier: "player.route")
 
             Spacer()
 
@@ -399,6 +397,8 @@ struct NowPlayingView: View {
             }
             .buttonStyle(PressableButtonStyle())
             .accessibilityLabel("Mostra la coda")
+            // Identificatore stabile: le prove non devono dipendere dalla lingua.
+            .accessibilityIdentifier("player.queue")
         }
     }
 

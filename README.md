@@ -50,6 +50,21 @@ Con un Apple ID gratuito l'app scade dopo 7 giorni: AltStore la rinnova da solo
 finché il computer con AltServer è acceso sulla stessa rete, altrimenti si
 reinstalla a mano.
 
+## Prove
+
+Due prove d'interfaccia coprono i comandi in fondo al lettore, nate da un
+difetto per cui il selettore dell'uscita audio apriva la pagina dell'artista:
+
+```sh
+TEST_RUNNER_NAVIFY_SERVER=... TEST_RUNNER_NAVIFY_USER=... \
+TEST_RUNNER_NAVIFY_PASSWORD=... TEST_RUNNER_NAVIFY_PLAY=<idAlbum>:full \
+xcodebuild test -project Navify.xcodeproj -scheme Navify \
+  -sdk iphonesimulator -destination 'id=<simulatore>' -only-testing:NavifyUITests
+```
+
+Il prefisso `TEST_RUNNER_` serve perché Xcode propaga solo quelle variabili al
+processo di prova dentro il simulatore.
+
 ## Struttura
 
 ```

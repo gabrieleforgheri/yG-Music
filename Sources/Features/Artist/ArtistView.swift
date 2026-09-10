@@ -87,6 +87,7 @@ struct ArtistView: View {
 
                 Text(name)
                     .font(.system(size: 42, weight: .black))
+                    .accessibilityIdentifier("artist.title")
                     .foregroundStyle(Theme.Color.textPrimary)
                     .lineLimit(2)
                     .minimumScaleFactor(0.6)
