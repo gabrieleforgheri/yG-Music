@@ -8,6 +8,7 @@ struct NavifyApp: App {
     @StateObject private var library = LibraryStore()
     @StateObject private var downloads = DownloadManager()
     @StateObject private var navigator = Navigator()
+    @StateObject private var connectivity = Connectivity()
 
     init() {
         AppAppearance.apply()
@@ -21,6 +22,7 @@ struct NavifyApp: App {
                 .environmentObject(library)
                 .environmentObject(downloads)
                 .environmentObject(navigator)
+                .environmentObject(connectivity)
                 .preferredColorScheme(.dark)
                 .tint(Theme.Color.accent)
         }

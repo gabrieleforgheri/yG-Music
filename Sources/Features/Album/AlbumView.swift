@@ -8,6 +8,7 @@ struct AlbumView: View {
     @EnvironmentObject private var player: PlayerEngine
     @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var downloads: DownloadManager
+    @EnvironmentObject private var connectivity: Connectivity
     @Environment(\.dismiss) private var dismiss
 
     let albumId: String
@@ -174,7 +175,7 @@ struct AlbumView: View {
             .accessibilityLabel(isSaved ? "Rimuovi dalla libreria" : "Salva nella libreria")
 
             DownloadButton(state: downloads.state(forCollection: albumId)) {
-                downloads.toggle(collectionId: albumId, songs: allTracks)
+                downloads.toggle(downloadRecord, songs: allTracks)
             }
 
             Button {
@@ -214,6 +215,18 @@ struct AlbumView: View {
         }
         .padding(.horizontal, Theme.Metric.screenPadding)
         .padding(.bottom, 16)
+    }
+
+    /// Dati salvati insieme ai file, per poter mostrare l'album anche senza rete.
+    private var downloadRecord: DownloadedCollection {
+        DownloadedCollection(
+            id: albumId,
+            kind: .album,
+            title: album?.name ?? placeholderTitle,
+            subtitle: album?.artist ?? "",
+            coverArt: album?.coverArt,
+            songIds: allTracks.map(\.id)
+        )
     }
 
     private var isSaved: Bool {
@@ -292,6 +305,11 @@ struct AlbumView: View {
     // MARK: Caricamento
 
     private func load() async {
+        // Senza server si mostra quello che è già stato scaricato.
+        if connectivity.isOffline, let local = localAlbum() {
+            album = local
+            return
+        }
         guard let client = session.client else { return }
         do {
             let loaded = try await client.album(id: albumId)
@@ -327,8 +345,36 @@ struct AlbumView: View {
                     .map { $0 }
             }
         } catch {
-            errorMessage = (error as? SubsonicError)?.errorDescription ?? error.localizedDescription
+            connectivity.reportFailure(error)
+            // Se la copia locale esiste, l'errore di rete non deve svuotare la pagina.
+            if let local = localAlbum() {
+                album = local
+            } else {
+                errorMessage = (error as? SubsonicError)?.errorDescription ?? error.localizedDescription
+            }
         }
+    }
+
+    /// Ricompone l'album dai dati salvati insieme ai file scaricati.
+    private func localAlbum() -> Album? {
+        let tracks = downloads.songs(inCollection: albumId)
+        guard !tracks.isEmpty else { return nil }
+        let record = downloads.collections.first { $0.id == albumId }
+        return Album(
+            id: albumId,
+            name: record?.title ?? placeholderTitle,
+            artist: record?.subtitle ?? tracks.first?.artist,
+            artistId: tracks.first?.artistId,
+            coverArt: record?.coverArt ?? tracks.first?.coverArt,
+            songCount: tracks.count,
+            duration: tracks.reduce(0) { $0 + ($1.duration ?? 0) },
+            year: tracks.first?.year,
+            genre: tracks.first?.genre,
+            created: nil,
+            starred: nil,
+            playCount: nil,
+            song: tracks
+        )
     }
 
     // MARK: Formattazione

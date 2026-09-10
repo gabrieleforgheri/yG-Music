@@ -7,6 +7,7 @@ struct LikedSongsView: View {
     @EnvironmentObject private var player: PlayerEngine
     @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var downloads: DownloadManager
+    @EnvironmentObject private var connectivity: Connectivity
     @Environment(\.dismiss) private var dismiss
 
     @State private var scrollOffset: CGFloat = 0
@@ -14,12 +15,24 @@ struct LikedSongsView: View {
     @State private var searchText = ""
     @State private var isSearchVisible = false
 
+    /// Identificativo con cui i preferiti compaiono fra le raccolte scaricate.
+    static let collectionId = "liked"
+
     private let artworkSize: CGFloat = 200
     private let tint = Color(hex: 0x4300B0)
 
+    /// Senza server si usano i preferiti salvati insieme ai file scaricati.
+    private var source: [Song] {
+        if connectivity.isOffline || library.likedSongs.isEmpty {
+            let local = downloads.songs(inCollection: Self.collectionId)
+            if !local.isEmpty { return local }
+        }
+        return library.likedSongs
+    }
+
     private var songs: [Song] {
-        guard !searchText.isEmpty else { return library.likedSongs }
-        return library.likedSongs.filter {
+        guard !searchText.isEmpty else { return source }
+        return source.filter {
             $0.title.localizedCaseInsensitiveContains(searchText)
                 || ($0.artist ?? "").localizedCaseInsensitiveContains(searchText)
         }
@@ -62,7 +75,7 @@ struct LikedSongsView: View {
         .toolbar(.hidden, for: .navigationBar)
         .task {
             await library.refresh()
-            downloads.restoreState(forCollection: "liked", songs: library.likedSongs)
+            downloads.restoreState(forCollection: Self.collectionId, songs: library.likedSongs)
         }
         .sheet(item: $songMenuTarget) { SongActionSheet(song: $0) }
     }
@@ -93,7 +106,7 @@ struct LikedSongsView: View {
                     .foregroundStyle(Theme.Color.textPrimary)
             }
 
-            Text(library.likedSongs.count == 1 ? "1 brano" : "\(library.likedSongs.count) brani")
+            Text(source.count == 1 ? "1 brano" : "\(source.count) brani")
                 .font(Typography.subtitle)
                 .foregroundStyle(Theme.Color.textSecondary)
         }
@@ -113,8 +126,18 @@ struct LikedSongsView: View {
             .buttonStyle(PressableButtonStyle())
             .accessibilityLabel("Cerca fra i preferiti")
 
-            DownloadButton(state: downloads.state(forCollection: "liked")) {
-                downloads.toggle(collectionId: "liked", songs: library.likedSongs)
+            DownloadButton(state: downloads.state(forCollection: LikedSongsView.collectionId)) {
+                downloads.toggle(
+                    DownloadedCollection(
+                        id: LikedSongsView.collectionId,
+                        kind: .liked,
+                        title: "Brani che ti piacciono",
+                        subtitle: "\(source.count) brani",
+                        coverArt: nil,
+                        songIds: source.map(\.id)
+                    ),
+                    songs: source
+                )
             }
 
             Spacer()

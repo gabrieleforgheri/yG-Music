@@ -8,6 +8,7 @@ struct PlaylistView: View {
     @EnvironmentObject private var player: PlayerEngine
     @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var downloads: DownloadManager
+    @EnvironmentObject private var connectivity: Connectivity
     @Environment(\.dismiss) private var dismiss
 
     let playlistId: String
@@ -237,7 +238,7 @@ struct PlaylistView: View {
     private var actionRow: some View {
         HStack(spacing: 20) {
             DownloadButton(state: downloads.state(forCollection: playlistId)) {
-                downloads.toggle(collectionId: playlistId, songs: allTracks)
+                downloads.toggle(downloadRecord, songs: allTracks)
             }
 
             Button {
@@ -275,6 +276,17 @@ struct PlaylistView: View {
         }
         .padding(.horizontal, Theme.Metric.screenPadding)
         .padding(.bottom, 16)
+    }
+
+    private var downloadRecord: DownloadedCollection {
+        DownloadedCollection(
+            id: playlistId,
+            kind: .playlist,
+            title: playlist?.name ?? placeholderName,
+            subtitle: "\(playlist?.songCount ?? allTracks.count) brani",
+            coverArt: playlist?.coverArt ?? allTracks.first?.coverArt,
+            songIds: allTracks.map(\.id)
+        )
     }
 
     /// La fila di pillole sotto i comandi principali, come nell'originale.
@@ -323,6 +335,26 @@ struct PlaylistView: View {
         }
     }
 
+    /// Ricompone la playlist dai dati salvati insieme ai file scaricati.
+    private func localPlaylist() -> Playlist? {
+        let tracks = downloads.songs(inCollection: playlistId)
+        guard !tracks.isEmpty else { return nil }
+        let record = downloads.collections.first { $0.id == playlistId }
+        return Playlist(
+            id: playlistId,
+            name: record?.title ?? placeholderName,
+            comment: nil,
+            owner: session.username,
+            songCount: tracks.count,
+            duration: tracks.reduce(0) { $0 + ($1.duration ?? 0) },
+            created: nil,
+            changed: nil,
+            coverArt: record?.coverArt,
+            public: nil,
+            entry: tracks
+        )
+    }
+
     /// Rimuove il brano usando la sua posizione reale nella playlist,
     /// non quella nella lista ordinata o filtrata che si sta guardando.
     private func remove(_ song: Song) async {
@@ -336,8 +368,12 @@ struct PlaylistView: View {
     // MARK: Caricamento
 
     private func load() async {
+        if connectivity.isOffline, let local = localPlaylist() {
+            playlist = local
+            return
+        }
         guard let client = session.client else { return }
-        playlist = try? await client.playlist(id: playlistId)
+        playlist = (try? await client.playlist(id: playlistId)) ?? localPlaylist()
         downloads.restoreState(forCollection: playlistId, songs: allTracks)
 
         // La tinta viene dalla copertina della playlist o, in mancanza, dal primo brano.

@@ -43,6 +43,7 @@ struct MainTabView: View {
     @EnvironmentObject private var player: PlayerEngine
     @EnvironmentObject private var session: AppSession
     @EnvironmentObject private var navigator: Navigator
+    @EnvironmentObject private var connectivity: Connectivity
 
     @State private var selectedTab: AppTab = .home
     @State private var isNowPlayingPresented = false
@@ -109,7 +110,18 @@ struct MainTabView: View {
                     onReselect: popToRoot,
                     onAction: { isCreatePresented = true }
                 )
+
+                if connectivity.isOffline {
+                    Text("Non sei in linea")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(Theme.Color.textSecondary)
+                        .frame(maxWidth: .infinity)
+                        .padding(.top, 2)
+                        .padding(.bottom, 2)
+                        .transition(.opacity)
+                }
             }
+            .animation(Theme.Motion.control, value: connectivity.isOffline)
             .animation(Theme.Motion.sheet, value: player.hasActiveTrack)
         }
         .fullScreenCover(isPresented: $isNowPlayingPresented) {

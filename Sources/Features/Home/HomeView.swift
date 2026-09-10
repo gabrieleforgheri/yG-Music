@@ -6,6 +6,8 @@ struct HomeView: View {
     @EnvironmentObject private var session: AppSession
     @EnvironmentObject private var player: PlayerEngine
     @EnvironmentObject private var library: LibraryStore
+    @EnvironmentObject private var downloads: DownloadManager
+    @EnvironmentObject private var connectivity: Connectivity
 
     @StateObject private var model = HomeViewModel()
     @State private var filter: HomeFilter = .all
@@ -29,7 +31,9 @@ struct HomeView: View {
                     // Lo spazio lasciato libero corrisponde all'altezza della barra sovrapposta.
                     Color.clear.frame(height: 52)
 
-                    if model.isLoading && model.quickPicks.isEmpty {
+                    if connectivity.isOffline {
+                        offlineContent
+                    } else if model.isLoading && model.quickPicks.isEmpty {
                         HomeSkeleton()
                     } else {
                         content
@@ -88,6 +92,96 @@ struct HomeView: View {
                 .opacity(min(1, max(0, scrollOffset / 60)))
                 .ignoresSafeArea(edges: .top)
         )
+    }
+
+    // MARK: Senza collegamento al server
+
+    /// Quando il server non risponde resta solo ciò che è già sul telefono.
+    @ViewBuilder
+    private var offlineContent: some View {
+        if downloads.collections.isEmpty {
+            VStack(spacing: 14) {
+                Image(systemName: "wifi.slash")
+                    .font(.system(size: 40))
+                    .foregroundStyle(Theme.Color.textTertiary)
+                Text("Non riesco a raggiungere il server")
+                    .font(.system(size: 19, weight: .bold))
+                    .foregroundStyle(Theme.Color.textPrimary)
+                    .multilineTextAlignment(.center)
+                Text("Controlla la connessione. Gli album e le playlist che scarichi restano ascoltabili anche senza rete.")
+                    .font(Typography.subtitle)
+                    .foregroundStyle(Theme.Color.textSecondary)
+                    .multilineTextAlignment(.center)
+
+                Button {
+                    Task { await connectivity.check() }
+                } label: {
+                    Text(connectivity.isChecking ? "Riprovo…" : "Riprova")
+                        .font(Typography.button)
+                        .foregroundStyle(.black)
+                        .padding(.horizontal, 26)
+                        .frame(height: 44)
+                        .background(Capsule().fill(Theme.Color.accentBright))
+                }
+                .buttonStyle(PressableButtonStyle(scale: 0.97))
+                .disabled(connectivity.isChecking)
+                .padding(.top, 6)
+            }
+            .padding(.horizontal, 36)
+            .padding(.top, 90)
+        } else {
+            VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Mentre non sei in linea")
+                        .font(Typography.sectionHeader)
+                        .foregroundStyle(Theme.Color.textPrimary)
+                    Text("Puoi ascoltare quello che hai scaricato.")
+                        .font(Typography.subtitle)
+                        .foregroundStyle(Theme.Color.textSecondary)
+                }
+                .padding(.horizontal, Theme.Metric.screenPadding)
+
+                LazyVGrid(
+                    columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)],
+                    spacing: 8
+                ) {
+                    ForEach(downloads.collections) { collection in
+                        NavigationLink(value: offlineRoute(for: collection)) {
+                            HStack(spacing: 8) {
+                                Artwork(
+                                    coverArt: collection.coverArt,
+                                    size: Theme.Metric.quickPickArtwork,
+                                    cornerRadius: 4,
+                                    placeholderSymbol: collection.kind == .album ? "music.note" : "music.note.list"
+                                )
+                                Text(collection.title)
+                                    .font(.system(size: 13, weight: .bold))
+                                    .foregroundStyle(Theme.Color.textPrimary)
+                                    .lineLimit(2)
+                                    .multilineTextAlignment(.leading)
+                                Spacer(minLength: 0)
+                            }
+                            .padding(.trailing, 8)
+                            .frame(height: Theme.Metric.quickPickArtwork)
+                            .background(
+                                RoundedRectangle(cornerRadius: 4, style: .continuous)
+                                    .fill(Color.white.opacity(0.1))
+                            )
+                        }
+                        .buttonStyle(PressableButtonStyle(scale: 0.97))
+                    }
+                }
+                .padding(.horizontal, Theme.Metric.screenPadding)
+            }
+        }
+    }
+
+    private func offlineRoute(for collection: DownloadedCollection) -> Route {
+        switch collection.kind {
+        case .album: return .album(id: collection.id, title: collection.title)
+        case .playlist: return .playlist(id: collection.id, name: collection.title)
+        case .liked: return .likedSongs
+        }
     }
 
     // MARK: Contenuto

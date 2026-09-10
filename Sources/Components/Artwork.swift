@@ -5,6 +5,7 @@ import SwiftUI
 struct Artwork: View {
 
     @EnvironmentObject private var session: AppSession
+    @EnvironmentObject private var downloads: DownloadManager
 
     let coverArt: String?
     /// Indirizzo diretto dell'immagine, usato quando non passa da `getCoverArt`.
@@ -24,7 +25,11 @@ struct Artwork: View {
             .fill(Theme.Color.artworkPlaceholder)
             .frame(width: size, height: size)
             .overlay {
-                if let url = remoteURL ?? session.client?.coverArtURL(coverArt, size: size) {
+                // Una copertina già scaricata si legge da disco: è l'unica
+                // che resta visibile quando il server non è raggiungibile.
+                if let url = downloads.localArtworkURL(for: coverArt)
+                    ?? remoteURL
+                    ?? session.client?.coverArtURL(coverArt, size: size) {
                     AsyncImage(url: url, transaction: Transaction(animation: .easeOut(duration: 0.2))) { phase in
                         switch phase {
                         case .success(let image):

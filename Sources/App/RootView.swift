@@ -7,6 +7,7 @@ struct RootView: View {
     @EnvironmentObject private var player: PlayerEngine
     @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var downloads: DownloadManager
+    @EnvironmentObject private var connectivity: Connectivity
 
     var body: some View {
         ZStack {
@@ -31,8 +32,10 @@ struct RootView: View {
             player.client = client
             library.client = client
             downloads.client = client
+            connectivity.client = client
         }
         .onAppear {
+            connectivity.startPolling()
             player.quality = session.audioQuality
             downloads.quality = session.audioQuality
             // Un brano già scaricato viene letto da disco invece che dalla rete.

@@ -27,7 +27,7 @@ struct SubsonicErrorBody: Decodable {
 
 // MARK: - Entità
 
-struct Song: Decodable, Identifiable, Hashable {
+struct Song: Codable, Identifiable, Hashable {
     let id: String
     let title: String
     let album: String?
@@ -59,7 +59,7 @@ struct Song: Decodable, Identifiable, Hashable {
     }
 }
 
-struct Album: Decodable, Identifiable, Hashable {
+struct Album: Codable, Identifiable, Hashable {
     let id: String
     let name: String
     let artist: String?
@@ -79,7 +79,7 @@ struct Album: Decodable, Identifiable, Hashable {
     var tracks: [Song] { song ?? [] }
 }
 
-struct Artist: Decodable, Identifiable, Hashable {
+struct Artist: Codable, Identifiable, Hashable {
     let id: String
     let name: String
     let coverArt: String?
@@ -110,7 +110,7 @@ struct ArtistInfo: Decodable, Hashable {
     var similar: [Artist] { similarArtist ?? [] }
 }
 
-struct Playlist: Decodable, Identifiable, Hashable {
+struct Playlist: Codable, Identifiable, Hashable {
     let id: String
     let name: String
     let comment: String?
@@ -120,9 +120,12 @@ struct Playlist: Decodable, Identifiable, Hashable {
     let created: String?
     let changed: String?
     let coverArt: String?
+    /// Visibile agli altri utenti del server.
+    let `public`: Bool?
     let entry: [Song]?
 
     var tracks: [Song] { entry ?? [] }
+    var isPublic: Bool { self.public ?? false }
 }
 
 struct Genre: Decodable, Hashable, Identifiable {

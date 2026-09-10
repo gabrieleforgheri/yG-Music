@@ -18,6 +18,8 @@ struct SongRow: View {
     }
 
     @EnvironmentObject private var player: PlayerEngine
+    @EnvironmentObject private var downloads: DownloadManager
+    @EnvironmentObject private var library: LibraryStore
 
     let song: Song
     var style: Style = .artwork
@@ -44,10 +46,26 @@ struct SongRow: View {
                         .lineLimit(1)
                 }
 
-                Text(secondaryLine)
-                    .font(Typography.subtitle)
-                    .foregroundStyle(Theme.Color.textSecondary)
-                    .lineLimit(1)
+                HStack(spacing: 5) {
+                    // Piccoli segni verdi: brano scaricato e brano fra i preferiti,
+                    // così si riconoscono a colpo d'occhio dentro una lista.
+                    if downloads.isDownloaded(song) {
+                        Image(systemName: "arrow.down.circle.fill")
+                            .font(.system(size: 12))
+                            .foregroundStyle(Theme.Color.accent)
+                            .accessibilityLabel("Scaricato")
+                    }
+                    if library.isLiked(song) {
+                        Image(systemName: "heart.fill")
+                            .font(.system(size: 11))
+                            .foregroundStyle(Theme.Color.accent)
+                            .accessibilityLabel("Fra i tuoi preferiti")
+                    }
+                    Text(secondaryLine)
+                        .font(Typography.subtitle)
+                        .foregroundStyle(Theme.Color.textSecondary)
+                        .lineLimit(1)
+                }
             }
 
             Spacer(minLength: 8)

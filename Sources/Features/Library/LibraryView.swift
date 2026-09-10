@@ -7,6 +7,8 @@ struct LibraryView: View {
     @EnvironmentObject private var session: AppSession
     @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var player: PlayerEngine
+    @EnvironmentObject private var downloads: DownloadManager
+    @EnvironmentObject private var connectivity: Connectivity
 
     @State private var filter: LibraryFilter = .all
     @State private var sort: LibrarySort = .recent
@@ -17,6 +19,7 @@ struct LibraryView: View {
 
     enum LibraryFilter: String, CaseIterable, Identifiable {
         case all = "Tutto"
+        case downloaded = "Scaricati"
         case playlists = "Playlist"
         case artists = "Artisti"
         case albums = "Album"
@@ -156,7 +159,7 @@ struct LibraryView: View {
 
     private var listContent: some View {
         LazyVStack(spacing: 0) {
-            if filter == .all || filter == .playlists {
+            if !connectivity.isOffline, filter == .all || filter == .playlists {
                 NavigationLink(value: Route.likedSongs) {
                     LikedSongsRow(count: library.likedSongs.count)
                 }
@@ -171,7 +174,7 @@ struct LibraryView: View {
                 .contextMenu { contextMenu(for: entry) }
             }
 
-            if entries.isEmpty && filter != .all {
+            if entries.isEmpty && (filter != .all || connectivity.isOffline) {
                 EmptyStateView(
                     symbol: emptySymbol,
                     title: emptyTitle,
@@ -187,7 +190,7 @@ struct LibraryView: View {
             columns: [GridItem(.flexible(), spacing: 16), GridItem(.flexible(), spacing: 16)],
             spacing: 20
         ) {
-            if filter == .all || filter == .playlists {
+            if !connectivity.isOffline, filter == .all || filter == .playlists {
                 NavigationLink(value: Route.likedSongs) {
                     VStack(alignment: .leading, spacing: 8) {
                         LikedSongsTile(size: gridItemSize)
@@ -254,6 +257,11 @@ struct LibraryView: View {
     // MARK: Composizione dell'elenco
 
     private var entries: [LibraryEntry] {
+        // Senza server si può mostrare soltanto ciò che è già su questo telefono.
+        if connectivity.isOffline || filter == .downloaded {
+            return downloadedEntries
+        }
+
         var result: [LibraryEntry] = []
 
         if filter == .all || filter == .playlists {
@@ -311,8 +319,34 @@ struct LibraryView: View {
         }
     }
 
+    /// Raccolte presenti su disco, con i dati salvati al momento dello scaricamento.
+    private var downloadedEntries: [LibraryEntry] {
+        downloads.collections.map { collection in
+            LibraryEntry(
+                id: "download-\(collection.id)",
+                title: collection.title,
+                subtitle: "\(collection.kind.label) • Scaricato",
+                coverArt: collection.coverArt ?? downloads.songs(inCollection: collection.id).first?.coverArt,
+                isCircular: false,
+                placeholderSymbol: collection.kind == .album ? "music.note" : "music.note.list",
+                sortKey: collection.title,
+                route: route(for: collection)
+            )
+        }
+    }
+
+    private func route(for collection: DownloadedCollection) -> Route {
+        switch collection.kind {
+        case .album: return .album(id: collection.id, title: collection.title)
+        case .playlist: return .playlist(id: collection.id, name: collection.title)
+        case .liked: return .likedSongs
+        }
+    }
+
     private var emptySymbol: String {
+        if connectivity.isOffline { return "arrow.down.circle" }
         switch filter {
+        case .downloaded: return "arrow.down.circle"
         case .playlists: return "music.note.list"
         case .artists: return "person.2"
         case .albums: return "square.stack"
@@ -321,7 +355,9 @@ struct LibraryView: View {
     }
 
     private var emptyTitle: String {
+        if connectivity.isOffline { return "Nessun contenuto scaricato" }
         switch filter {
+        case .downloaded: return "Nessun contenuto scaricato"
         case .playlists: return "Nessuna playlist"
         case .artists: return "Nessun artista seguito"
         case .albums: return "Nessun album salvato"
@@ -330,7 +366,11 @@ struct LibraryView: View {
     }
 
     private var emptyMessage: String {
+        if connectivity.isOffline {
+            return "Quando sarai di nuovo in linea, scarica album o playlist per ascoltarli ovunque."
+        }
         switch filter {
+        case .downloaded: return "Tocca la freccia in una pagina album o playlist per scaricarla."
         case .playlists: return "Tocca il più in alto a destra per crearne una."
         case .artists: return "Segui un artista dalla sua pagina per ritrovarlo qui."
         case .albums: return "Salva un album dalla sua pagina per ritrovarlo qui."
