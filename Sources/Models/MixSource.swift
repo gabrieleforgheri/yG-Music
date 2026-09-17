@@ -3,7 +3,7 @@ import Foundation
 /// Da cosa nasce un mix generato in locale.
 /// Sostituisce le raccolte algoritmiche che il server non può fornire,
 /// costruendole dalla libreria dell'utente.
-enum MixSource: Hashable {
+enum MixSource: Hashable, Codable {
     /// Brani simili a un brano di riferimento, tramite `sonicSimilarity` di Navidrome.
     case similarTo(songId: String)
     /// Selezione casuale dentro un genere.
@@ -15,7 +15,7 @@ enum MixSource: Hashable {
 }
 
 /// Descrizione di un mix pronto per essere mostrato in una card.
-struct Mix: Identifiable, Hashable {
+struct Mix: Identifiable, Hashable, Codable {
     let id: String
     let title: String
     let subtitle: String

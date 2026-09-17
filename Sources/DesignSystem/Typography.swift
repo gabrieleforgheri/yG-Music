@@ -5,8 +5,9 @@ import SwiftUI
 /// un grotesque geometrico libero con metriche molto vicine, con fallback di sistema.
 enum Typography {
 
-    /// Nome della famiglia inclusa nel bundle. Se il file non è presente si ricade sul font di sistema.
-    private static let family = "Figtree"
+    /// Nome della famiglia inclusa nel bundle. Se il file non è presente si
+    /// ricade sul carattere di sistema.
+    private static let family = "PlusJakartaSans"
 
     private static var isAvailable: Bool = {
         UIFont(name: "\(family)-Regular", size: 12) != nil
@@ -19,8 +20,7 @@ enum Typography {
 
     private static func postScriptName(for weight: Font.Weight) -> String {
         switch weight {
-        case .black: return "\(family)-Black"
-        case .heavy: return "\(family)-ExtraBold"
+        case .black, .heavy: return "\(family)-ExtraBold"
         case .bold: return "\(family)-Bold"
         case .semibold: return "\(family)-SemiBold"
         case .medium: return "\(family)-Medium"
@@ -38,11 +38,11 @@ enum Typography {
     /// Intestazione di una shelf ("Ascoltati di recente").
     static let sectionHeader = font(18, .bold)
     /// Titolo brano nelle righe di lista.
-    static let rowTitle = font(15, .regular)
+    static let rowTitle = font(16, .regular)
     /// Titolo card nelle shelf.
-    static let cardTitle = font(13, .semibold)
+    static let cardTitle = font(14, .semibold)
     /// Sottotitolo card e riga secondaria delle liste.
-    static let subtitle = font(12.5, .regular)
+    static let subtitle = font(13, .regular)
     /// Metadati minori (durata, contatori).
     static let caption = font(11.5, .regular)
     /// Testo dei pulsanti pillola.

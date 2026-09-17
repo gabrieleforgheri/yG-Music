@@ -24,9 +24,19 @@ final class LibraryStore: ObservableObject {
         get { storedClient }
         set {
             storedClient = newValue
-            if newValue != nil { Task { await refresh() } }
+            guard newValue != nil else { return }
+            Task {
+                // Prima si mostra l'ultima copia salvata, poi si chiede al
+                // server: così la libreria non appare vuota per un istante.
+                await restoreFromCache()
+                await refresh()
+            }
         }
     }
+
+    /// Vero finché non è arrivata la prima risposta del server: serve a
+    /// distinguere "ancora niente" da "davvero vuoto".
+    @Published private(set) var hasLoadedOnce = false
 
     // MARK: Interrogazioni
 
@@ -51,8 +61,35 @@ final class LibraryStore: ObservableObject {
             likedSongIds = Set(starred.songs.map(\.id))
             savedAlbumIds = Set(starred.albums.map(\.id))
             followedArtistIds = Set(starred.artists.map(\.id))
+            hasLoadedOnce = true
+
+            await LibraryCache.shared.save(starred.songs, in: .likedSongs)
+            await LibraryCache.shared.save(starred.albums, in: .savedAlbums)
+            await LibraryCache.shared.save(starred.artists, in: .followedArtists)
         }
+        // Una risposta mancata non svuota quello che è già a schermo.
         if let items = await playlistsTask {
+            playlists = items
+            hasLoadedOnce = true
+            await LibraryCache.shared.save(items, in: .playlists)
+        }
+    }
+
+    /// Ricarica l'ultima copia salvata, senza toccare la rete.
+    private func restoreFromCache() async {
+        if let songs = await LibraryCache.shared.load([Song].self, from: .likedSongs) {
+            likedSongs = songs
+            likedSongIds = Set(songs.map(\.id))
+        }
+        if let albums = await LibraryCache.shared.load([Album].self, from: .savedAlbums) {
+            savedAlbums = albums
+            savedAlbumIds = Set(albums.map(\.id))
+        }
+        if let artists = await LibraryCache.shared.load([Artist].self, from: .followedArtists) {
+            followedArtists = artists
+            followedArtistIds = Set(artists.map(\.id))
+        }
+        if let items = await LibraryCache.shared.load([Playlist].self, from: .playlists) {
             playlists = items
         }
     }

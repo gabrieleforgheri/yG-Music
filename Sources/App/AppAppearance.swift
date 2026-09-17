@@ -50,7 +50,14 @@ extension UINavigationController: @retroactive UIGestureRecognizerDelegate {
     }
 
     public func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
-        viewControllers.count > 1
+        guard viewControllers.count > 1 else { return false }
+        // Il riconoscitore di sistema chiede uno spostamento netto prima di
+        // partire: qui basta un movimento verso destra, così il ritorno
+        // risponde subito invece di richiedere una trascinata lunga.
+        if let pan = gestureRecognizer as? UIPanGestureRecognizer {
+            return pan.translation(in: pan.view).x > 0
+        }
+        return true
     }
 
     /// Il gesto non deve rubare gli scorrimenti orizzontali interni alla pagina,

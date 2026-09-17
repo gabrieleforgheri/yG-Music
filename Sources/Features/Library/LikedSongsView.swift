@@ -20,6 +20,7 @@ struct LikedSongsView: View {
     @State private var findText = ""
     @State private var isFinding = false
     @State private var sort: LikedSort = .recent
+    @State private var isDescending = true
     @State private var isSortPresented = false
 
     /// Identificativo con cui i preferiti compaiono fra le raccolte scaricate.
@@ -54,6 +55,7 @@ struct LikedSongsView: View {
         case .artist: result.sort { ($0.artist ?? "").localizedCaseInsensitiveCompare($1.artist ?? "") == .orderedAscending }
         case .album: result.sort { ($0.album ?? "").localizedCaseInsensitiveCompare($1.album ?? "") == .orderedAscending }
         }
+        if sort == .recent ? !isDescending : isDescending { result.reverse() }
         guard !findText.isEmpty else { return result }
         return result.filter {
             $0.title.localizedCaseInsensitiveContains(findText)
@@ -110,11 +112,11 @@ struct LikedSongsView: View {
         .onAppear { if DebugAutoLogin.opensFind { isFinding = true } }
         #endif
         .slideUpSheet(isPresented: $isSortPresented, heightRatio: 0.42) {
-            OptionSheet(
-                title: "Ordina per",
+            SortSheet(
                 options: LikedSort.allCases,
                 label: { $0.rawValue },
-                selection: $sort
+                selection: $sort,
+                isDescending: $isDescending
             )
         }
         .fullScreenCover(isPresented: $isFinding) {
@@ -208,10 +210,7 @@ struct LikedSongsView: View {
             Spacer()
 
             Button {
-                player.shuffleEnabled.toggle()
-                if player.shuffleEnabled, !songs.isEmpty {
-                    player.playShuffled(songs: songs, context: context)
-                }
+                player.toggleShuffle()
             } label: {
                 Image(systemName: "shuffle")
                     .font(.system(size: 22))
@@ -223,6 +222,8 @@ struct LikedSongsView: View {
             PrimaryPlayButton(isPlaying: isPlayingLiked) {
                 if isPlayingLiked {
                     player.pause()
+                } else if player.shuffleEnabled {
+                    player.playShuffled(songs: songs, context: context)
                 } else {
                     player.play(songs: songs, startAt: 0, context: context)
                 }
@@ -244,6 +245,7 @@ struct LikedSongsView: View {
                     onSavedTapped: { savedInTarget = $0 }
                 )
                 .padding(.horizontal, Theme.Metric.screenPadding)
+                .swipeToQueue(song)
             }
 
             if songs.isEmpty {

@@ -60,19 +60,10 @@ struct MiniPlayerBar: View {
             Button {
                 player.togglePlayPause()
             } label: {
-                Group {
-                    if player.isBuffering {
-                        ProgressView()
-                            .progressViewStyle(.circular)
-                            .tint(Theme.Color.textPrimary)
-                            .scaleEffect(0.75)
-                    } else {
-                        Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
-                            .font(.system(size: 21))
-                            .foregroundStyle(Theme.Color.textPrimary)
-                    }
-                }
-                .frame(width: 30, height: 30)
+                Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
+                    .font(.system(size: 21))
+                    .foregroundStyle(Theme.Color.textPrimary)
+                    .frame(width: 30, height: 30)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)

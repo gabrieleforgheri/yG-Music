@@ -132,7 +132,7 @@ struct ArtistView: View {
             .accessibilityLabel("Altre opzioni per l'artista")
 
             Button {
-                player.shuffleEnabled.toggle()
+                player.toggleShuffle()
             } label: {
                 Image(systemName: "shuffle")
                     .font(.system(size: 22))
@@ -146,6 +146,8 @@ struct ArtistView: View {
             PrimaryPlayButton(isPlaying: isPlayingThisArtist) {
                 if isPlayingThisArtist {
                     player.pause()
+                } else if player.shuffleEnabled {
+                    player.playShuffled(songs: topSongs, context: context)
                 } else {
                     player.play(songs: topSongs, startAt: 0, context: context)
                 }
@@ -185,6 +187,7 @@ struct ArtistView: View {
                         onMenu: { songMenuTarget = song }
                     )
                     .padding(.horizontal, Theme.Metric.screenPadding)
+                    .swipeToQueue(song)
                 }
 
                 if topSongs.count > 5 {

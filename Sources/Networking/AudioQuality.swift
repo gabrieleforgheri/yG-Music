@@ -34,7 +34,7 @@ enum AudioQuality: String, CaseIterable, Codable, Identifiable {
         case .low: return "Circa 96 kbit/s"
         case .normal: return "Circa 160 kbit/s"
         case .high: return "Circa 320 kbit/s"
-        case .lossless: return "File originale, senza conversione"
+        case .lossless: return "File originale, senza conversione. Consigliata: evita che un brano riparta da capo."
         }
     }
 }

@@ -65,3 +65,66 @@ struct OptionSheet<Option: Identifiable & Equatable>: View {
         }
     }
 }
+
+/// Tendina di ordinamento: la voce scelta e il verso, crescente o decrescente.
+struct SortSheet<Option: Identifiable & Equatable>: View {
+
+    @Environment(\.dismiss) private var dismiss
+
+    let options: [Option]
+    let label: (Option) -> String
+    @Binding var selection: Option
+    @Binding var isDescending: Bool
+
+    var body: some View {
+        ZStack {
+            Theme.Color.sheet.ignoresSafeArea()
+
+            VStack(alignment: .leading, spacing: 0) {
+                Text("Ordina per")
+                    .font(.system(size: 13, weight: .bold))
+                    .foregroundStyle(Theme.Color.textSecondary)
+                    .padding(.horizontal, Theme.Metric.screenPadding)
+                    .padding(.top, 18)
+                    .padding(.bottom, 8)
+
+                ForEach(options) { option in
+                    Button {
+                        Haptics.change()
+                        // Ritoccare la voce già scelta inverte il verso.
+                        if option == selection {
+                            isDescending.toggle()
+                        } else {
+                            selection = option
+                        }
+                        dismiss()
+                    } label: {
+                        HStack {
+                            Text(t(label(option)))
+                                .font(.system(size: 17))
+                                .foregroundStyle(option == selection ? Theme.Color.accent : Theme.Color.textPrimary)
+                            Spacer(minLength: 8)
+                            if option == selection {
+                                Image(systemName: isDescending ? "arrow.down" : "arrow.up")
+                                    .font(.system(size: 14, weight: .semibold))
+                                    .foregroundStyle(Theme.Color.accent)
+                            }
+                        }
+                        .padding(.horizontal, Theme.Metric.screenPadding)
+                        .frame(height: 50)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+
+                Text("Tocca di nuovo la voce scelta per invertire l'ordine.")
+                    .font(Typography.caption)
+                    .foregroundStyle(Theme.Color.textTertiary)
+                    .padding(.horizontal, Theme.Metric.screenPadding)
+                    .padding(.top, 10)
+
+                Spacer(minLength: 0)
+            }
+        }
+    }
+}

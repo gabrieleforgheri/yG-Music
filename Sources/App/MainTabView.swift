@@ -107,7 +107,7 @@ struct MainTabView: View {
                     startPoint: .top,
                     endPoint: .bottom
                 )
-                .frame(height: navigator.isSearchFocused ? 0 : (player.hasActiveTrack ? 210 : 130))
+                .frame(height: player.hasActiveTrack ? 210 : 130)
             }
             .ignoresSafeArea(edges: .bottom)
             .allowsHitTesting(false)
@@ -117,7 +117,7 @@ struct MainTabView: View {
             CreatePanel(isOpen: $isCreatePresented)
 
             VStack(spacing: 0) {
-                if player.hasActiveTrack, !navigator.isSearchFocused, !isCreatePresented {
+                if player.hasActiveTrack, !isCreatePresented {
                     MiniPlayerBar(
                         onTap: { isNowPlayingPresented = true },
                         onSavedTapped: { savedInTarget = $0 }
@@ -126,24 +126,21 @@ struct MainTabView: View {
                         .padding(.bottom, 6)
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
-                if !navigator.isSearchFocused {
-                    NavifyTabBar(
-                        selected: $selectedTab,
-                        isCreateOpen: isCreatePresented,
-                        onReselect: popToRoot,
-                        onAction: {
-                            withAnimation(Theme.Motion.sheet) { isCreatePresented.toggle() }
-                        }
-                    )
-                    .background(
-                        Theme.Color.base
-                            .opacity(isCreatePresented ? 1 : 0)
-                            .ignoresSafeArea(edges: .bottom)
-                    )
-                    .transition(.opacity)
-                }
+                NavifyTabBar(
+                    selected: $selectedTab,
+                    isCreateOpen: isCreatePresented,
+                    onReselect: popToRoot,
+                    onAction: {
+                        withAnimation(Theme.Motion.sheet) { isCreatePresented.toggle() }
+                    }
+                )
+                .background(
+                    Theme.Color.base
+                        .opacity(isCreatePresented ? 1 : 0)
+                        .ignoresSafeArea(edges: .bottom)
+                )
 
-                if connectivity.isOffline, !navigator.isSearchFocused {
+                if connectivity.isOffline {
                     Text("Non sei in linea")
                         .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(Theme.Color.textSecondary)
@@ -154,7 +151,6 @@ struct MainTabView: View {
                 }
             }
             .animation(Theme.Motion.control, value: connectivity.isOffline)
-            .animation(Theme.Motion.control, value: navigator.isSearchFocused)
             .animation(Theme.Motion.sheet, value: player.hasActiveTrack)
         }
         .slideUpSheet(item: $savedInTarget, heightRatio: 0.62) { SavedInSheet(song: $0) }

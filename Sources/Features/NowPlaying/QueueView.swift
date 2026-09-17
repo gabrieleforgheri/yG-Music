@@ -190,7 +190,7 @@ struct QueueView: View {
                     Circle().fill(Theme.Color.textPrimary)
                     Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
                         .font(.system(size: 15))
-                        .foregroundStyle(.black)
+                        .foregroundStyle(Theme.Color.onLight)
                         .offset(x: player.isPlaying ? 0 : 1)
                 }
                 .frame(width: 34, height: 34)
@@ -221,7 +221,7 @@ struct QueueView: View {
                 isActive: player.shuffleEnabled
             ) {
                 Haptics.change()
-                player.shuffleEnabled.toggle()
+                player.toggleShuffle()
             }
 
             QueueActionButton(

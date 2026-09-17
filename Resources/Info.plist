@@ -40,13 +40,12 @@
 	</array>
 	<key>UIAppFonts</key>
 	<array>
-		<string>Figtree-Light.ttf</string>
-		<string>Figtree-Regular.ttf</string>
-		<string>Figtree-Medium.ttf</string>
-		<string>Figtree-SemiBold.ttf</string>
-		<string>Figtree-Bold.ttf</string>
-		<string>Figtree-ExtraBold.ttf</string>
-		<string>Figtree-Black.ttf</string>
+		<string>PlusJakartaSans-Light.ttf</string>
+		<string>PlusJakartaSans-Regular.ttf</string>
+		<string>PlusJakartaSans-Medium.ttf</string>
+		<string>PlusJakartaSans-SemiBold.ttf</string>
+		<string>PlusJakartaSans-Bold.ttf</string>
+		<string>PlusJakartaSans-ExtraBold.ttf</string>
 	</array>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Per scegliere la copertina di una playlist dalle tue foto.</string>

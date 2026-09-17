@@ -70,6 +70,42 @@ actor NavidromeClient {
         }
     }
 
+    /// Toglie la copertina personalizzata: la playlist torna al mosaico
+    /// costruito dal server con le copertine dei brani.
+    func removePlaylistImage(playlistId: String) async throws {
+        do {
+            try await performRemoval(playlistId: playlistId)
+        } catch let error as SubsonicError {
+            guard case .server(let code, _) = error, code == 40 else { throw error }
+            invalidate()
+            try await performRemoval(playlistId: playlistId)
+        }
+    }
+
+    private func performRemoval(playlistId: String) async throws {
+        let (token, clientId) = try await authenticate()
+
+        var request = URLRequest(
+            url: baseURL.appendingPathComponent("api/playlist/\(playlistId)/image")
+        )
+        request.httpMethod = "DELETE"
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "x-nd-authorization")
+        request.setValue(clientId, forHTTPHeaderField: "x-nd-client-unique-id")
+
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let http = response as? HTTPURLResponse else { throw SubsonicError.unexpectedPayload }
+        guard (200..<300).contains(http.statusCode) else {
+            if http.statusCode == 401 || http.statusCode == 403 {
+                throw SubsonicError.server(code: 40, message: "Sessione scaduta.")
+            }
+            let message = String(data: data, encoding: .utf8) ?? ""
+            throw SubsonicError.server(
+                code: http.statusCode,
+                message: message.isEmpty ? "Rimozione non riuscita." : message
+            )
+        }
+    }
+
     private func performUpload(_ data: Data, playlistId: String, fileName: String) async throws {
         let (token, clientId) = try await authenticate()
 

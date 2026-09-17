@@ -13,6 +13,8 @@ struct LibraryView: View {
 
     @State private var filter: LibraryFilter = .all
     @State private var sort: LibrarySort = .recent
+    /// Verso dell'ordinamento: si inverte toccando di nuovo la voce.
+    @State private var isDescending = true
     @State private var layout: LibraryLayout = .list
     @State private var isSortPresented = false
     @State private var isCreatingPlaylist = false
@@ -159,7 +161,7 @@ struct LibraryView: View {
                 isSortPresented = true
             } label: {
                 HStack(spacing: 6) {
-                    Image(systemName: "arrow.up.arrow.down")
+                    Image(systemName: isDescending ? "arrow.down" : "arrow.up")
                         .font(.system(size: 13, weight: .semibold))
                     Text(t(sort.rawValue))
                         .font(Typography.subtitle)
@@ -332,15 +334,20 @@ struct LibraryView: View {
             }
         }
 
+        let ordered: [LibraryEntry]
         switch sort {
         case .recent:
             // L'ordine di arrivo dal server è già dal più recente.
-            return result
+            ordered = result
         case .alphabetical:
-            return result.sorted { $0.sortKey.localizedCaseInsensitiveCompare($1.sortKey) == .orderedAscending }
+            ordered = result.sorted { $0.sortKey.localizedCaseInsensitiveCompare($1.sortKey) == .orderedAscending }
         case .creator:
-            return result.sorted { $0.subtitle.localizedCaseInsensitiveCompare($1.subtitle) == .orderedAscending }
+            ordered = result.sorted { $0.subtitle.localizedCaseInsensitiveCompare($1.subtitle) == .orderedAscending }
         }
+        // Per la data il verso naturale è dal più recente; per gli altri
+        // ordinamenti è dall'inizio dell'alfabeto.
+        let wantsReverse = sort == .recent ? !isDescending : isDescending
+        return wantsReverse ? ordered.reversed() : ordered
     }
 
     /// Raccolte presenti su disco, con i dati salvati al momento dello scaricamento.

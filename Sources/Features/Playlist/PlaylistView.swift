@@ -19,11 +19,13 @@ struct PlaylistView: View {
     @State private var scrollOffset: CGFloat = 0
     @State private var songMenuTarget: Song?
     @State private var savedInTarget: Song?
+    @State private var isArtworkFullScreen = false
 
     @State private var isFinding = false
     @State private var isMenuPresented = false
 
     @State private var sort: PlaylistSort = .custom
+    @State private var isDescending = false
     @State private var isSortPresented = false
     @State private var isEditPresented = false
     @State private var isDetailsPresented = false
@@ -38,6 +40,7 @@ struct PlaylistView: View {
         case title = "Titolo"
         case artist = "Artista"
         case album = "Album"
+        case added = "Aggiunti di recente"
 
         var id: String { rawValue }
     }
@@ -56,7 +59,11 @@ struct PlaylistView: View {
             result.sort { ($0.artist ?? "").localizedCaseInsensitiveCompare($1.artist ?? "") == .orderedAscending }
         case .album:
             result.sort { ($0.album ?? "").localizedCaseInsensitiveCompare($1.album ?? "") == .orderedAscending }
+        case .added:
+            // Nella playlist l'ordine salvato è quello di inserimento.
+            break
         }
+        if isDescending { result.reverse() }
         return result
     }
 
@@ -113,6 +120,9 @@ struct PlaylistView: View {
         #endif
         .slideUpSheet(item: $songMenuTarget, heightRatio: 0.62) { SongActionSheet(song: $0) }
         .slideUpSheet(item: $savedInTarget, heightRatio: 0.62) { SavedInSheet(song: $0) }
+        .fullScreenCover(isPresented: $isArtworkFullScreen) {
+            ArtworkViewer(coverArt: playlist?.coverArt ?? allTracks.first?.coverArt, tint: tint)
+        }
         .slideUpSheet(isPresented: $isMenuPresented, heightRatio: 0.55) {
             PlaylistActionSheet(
                 name: playlist?.name ?? placeholderName,
@@ -140,6 +150,7 @@ struct PlaylistView: View {
                 comment: playlist?.comment ?? "",
                 coverArt: playlist?.coverArt ?? allTracks.first?.coverArt,
                 isPublic: playlist?.isPublic ?? false,
+                hasCustomCover: playlist?.coverArt != nil,
                 onDelete: {
                     await library.deletePlaylist(playlistId)
                     dismiss()
@@ -156,12 +167,12 @@ struct PlaylistView: View {
                 tracks: allTracks
             ) { await load() }
         }
-        .slideUpSheet(isPresented: $isSortPresented, heightRatio: 0.42) {
-            OptionSheet(
-                title: "Ordina per",
+        .slideUpSheet(isPresented: $isSortPresented, heightRatio: 0.56) {
+            SortSheet(
                 options: PlaylistSort.allCases,
                 label: { $0.rawValue },
-                selection: $sort
+                selection: $sort,
+                isDescending: $isDescending
             )
         }
         .alert("Eliminare la playlist?", isPresented: $isConfirmingDelete) {
@@ -191,6 +202,7 @@ struct PlaylistView: View {
             }
         }
         .shadow(color: .black.opacity(0.5), radius: 18, y: 10)
+        .onTapGesture { isArtworkFullScreen = true }
         .opacity(1 - shrink)
         .frame(maxWidth: .infinity)
         .frame(height: artworkSize)
@@ -259,10 +271,7 @@ struct PlaylistView: View {
             Spacer()
 
             Button {
-                player.shuffleEnabled.toggle()
-                if player.shuffleEnabled, !allTracks.isEmpty {
-                    player.playShuffled(songs: allTracks, context: context)
-                }
+                player.toggleShuffle()
             } label: {
                 Image(systemName: "shuffle")
                     .font(.system(size: 22))
@@ -274,6 +283,10 @@ struct PlaylistView: View {
             PrimaryPlayButton(isPlaying: isPlayingThisPlaylist) {
                 if isPlayingThisPlaylist {
                     player.pause()
+                } else if player.shuffleEnabled {
+                    // Con la riproduzione casuale accesa il pulsante verde parte
+                    // mescolato, invece di ignorare l'interruttore.
+                    player.playShuffled(songs: tracks, context: context)
                 } else {
                     player.play(songs: tracks, startAt: 0, context: context)
                 }
@@ -322,6 +335,7 @@ struct PlaylistView: View {
                     onSavedTapped: { savedInTarget = $0 }
                 )
                 .padding(.horizontal, Theme.Metric.screenPadding)
+                .swipeToQueue(song)
                 .contextMenu {
                     Button(role: .destructive) {
                         Task { await remove(song) }

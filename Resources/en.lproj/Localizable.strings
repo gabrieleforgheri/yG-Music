@@ -131,7 +131,7 @@
 "In arrivo da: %@" = "Next up from: %@";
 "In arrivo da…" = "Next up from…";
 "In ordine casuale da:" = "Shuffled from:";
-"In riproduzione" = "Now playing";
+"In riproduzione" = "Playing";
 "In riproduzione da" = "Playing from";
 "In riproduzione da %@" = "Playing from %@";
 "In riproduzione da un mix" = "Playing from mix";
@@ -318,3 +318,18 @@
 "Rendi privata" = "Make private";
 "Cambia la copertina" = "Change cover";
 "Non è stato possibile caricare la copertina." = "Could not upload the cover.";
+"Informazioni sul flusso" = "Stream info";
+"Formato" = "Format";
+"Bitrate del file" = "File bitrate";
+"Dimensione" = "Size";
+"Durata" = "Duration";
+"Tipo" = "Type";
+"Dal file scaricato" = "From the downloaded file";
+"Convertito in MP3 a %lld kbit/s" = "Converted to MP3 at %lld kbit/s";
+"File originale, senza conversione. Consigliata: evita che un brano riparta da capo." = "Original file, no conversion. Recommended: keeps a song from restarting.";
+"Torna alla copertina automatica" = "Use the automatic cover";
+"Non è stato possibile rimuovere la copertina." = "Could not remove the cover.";
+"In riproduzione su %@" = "Playing on %@";
+"In coda" = "To queue";
+"Subito dopo" = "Play next";
+"Tocca di nuovo la voce scelta per invertire l'ordine." = "Tap the selected option again to reverse the order.";

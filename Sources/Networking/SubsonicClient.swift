@@ -420,11 +420,23 @@ final class SubsonicClient: @unchecked Sendable {
         return url(for: "stream", parameters: parameters, stableAuth: true)
     }
 
-    /// URL della copertina alla dimensione richiesta in punti (moltiplicata per la scala schermo).
+    /// URL della copertina alla dimensione richiesta in punti.
+    ///
+    /// La misura viene portata al gradino superiore fra pochi valori fissi:
+    /// le copertine delle intestazioni si rimpiccioliscono mentre si scorre, e
+    /// con la misura esatta l'indirizzo cambiava a ogni pixel, facendo
+    /// ripartire il caricamento senza che arrivasse mai a termine.
     func coverArtURL(_ coverArt: String?, size: CGFloat) -> URL? {
         guard let coverArt, !coverArt.isEmpty else { return nil }
-        let pixels = Int(size * UIScreen.main.scale)
+        let pixels = Self.artworkStep(forPoints: size)
         return url(for: "getCoverArt", parameters: ["id": coverArt, "size": "\(pixels)"], stableAuth: true)
+    }
+
+    /// Gradini di misura richiesti al server, in pixel.
+    private static func artworkStep(forPoints points: CGFloat) -> Int {
+        let wanted = points * UIScreen.main.scale
+        let steps: [CGFloat] = [96, 160, 256, 400, 640, 900, 1200]
+        return Int(steps.first { $0 >= wanted } ?? steps.last!)
     }
 
     // MARK: Richieste con parametri ripetuti

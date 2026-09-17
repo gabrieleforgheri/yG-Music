@@ -151,6 +151,8 @@ struct PlaylistDetailsSheet: View {
     let comment: String
     let coverArt: String?
     let isPublic: Bool
+    /// Vero se la playlist ha già una copertina caricata a mano.
+    let hasCustomCover: Bool
     let onDelete: () async -> Void
     let onFinish: () async -> Void
 
@@ -161,6 +163,8 @@ struct PlaylistDetailsSheet: View {
     @State private var isConfirmingDelete = false
     @StateObject private var cover = CoverPicker()
     @State private var errorMessage: String?
+    /// Vero quando si è chiesto di tornare alla copertina automatica.
+    @State private var isRemovingCover = false
 
     var body: some View {
         ZStack {
@@ -206,6 +210,13 @@ struct PlaylistDetailsSheet: View {
                 .padding(.horizontal, Theme.Metric.screenPadding)
                 .padding(.top, 18)
                 .padding(.bottom, 22)
+
+                // Compare solo se c'è una copertina da togliere, propria o appena scelta.
+                if hasCustomCover || cover.preparedData != nil {
+                    ActionRow(symbol: "photo.badge.arrow.down", title: "Torna alla copertina automatica") {
+                        removeCover()
+                    }
+                }
 
                 ActionRow(
                     symbol: draftPublic ? "lock" : "lock.open",
@@ -278,6 +289,33 @@ struct PlaylistDetailsSheet: View {
             .padding(.vertical, 10)
             .frame(height: height, alignment: .top)
             .background(RoundedRectangle(cornerRadius: 4).fill(Theme.Color.field))
+    }
+
+    /// Torna al mosaico costruito dal server dalle copertine dei brani.
+    private func removeCover() {
+        if cover.preparedData != nil {
+            // Basta scartare la scelta appena fatta.
+            cover.reset()
+            Haptics.tap()
+            return
+        }
+
+        isRemovingCover = true
+        isSaving = true
+        Task {
+            do {
+                try await session.navidrome?.removePlaylistImage(playlistId: playlistId)
+                Haptics.success()
+                await onFinish()
+                isSaving = false
+                dismiss()
+            } catch {
+                Haptics.warning()
+                errorMessage = t("Non è stato possibile rimuovere la copertina.")
+                isSaving = false
+                isRemovingCover = false
+            }
+        }
     }
 
     private func save() {

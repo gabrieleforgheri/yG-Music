@@ -277,7 +277,7 @@ struct LyricsView: View {
                     Circle().fill(Color.white)
                     Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
                         .font(.system(size: 24))
-                        .foregroundStyle(.black)
+                        .foregroundStyle(Theme.Color.onLight)
                         .offset(x: player.isPlaying ? 0 : 2)
                 }
                 .frame(width: 58, height: 58)

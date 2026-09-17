@@ -23,6 +23,8 @@ enum Theme {
         /// Fondo del contenuto della libreria: appena più scuro del piano
         /// che porta titolo e filtri, così lo stacco fra i due si vede.
         static let libraryContent = SwiftUI.Color(hex: 0x0B0B0B)
+        /// Simbolo dentro i pulsanti chiari: quasi nero, non nero pieno.
+        static let onLight = SwiftUI.Color(hex: 0x121212)
         /// Fondo delle tendine che salgono dal basso.
         static let sheet = SwiftUI.Color(hex: 0x1F1F1F)
 
@@ -56,10 +58,9 @@ enum Theme {
         /// Lato della card quadrata nelle shelf orizzontali della Home.
         static let shelfCard: CGFloat = 146
         /// Lato della copertina nelle righe di lista (ricerca, tracce, libreria).
-        static let rowArtwork: CGFloat = 44
-        /// Spaziatura verticale di una riga brano: con 44 di copertina la riga
-        /// misura 56pt, così in una playlist se ne vedono tre come nell'originale.
-        static let rowVerticalPadding: CGFloat = 6
+        static let rowArtwork: CGFloat = 48
+        /// Spaziatura verticale di una riga brano.
+        static let rowVerticalPadding: CGFloat = 7
         /// Lato della copertina nella griglia 2 colonne in cima alla Home.
         static let quickPickArtwork: CGFloat = 52
 

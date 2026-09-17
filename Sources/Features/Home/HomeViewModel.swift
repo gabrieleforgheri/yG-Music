@@ -2,6 +2,12 @@ import SwiftUI
 
 /// Carica e tiene il contenuto della Home.
 /// Le richieste partono in parallelo: la pagina si compone man mano che arrivano.
+/// Uno scaffale per genere, nella forma in cui viene conservato su disco.
+struct GenreShelf: Codable {
+    let genre: String
+    let albums: [Album]
+}
+
 @MainActor
 final class HomeViewModel: ObservableObject {
 
@@ -25,7 +31,29 @@ final class HomeViewModel: ObservableObject {
 
     func loadIfNeeded(client: SubsonicClient?) async {
         guard !hasLoaded else { return }
+        // La copia salvata compare subito, poi si aggiorna dal server.
+        await restoreFromCache()
         await load(client: client)
+    }
+
+    /// Ricarica l'ultima Home buona, così un singhiozzo del server non la svuota.
+    private func restoreFromCache() async {
+        if let albums = await LibraryCache.shared.load([Album].self, from: .homeRecent) {
+            recentlyPlayed = albums
+            if quickPicks.isEmpty { quickPicks = Array(albums.prefix(8)) }
+        }
+        if let albums = await LibraryCache.shared.load([Album].self, from: .homeFrequent) {
+            mostPlayed = albums
+        }
+        if let albums = await LibraryCache.shared.load([Album].self, from: .homeNewest) {
+            recentlyAdded = albums
+        }
+        if let stored = await LibraryCache.shared.load([Mix].self, from: .homeMixes) {
+            mixes = stored
+        }
+        if let shelves = await LibraryCache.shared.load([GenreShelf].self, from: .homeGenreShelves) {
+            genreShelves = shelves.map { (genre: $0.genre, albums: $0.albums) }
+        }
     }
 
     func load(client: SubsonicClient?) async {
@@ -45,17 +73,23 @@ final class HomeViewModel: ObservableObject {
         let starred = await starredData
         let genres = await genreList ?? []
 
-        recentlyPlayed = recentAlbums
-        mostPlayed = frequentAlbums
-        recentlyAdded = newestAlbums
-        favouriteArtists = starred?.artists ?? []
+        // Una risposta vuota non cancella quello che si sta guardando: può
+        // essere un singhiozzo del server, non una libreria svuotata.
+        if !recentAlbums.isEmpty { recentlyPlayed = recentAlbums }
+        if !frequentAlbums.isEmpty { mostPlayed = frequentAlbums }
+        if !newestAlbums.isEmpty { recentlyAdded = newestAlbums }
+        if let artists = starred?.artists, !artists.isEmpty { favouriteArtists = artists }
+
+        await LibraryCache.shared.save(recentAlbums, in: .homeRecent)
+        await LibraryCache.shared.save(frequentAlbums, in: .homeFrequent)
+        await LibraryCache.shared.save(newestAlbums, in: .homeNewest)
 
         // La griglia in cima riprende gli ultimi ascolti; se il server non ne ha,
         // si ripiega sugli album salvati e poi sulle novità.
-        let quickSource = !recentAlbums.isEmpty
-            ? recentAlbums
-            : (starred?.albums.isEmpty == false ? starred!.albums : newestAlbums)
-        quickPicks = Array(quickSource.prefix(8))
+        let quickSource = !recentlyPlayed.isEmpty
+            ? recentlyPlayed
+            : (starred?.albums.isEmpty == false ? starred!.albums : recentlyAdded)
+        if !quickSource.isEmpty { quickPicks = Array(quickSource.prefix(8)) }
 
         // I generi più corposi diventano mix e scaffali dedicati.
         let topGenres = genres
@@ -67,16 +101,24 @@ final class HomeViewModel: ObservableObject {
         // si chiedono una volta sola, in parallelo.
         let albumsByGenre = await fetchAlbumsByGenre(client: client, genres: Array(topGenres))
 
-        mixes = buildMixes(
+        let builtMixes = buildMixes(
             genres: Array(topGenres),
             starred: starred,
             albumsByGenre: albumsByGenre,
-            fallback: recentAlbums
+            fallback: recentlyPlayed
         )
+        if !builtMixes.isEmpty {
+            mixes = builtMixes
+            await LibraryCache.shared.save(builtMixes, in: .homeMixes)
+        }
 
-        genreShelves = topGenres.prefix(4).compactMap { genre in
+        let shelves: [GenreShelf] = topGenres.prefix(4).compactMap { genre in
             guard let albums = albumsByGenre[genre.value], !albums.isEmpty else { return nil }
-            return (genre: genre.value, albums: albums)
+            return GenreShelf(genre: genre.value, albums: albums)
+        }
+        if !shelves.isEmpty {
+            genreShelves = shelves.map { (genre: $0.genre, albums: $0.albums) }
+            await LibraryCache.shared.save(shelves, in: .homeGenreShelves)
         }
 
         isLoading = false

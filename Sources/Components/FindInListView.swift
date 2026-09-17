@@ -60,10 +60,11 @@ struct FindInListView: View {
                                     onMenu: { songMenuTarget = song }
                                 )
                                 .padding(.horizontal, Theme.Metric.screenPadding)
+                                .swipeToQueue(song)
                             }
                         }
                         .padding(.top, 4)
-                        .padding(.bottom, 24)
+                        .padding(.bottom, MainTabView.bottomContentInset)
                     }
                     .scrollDismissesKeyboard(.interactively)
                 }

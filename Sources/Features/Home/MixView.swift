@@ -136,10 +136,7 @@ struct MixView: View {
             Spacer()
 
             Button {
-                player.shuffleEnabled.toggle()
-                if player.shuffleEnabled, !songs.isEmpty {
-                    player.playShuffled(songs: songs, context: context)
-                }
+                player.toggleShuffle()
             } label: {
                 Image(systemName: "shuffle")
                     .font(.system(size: 22))
@@ -151,6 +148,8 @@ struct MixView: View {
             PrimaryPlayButton(isPlaying: isPlayingThisMix) {
                 if isPlayingThisMix {
                     player.pause()
+                } else if player.shuffleEnabled {
+                    player.playShuffled(songs: songs, context: context)
                 } else {
                     player.play(songs: songs, startAt: 0, context: context)
                 }
@@ -174,6 +173,7 @@ struct MixView: View {
                     onMenu: { songMenuTarget = song }
                 )
                 .padding(.horizontal, Theme.Metric.screenPadding)
+                .swipeToQueue(song)
             }
 
             if isLoading {

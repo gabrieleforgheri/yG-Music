@@ -90,6 +90,8 @@ final class PlayerEngine: ObservableObject {
     @Published private(set) var duration: Double = 0
     /// Mentre l'utente trascina la barra, l'aggiornamento automatico è sospeso.
     @Published var isScrubbing: Bool = false
+    /// Vero mentre un salto è in corso: il tempo osservato va ignorato.
+    private var isSeeking = false
 
     var currentSong: Song? {
         queue.indices.contains(currentIndex) ? queue[currentIndex] : nil
@@ -169,6 +171,12 @@ final class PlayerEngine: ObservableObject {
         loadCurrent(autoplay: true)
     }
 
+    /// Accende o spegne la riproduzione casuale senza toccare la riproduzione:
+    /// premere il comando riordina la coda, non avvia un brano.
+    func toggleShuffle() {
+        shuffleEnabled.toggle()
+    }
+
     /// Avvia una coda mescolata (pulsante shuffle grande delle intestazioni).
     func playShuffled(songs: [Song], context: PlaybackContext) {
         guard !songs.isEmpty else { return }
@@ -220,11 +228,21 @@ final class PlayerEngine: ObservableObject {
     }
 
     func seek(to seconds: Double) {
-        let target = CMTime(seconds: max(0, seconds), preferredTimescale: 600)
-        player.seek(to: target, toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] _ in
+        let target = max(0, seconds)
+        // La posizione mostrata si sposta subito, e il tempo osservato viene
+        // ignorato finché il salto non è concluso: senza questo la barra
+        // tornava indietro per un istante a ogni spostamento.
+        elapsed = target
+        isSeeking = true
+
+        let time = CMTime(seconds: target, preferredTimescale: 600)
+        player.seek(to: time, toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] finished in
             Task { @MainActor in
-                self?.elapsed = seconds
-                self?.updateNowPlayingPlaybackState()
+                guard let self else { return }
+                if finished { self.elapsed = target }
+                self.isSeeking = false
+                self.updateNowPlayingPlaybackState()
+                self.saveState(force: true)
             }
         }
     }
@@ -346,6 +364,11 @@ final class PlayerEngine: ObservableObject {
         duration = Double(song.duration ?? 0)
 
         let item = AVPlayerItem(url: url)
+        // Un margine ampio di riempimento riduce gli stalli, che sullo streaming
+        // trascodificato fanno ripartire il brano da capo.
+        item.preferredForwardBufferDuration = 30
+
+        var hasSeeked = false
         statusObservation = item.observe(\.status, options: [.new]) { [weak self] item, _ in
             Task { @MainActor in
                 guard let self else { return }
@@ -355,9 +378,11 @@ final class PlayerEngine: ObservableObject {
                     if assetDuration.isFinite, assetDuration > 0 {
                         self.duration = assetDuration
                     }
-                    // Riprendendo una sessione ci si riposiziona appena il
-                    // brano è pronto: prima il salto verrebbe ignorato.
-                    if seconds > 1 {
+                    // Riprendendo una sessione ci si riposiziona appena il brano
+                    // è pronto, ma una volta sola: lo stato può tornare "pronto"
+                    // dopo uno stallo, e un secondo salto riporterebbe indietro.
+                    if seconds > 1, !hasSeeked {
+                        hasSeeked = true
                         self.seek(to: seconds)
                     }
                     self.updateNowPlayingInfo()
@@ -404,7 +429,7 @@ final class PlayerEngine: ObservableObject {
         let interval = CMTime(seconds: 0.25, preferredTimescale: 600)
         timeObserver = player.addPeriodicTimeObserver(forInterval: interval, queue: .main) { [weak self] time in
             Task { @MainActor in
-                guard let self, !self.isScrubbing else { return }
+                guard let self, !self.isScrubbing, !self.isSeeking else { return }
                 self.elapsed = time.seconds
                 self.maybeScrobble()
                 if self.isPlaying { self.saveState() }

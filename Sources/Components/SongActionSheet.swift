@@ -17,6 +17,7 @@ struct SongActionSheet: View {
     var opensOverNowPlaying: Bool = false
 
     @State private var isChoosingPlaylist = false
+    @State private var isShowingStreamInfo = false
 
     var body: some View {
         ZStack {
@@ -73,6 +74,10 @@ struct SongActionSheet: View {
                             open(.album(id: albumId, title: album))
                         }
                     }
+
+                    ActionRow(symbol: "waveform", title: "Informazioni sul flusso") {
+                        isShowingStreamInfo = true
+                    }
                 }
                 .padding(.top, 6)
                 .padding(.bottom, 32)
@@ -80,6 +85,9 @@ struct SongActionSheet: View {
         }
         .slideUpSheet(isPresented: $isChoosingPlaylist, heightRatio: 0.8) {
             PlaylistPickerSheet(songIds: [song.id])
+        }
+        .slideUpSheet(isPresented: $isShowingStreamInfo, heightRatio: 0.55) {
+            StreamInfoSheet(song: song)
         }
     }
 

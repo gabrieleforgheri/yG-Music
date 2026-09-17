@@ -44,7 +44,10 @@ struct RootView: View {
         }
         .onAppear {
             connectivity.startPolling()
-            session.onSignOut = { [weak player] in player?.clearSavedState() }
+            session.onSignOut = { [weak player] in
+                player?.clearSavedState()
+                Task { await LibraryCache.shared.clear() }
+            }
             player.quality = session.audioQuality
             downloads.quality = session.audioQuality
             // Un brano già scaricato viene letto da disco invece che dalla rete.

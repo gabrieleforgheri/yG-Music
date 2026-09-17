@@ -21,6 +21,12 @@ struct NowPlayingView: View {
     @State private var isLyricsPresented = false
     @State private var isTimerPresented = false
     @State private var savedInTarget: Song?
+    /// Spostamento della copertina durante lo scorrimento laterale.
+    @State private var artworkDrag: CGFloat = 0
+    /// Da che parte si è cambiato brano: decide il verso dell'animazione.
+    @State private var skippedForward = true
+    @State private var isArtworkFullScreen = false
+    @State private var isStreamInfoPresented = false
     @State private var lyrics: LyricsPayload.Lyric?
     @State private var artist: Artist?
     @State private var artistInfo: ArtistInfo?
@@ -51,6 +57,9 @@ struct NowPlayingView: View {
                                         isLyricsPresented = true
                                     }
                                     .padding(.horizontal, 12)
+                                    // Senza questo il tocco vicino al bordo
+                                    // scivolava sulla scheda dell'artista sotto.
+                                    .zIndex(1)
                                 }
                                 aboutArtist
                                 Color.clear.frame(height: 24).id(Self.bottomAnchor)
@@ -81,7 +90,6 @@ struct NowPlayingView: View {
             }
         }
         .offset(y: dragOffset)
-        .animation(Theme.Motion.sheet, value: dragOffset)
         .animation(Theme.Motion.control, value: isScrolledPastPlayer)
         .task(id: song?.id) { await refreshForCurrentSong() }
         .slideUpSheet(isPresented: $isQueuePresented, heightRatio: 0.8) { QueueView() }
@@ -97,6 +105,12 @@ struct NowPlayingView: View {
             SleepTimerSheet()
         }
         .slideUpSheet(item: $savedInTarget, heightRatio: 0.62) { SavedInSheet(song: $0) }
+        .fullScreenCover(isPresented: $isArtworkFullScreen) {
+            if let song { ArtworkViewer(coverArt: song.coverArt, tint: tint) }
+        }
+        .slideUpSheet(isPresented: $isStreamInfoPresented, heightRatio: 0.55) {
+            if let song { StreamInfoSheet(song: song) }
+        }
         #if DEBUG
         .onAppear {
             if DebugAutoLogin.opensLyrics {
@@ -144,18 +158,55 @@ struct NowPlayingView: View {
         return Color(UIColor(hue: hue, saturation: saturation, brightness: brightness * factor, alpha: 1))
     }
 
+    /// Trascinamento verso il basso per chiudere.
+    ///
+    /// La soglia è bassa e lo spostamento segue il dito uno a uno: prima
+    /// serviva troppa strada e l'animazione a molla, applicata mentre il dito
+    /// era ancora giù, faceva tremare la pagina.
     private var dismissGesture: some Gesture {
-        DragGesture(minimumDistance: 18)
+        DragGesture(minimumDistance: 10)
             .onChanged { value in
-                guard scrollOffset <= 0 else { return }
+                guard scrollOffset <= 1 else { return }
                 dragOffset = max(0, value.translation.height)
             }
             .onEnded { value in
-                guard scrollOffset <= 0 else { return }
-                if value.translation.height > 140 || value.predictedEndTranslation.height > 260 {
+                guard scrollOffset <= 1 else { return }
+                let travelled = value.translation.height
+                let projected = value.predictedEndTranslation.height
+                if travelled > 70 || projected > 140 {
                     dismiss()
                 } else {
-                    dragOffset = 0
+                    withAnimation(Theme.Motion.sheet) { dragOffset = 0 }
+                }
+            }
+    }
+
+    /// Scorrendo la copertina di lato si passa al brano prima o dopo.
+    private var artworkSkipGesture: some Gesture {
+        DragGesture(minimumDistance: 20)
+            .onChanged { value in
+                // Solo i movimenti nettamente orizzontali muovono la copertina.
+                guard abs(value.translation.width) > abs(value.translation.height) else { return }
+                artworkDrag = value.translation.width
+            }
+            .onEnded { value in
+                guard abs(value.translation.width) > abs(value.translation.height) else {
+                    artworkDrag = 0
+                    return
+                }
+                let travelled = value.translation.width
+                artworkDrag = 0
+                guard abs(travelled) > 60 else { return }
+
+                Haptics.change()
+                withAnimation(Theme.Motion.sheet) {
+                    if travelled < 0 {
+                        skippedForward = true
+                        player.next()
+                    } else {
+                        skippedForward = false
+                        player.previous()
+                    }
                 }
             }
     }
@@ -170,8 +221,16 @@ struct NowPlayingView: View {
 
             Artwork(coverArt: song.coverArt, size: artworkSize, cornerRadius: 6)
                 .shadow(color: .black.opacity(0.45), radius: 22, y: 12)
+                .offset(x: artworkDrag)
                 .id(song.id)
+                // La copertina entra dal lato da cui si è scorso.
+                .transition(.asymmetric(
+                    insertion: .move(edge: skippedForward ? .trailing : .leading).combined(with: .opacity),
+                    removal: .move(edge: skippedForward ? .leading : .trailing).combined(with: .opacity)
+                ))
                 .padding(.top, height * 0.062)
+                .highPriorityGesture(artworkSkipGesture)
+                .onTapGesture { isArtworkFullScreen = true }
 
             // Lo spazio libero sta tutto qui: titolo e comandi restano ancorati
             // in fondo alla schermata, come nel lettore originale.
@@ -235,10 +294,17 @@ struct NowPlayingView: View {
     private func titleRow(for song: Song) -> some View {
         HStack(alignment: .center, spacing: 12) {
             VStack(alignment: .leading, spacing: 3) {
-                Text(song.title)
-                    .font(.system(size: 22, weight: .bold))
-                    .foregroundStyle(Theme.Color.textPrimary)
-                    .lineLimit(1)
+                Button {
+                    guard let albumId = song.albumId, !albumId.isEmpty else { return }
+                    dismiss()
+                    navigator.open(.album(id: albumId, title: song.album ?? song.title))
+                } label: {
+                    Text(song.title)
+                        .font(.system(size: 22, weight: .bold))
+                        .foregroundStyle(Theme.Color.textPrimary)
+                        .lineLimit(1)
+                }
+                .buttonStyle(.plain)
 
                 if let artistName = song.artist {
                     Button {
@@ -302,7 +368,7 @@ struct NowPlayingView: View {
         HStack {
             Button {
                 Haptics.change()
-                player.shuffleEnabled.toggle()
+                player.toggleShuffle()
             } label: {
                 ZStack {
                     Image(systemName: "shuffle")
@@ -336,14 +402,12 @@ struct NowPlayingView: View {
             Button { player.togglePlayPause() } label: {
                 ZStack {
                     Circle().fill(Theme.Color.textPrimary)
-                    if player.isBuffering {
-                        ProgressView().progressViewStyle(.circular).tint(.black)
-                    } else {
-                        Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
-                            .font(.system(size: 26))
-                            .foregroundStyle(.black)
-                            .offset(x: player.isPlaying ? 0 : 2)
-                    }
+                    // Il simbolo cambia appena si tocca, senza rotellina:
+                    // l'attesa di rete non deve farsi sentire.
+                    Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
+                        .font(.system(size: 26))
+                        .foregroundStyle(Theme.Color.onLight)
+                        .offset(x: player.isPlaying ? 0 : 2)
                 }
                 .frame(width: 62, height: 62)
             }
@@ -385,7 +449,7 @@ struct NowPlayingView: View {
 
     private var bottomBar: some View {
         HStack {
-            AirPlayRouteButton(tint: UIColor(Theme.Color.textPrimary), identifier: "player.route")
+            AirPlayRouteButton(tint: UIColor(Theme.Color.textPrimary), identifier: "player.route", showsDeviceName: true)
 
             Spacer()
 

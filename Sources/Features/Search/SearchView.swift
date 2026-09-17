@@ -53,10 +53,7 @@ struct SearchView: View {
             model.client = session.client
             await model.loadBrowse()
         }
-        .onChange(of: isSearching) { _, active in
-            navigator.isSearchFocused = active
-        }
-        .onDisappear { navigator.isSearchFocused = false }
+
         #if DEBUG
         .onAppear {
             if DebugAutoLogin.initialOverlay == "search" {
@@ -250,7 +247,7 @@ struct SearchView: View {
                 }
             }
             .padding(.top, 6)
-            .padding(.bottom, 24)
+            .padding(.bottom, MainTabView.bottomContentInset)
         }
         .scrollDismissesKeyboard(.immediately)
     }
@@ -372,7 +369,7 @@ struct SearchView: View {
                 }
             }
             .padding(.top, 6)
-            .padding(.bottom, 24)
+            .padding(.bottom, MainTabView.bottomContentInset)
         }
         .scrollDismissesKeyboard(.immediately)
     }

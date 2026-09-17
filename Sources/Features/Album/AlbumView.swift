@@ -23,6 +23,7 @@ struct AlbumView: View {
     @State private var isSheetPresented = false
     @State private var errorMessage: String?
     @State private var savedInTarget: Song?
+    @State private var isArtworkFullScreen = false
 
     /// Lato della copertina a riposo. Nell'originale occupa circa il 62% della
     /// larghezza dello schermo e parte subito sotto la barra di stato.
@@ -64,6 +65,9 @@ struct AlbumView: View {
         .task { await load() }
         .slideUpSheet(item: $songMenuTarget, heightRatio: 0.62) { SongActionSheet(song: $0) }
         .slideUpSheet(item: $savedInTarget, heightRatio: 0.62) { SavedInSheet(song: $0) }
+        .fullScreenCover(isPresented: $isArtworkFullScreen) {
+            ArtworkViewer(coverArt: album?.coverArt, tint: tint)
+        }
         #if DEBUG
         .onChange(of: allTracks.count) { _, count in
             if DebugAutoLogin.opensSongMenu, count > 0, songMenuTarget == nil {
@@ -96,6 +100,7 @@ struct AlbumView: View {
 
         return Artwork(coverArt: album?.coverArt, size: size)
             .shadow(color: .black.opacity(0.5), radius: 18, y: 10)
+            .onTapGesture { isArtworkFullScreen = true }
             .opacity(1 - shrink)
             .frame(maxWidth: .infinity)
             .frame(height: artworkSize)
@@ -171,10 +176,7 @@ struct AlbumView: View {
             Spacer()
 
             Button {
-                player.shuffleEnabled.toggle()
-                if player.shuffleEnabled, !allTracks.isEmpty, player.currentSong == nil {
-                    player.playShuffled(songs: allTracks, context: context)
-                }
+                player.toggleShuffle()
             } label: {
                 Image(systemName: "shuffle")
                     .font(.system(size: 22))
@@ -188,6 +190,10 @@ struct AlbumView: View {
                     player.pause()
                 } else if allTracks.contains(where: { $0.id == player.currentSong?.id }) {
                     player.resume()
+                } else if player.shuffleEnabled {
+                    // Con la riproduzione casuale accesa il pulsante verde parte
+                    // mescolato: prima ignorava l'interruttore e partiva in ordine.
+                    player.playShuffled(songs: allTracks, context: context)
                 } else {
                     player.play(songs: allTracks, startAt: 0, context: context)
                 }
@@ -233,6 +239,7 @@ struct AlbumView: View {
                     onSavedTapped: { savedInTarget = $0 }
                 )
                 .padding(.horizontal, Theme.Metric.screenPadding)
+                .swipeToQueue(song)
             }
 
             if tracks.isEmpty {

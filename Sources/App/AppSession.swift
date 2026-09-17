@@ -20,7 +20,7 @@ final class AppSession: ObservableObject {
     @Published private(set) var username: String = ""
 
     /// Impostazioni utente persistite fuori dal portachiavi.
-    @AppStorage("audioQuality") var audioQuality: AudioQuality = .high
+    @AppStorage("audioQuality") var audioQuality: AudioQuality = .lossless
     @AppStorage("downloadOverCellular") var downloadOverCellular: Bool = false
     @AppStorage("gaplessPlayback") var gaplessPlayback: Bool = true
     @AppStorage("normalizeVolume") var normalizeVolume: Bool = true

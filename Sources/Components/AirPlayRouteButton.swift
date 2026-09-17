@@ -13,18 +13,35 @@ struct AirPlayRouteButton: View {
     var size: CGFloat = 17
     /// Distingue i due selettori presenti insieme, lettore e mini player.
     var identifier: String = "route"
+    /// Mostra accanto all'icona il nome dell'uscita in uso, quando non è
+    /// l'altoparlante del telefono.
+    var showsDeviceName: Bool = false
 
     @StateObject private var opener = RoutePickerOpener()
+    @StateObject private var route = AudioRouteObserver()
 
     var body: some View {
         Button {
             opener.present()
         } label: {
-            Image(systemName: "airplayaudio")
-                .font(.system(size: size))
-                .foregroundStyle(Color(tint))
-                .frame(width: 44, height: 44)
-                .contentShape(Rectangle())
+            HStack(spacing: 5) {
+                Image(systemName: route.isExternal ? "airplayaudio.badge.exclamationmark" : "airplayaudio")
+                    .font(.system(size: size))
+                    .symbolVariant(.none)
+
+                if showsDeviceName, route.isExternal, let name = route.name {
+                    Text(name)
+                        .font(.system(size: 12, weight: .semibold))
+                        .lineLimit(1)
+                        .fixedSize()
+                }
+            }
+            // Quando l'audio esce da un altro dispositivo il comando si accende,
+            // come nell'originale.
+            .foregroundStyle(route.isExternal ? Theme.Color.accent : Color(tint))
+            .frame(minWidth: 44)
+            .frame(height: 44)
+            .contentShape(Rectangle())
         }
         .buttonStyle(PressableButtonStyle())
         .background {
@@ -36,8 +53,46 @@ struct AirPlayRouteButton: View {
                 .opacity(0.001)
                 .allowsHitTesting(false)
         }
-        .accessibilityLabel("Scegli dispositivo di riproduzione")
+        .accessibilityLabel(route.isExternal && route.name != nil
+            ? t("In riproduzione su %@", route.name!)
+            : t("Scegli dispositivo di riproduzione"))
         .accessibilityIdentifier(identifier)
+    }
+}
+
+/// Segue l'uscita audio in uso: nome e se è un dispositivo esterno.
+@MainActor
+final class AudioRouteObserver: ObservableObject {
+
+    @Published private(set) var name: String?
+    @Published private(set) var isExternal = false
+
+    private var observer: NSObjectProtocol?
+
+    init() {
+        update()
+        observer = NotificationCenter.default.addObserver(
+            forName: AVAudioSession.routeChangeNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in self?.update() }
+        }
+    }
+
+    deinit {
+        if let observer { NotificationCenter.default.removeObserver(observer) }
+    }
+
+    private func update() {
+        guard let output = AVAudioSession.sharedInstance().currentRoute.outputs.first else {
+            name = nil
+            isExternal = false
+            return
+        }
+        name = output.portName
+        // L'altoparlante e il ricevitore del telefono non sono un "dispositivo".
+        isExternal = ![.builtInSpeaker, .builtInReceiver].contains(output.portType)
     }
 }
 

@@ -45,8 +45,10 @@ struct GenreView: View {
                             PrimaryPlayButton(isPlaying: isPlayingThisGenre) {
                                 if isPlayingThisGenre {
                                     player.pause()
-                                } else {
+                                } else if player.shuffleEnabled {
                                     player.playShuffled(songs: songs, context: context)
+                                } else {
+                                    player.play(songs: songs, startAt: 0, context: context)
                                 }
                             }
                         }
@@ -102,6 +104,7 @@ struct GenreView: View {
                                 onMenu: { songMenuTarget = song }
                             )
                             .padding(.horizontal, Theme.Metric.screenPadding)
+                            .swipeToQueue(song)
                         }
                     }
 

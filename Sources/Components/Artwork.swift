@@ -50,6 +50,9 @@ struct Artwork: View {
             }
             .frame(width: size, height: size)
             .clipShape(shape)
+            // Legare la vista alla copertina impedisce che una cella riusata
+            // mostri l'immagine del contenuto precedente.
+            .id(coverArt ?? remoteURL?.absoluteString ?? "vuota")
     }
 
     private var shape: AnyShape {
