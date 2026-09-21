@@ -50,6 +50,9 @@ struct ArtistView: View {
             }
             .coordinateSpace(name: ScrollOffsetReader.space)
             .ignoresSafeArea(edges: .top)
+            // Lo scorrimento verticale non deve contendere i movimenti
+            // orizzontali al ritorno dal bordo.
+            .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
 
             CollapsingNavBar(
                 title: name,

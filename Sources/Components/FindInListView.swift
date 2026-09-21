@@ -20,6 +20,7 @@ struct FindInListView: View {
     @State private var query = ""
     @State private var songMenuTarget: Song?
     @FocusState private var isFocused: Bool
+    @State private var isVisible = false
 
     private var results: [Song] {
         guard !query.isEmpty else { return songs }
@@ -71,8 +72,19 @@ struct FindInListView: View {
             }
         }
         .edgeSwipeToDismiss()
+        // La tastiera copre i risultati senza spingere nulla.
+        .ignoresSafeArea(.keyboard, edges: .bottom)
+        .opacity(isVisible ? 1 : 0)
+        .offset(y: isVisible ? 0 : 24)
         .slideUpSheet(item: $songMenuTarget, heightRatio: 0.62) { SongActionSheet(song: $0) }
-        .onAppear { isFocused = true }
+        .onAppear {
+            withAnimation(.easeOut(duration: 0.22)) { isVisible = true }
+            // La tastiera arriva appena la schermata è visibile.
+            Task {
+                try? await Task.sleep(for: .milliseconds(120))
+                isFocused = true
+            }
+        }
     }
 
     private var header: some View {

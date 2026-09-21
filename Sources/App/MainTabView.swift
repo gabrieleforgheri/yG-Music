@@ -65,6 +65,9 @@ struct MainTabView: View {
         SideMenuContainer {
             mainContent
         }
+        // La tastiera non deve comprimere nulla: copre e basta. Messo qui,
+        // sulla radice, e non sui singoli figli che non avevano effetto.
+        .ignoresSafeArea(.keyboard, edges: .bottom)
     }
 
     private var mainContent: some View {
@@ -246,10 +249,13 @@ struct MainTabView: View {
 
     /// Ritoccare la scheda già attiva riporta in cima allo stack, come nell'originale.
     private func popToRoot(_ tab: AppTab) {
-        switch tab {
-        case .home: homePath = NavigationPath()
-        case .search: searchPath = NavigationPath()
-        case .library, .create: libraryPath = NavigationPath()
+        // Con l'animazione esplicita le pagine scivolano via invece di sparire.
+        withAnimation(.easeInOut(duration: 0.3)) {
+            switch tab {
+            case .home: homePath = NavigationPath()
+            case .search: searchPath = NavigationPath()
+            case .library, .create: libraryPath = NavigationPath()
+            }
         }
     }
 }
@@ -305,5 +311,7 @@ struct NavifyTabBar: View {
         }
         .frame(height: Theme.Metric.tabBarHeight)
         .padding(.top, 6)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("tabbar")
     }
 }

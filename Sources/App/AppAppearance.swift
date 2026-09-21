@@ -69,11 +69,12 @@ extension UINavigationController: @retroactive UIGestureRecognizerDelegate {
 
     public func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
         guard viewControllers.count > 1 else { return false }
-        // Basta un movimento verso destra: il ritorno risponde subito invece
-        // di richiedere una trascinata lunga.
+        // Quando il sistema chiede se partire la traslazione è spesso ancora
+        // zero: giudicare da quella lo bloccava. Si usa la velocità, che è
+        // già nota, e si accetta qualunque movimento che vada a destra.
         if let pan = gestureRecognizer as? UIPanGestureRecognizer {
-            let translation = pan.translation(in: pan.view)
-            return translation.x > 0 && abs(translation.x) >= abs(translation.y)
+            let velocity = pan.velocity(in: pan.view)
+            return velocity.x > 0 && velocity.x > abs(velocity.y) * 0.8
         }
         return true
     }

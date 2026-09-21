@@ -33,20 +33,24 @@ struct SideMenuContainer<Content: View>: View {
                 .offset(x: -panelWidth * (1 - progress))
 
             content()
-                // La velatura va applicata prima dello spostamento: dopo,
-                // resterebbe ferma al centro dello schermo e annerirebbe
-                // anche il pannello che sta a sinistra.
-                .overlay {
-                    Color.black
-                        .opacity(0.45 * progress)
-                        .allowsHitTesting(progress > 0.01)
-                        .onTapGesture { close() }
-                }
                 // Il contenuto spostato non deve restare toccabile.
                 .disabled(progress > 0.5)
                 .offset(x: panelWidth * progress)
+                // La velatura sta sopra al contenuto già spostato: un tocco
+                // qualunque su di essa richiude il pannello. Prima era sotto
+                // il `disabled`, che si mangiava anche il suo tocco.
+                .overlay {
+                    if progress > 0.01 {
+                        Color.black
+                            .opacity(0.45 * progress)
+                            .offset(x: panelWidth * progress)
+                            .contentShape(Rectangle())
+                            .onTapGesture { close() }
+                    }
+                }
         }
         .gesture(edgeGesture)
+        .ignoresSafeArea(.keyboard, edges: .bottom)
         .animation(Theme.Motion.sheet, value: navigator.isSideMenuOpen)
         .animation(.interactiveSpring(response: 0.2), value: dragOffset)
     }

@@ -1,23 +1,28 @@
 import SwiftUI
 
-/// Coda di riproduzione, aperta come foglio sopra la schermata di riproduzione.
-/// In cima il brano in corso, sotto quelli in arrivo, riordinabili trascinando
-/// la maniglia; in fondo i due pulsanti Casuale e Timer.
+/// Coda di riproduzione, aperta come tendina sopra la schermata di riproduzione.
+///
+/// Costruita a mano invece che con `List`: la lista di sistema, tenuta in
+/// modalità di modifica per mostrare le maniglie, spegneva gli scorrimenti
+/// laterali sulle righe e sforava il contenitore quando la tendina veniva
+/// allargata. Qui il riordino passa dalla maniglia, e scorrendo una riga di
+/// lato la si rimuove (sinistra) o la si sposta subito dopo (destra).
 struct QueueView: View {
 
     @EnvironmentObject private var player: PlayerEngine
     @Environment(\.dismiss) private var dismiss
 
     @State private var isTimerPresented = false
-    /// La coda si riordina trascinando; il pulsante Modifica accende le maniglie.
+    /// Modifica: accende la rimozione col segno meno accanto a ogni riga.
     @State private var isEditing = false
+    /// Riga presa con la maniglia e suo spostamento verticale in corso.
+    @State private var dragging: (index: Int, offset: CGFloat)?
 
     private var upcoming: [Song] {
         guard player.queue.indices.contains(player.currentIndex + 1) else { return [] }
         return Array(player.queue[(player.currentIndex + 1)...])
     }
 
-    /// I brani accodati a mano stanno subito dopo quello in corso.
     private var manualUpcoming: [Song] { Array(upcoming.prefix(player.manualCount)) }
     private var sourceUpcoming: [Song] { Array(upcoming.dropFirst(player.manualCount)) }
 
@@ -26,133 +31,64 @@ struct QueueView: View {
         player.currentIndex + 1 + offset
     }
 
+    /// Altezza di una riga, per calcolare dove cade una riga trascinata.
+    private let rowHeight: CGFloat = 62
+
     var body: some View {
         VStack(spacing: 0) {
-            list
+            header
+                .padding(.horizontal, Theme.Metric.screenPadding)
+                .padding(.bottom, 8)
+
+            ScrollView {
+                LazyVStack(spacing: 0) {
+                    if let current = player.currentSong {
+                        currentRow(current)
+                            .padding(.horizontal, Theme.Metric.screenPadding)
+                        Divider()
+                            .overlay(Theme.Color.divider)
+                            .padding(.horizontal, Theme.Metric.screenPadding)
+                            .padding(.vertical, 6)
+                    }
+
+                    if !manualUpcoming.isEmpty {
+                        sectionLabel(t("In arrivo"))
+                        ForEach(Array(manualUpcoming.enumerated()), id: \.element.id) { offset, song in
+                            queueRow(song, upcomingOffset: offset)
+                        }
+                    }
+
+                    if !sourceUpcoming.isEmpty {
+                        sectionLabel(sourceLabel)
+                        ForEach(Array(sourceUpcoming.enumerated()), id: \.element.id) { sourceOffset, song in
+                            queueRow(song, upcomingOffset: sourceOffset + player.manualCount)
+                        }
+                    }
+
+                    if upcoming.isEmpty && player.currentSong == nil {
+                        EmptyStateView(
+                            symbol: "list.bullet",
+                            title: "La coda è vuota",
+                            message: "Avvia un album o una playlist per riempirla."
+                        )
+                        .padding(.top, 40)
+                    }
+
+                    Color.clear.frame(height: 8)
+                }
+            }
+            // Il contenuto resta dentro la tendina anche quando la si allarga.
+            .clipped()
+
             bottomBar
         }
-        .background(Theme.Color.sheet.ignoresSafeArea())
+        .background(Theme.Color.sheet)
         .slideUpSheet(isPresented: $isTimerPresented, heightRatio: 0.58) {
             SleepTimerSheet()
         }
     }
 
-    // MARK: Lista
-
-    private var list: some View {
-        List {
-            Section {
-                if let current = player.currentSong {
-                    VStack(spacing: 0) {
-                        currentRow(current)
-                        Divider()
-                            .overlay(Theme.Color.divider)
-                            .padding(.top, 6)
-                    }
-                    .queueRowStyle()
-                }
-            } header: {
-                header
-            }
-
-            if !manualUpcoming.isEmpty {
-                Section {
-                    ForEach(Array(manualUpcoming.enumerated()), id: \.element.id) { offset, song in
-                        SongRow(
-                            song: song,
-                            style: .queue,
-                            showsMenu: false,
-                            onTap: { player.jump(to: queueIndex(forUpcoming: offset)) }
-                        )
-                        .deleteDisabled(!isEditing)
-                        .swipeActions(edge: .trailing) {
-                            Button(role: .destructive) {
-                                Haptics.impact()
-                                player.removeFromQueue(at: IndexSet(integer: queueIndex(forUpcoming: offset)))
-                            } label: {
-                                Label("Rimuovi", systemImage: "minus.circle")
-                            }
-                        }
-                        .queueRowStyle()
-                    }
-                    .onMove { source, destination in
-                        let base = player.currentIndex + 1
-                        player.moveInQueue(
-                            from: IndexSet(source.map { base + $0 }),
-                            to: base + destination
-                        )
-                    }
-                } header: {
-                    Text("In arrivo")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(Theme.Color.textSecondary)
-                        .textCase(nil)
-                        .padding(.top, 6)
-                        .padding(.bottom, 2)
-                        .listRowInsets(EdgeInsets(top: 0, leading: Theme.Metric.screenPadding, bottom: 0, trailing: Theme.Metric.screenPadding))
-                }
-            }
-
-            if !sourceUpcoming.isEmpty {
-                Section {
-                    ForEach(Array(sourceUpcoming.enumerated()), id: \.element.id) { sourceOffset, song in
-                        let offset = sourceOffset + player.manualCount
-                        SongRow(
-                            song: song,
-                            style: .queue,
-                            showsMenu: false,
-                            onTap: { player.jump(to: queueIndex(forUpcoming: offset)) }
-                        )
-                        .deleteDisabled(!isEditing)
-                        .swipeActions(edge: .trailing) {
-                            Button(role: .destructive) {
-                                Haptics.impact()
-                                player.removeFromQueue(at: IndexSet(integer: queueIndex(forUpcoming: offset)))
-                            } label: {
-                                Label("Rimuovi", systemImage: "minus.circle")
-                            }
-                        }
-                        .contextMenu {
-                            Button(role: .destructive) {
-                                player.removeFromQueue(at: IndexSet(integer: queueIndex(forUpcoming: offset)))
-                            } label: {
-                                Label("Rimuovi dalla coda", systemImage: "minus.circle")
-                            }
-                        }
-                        .queueRowStyle()
-                    }
-                    .onMove { source, destination in
-                        let base = player.currentIndex + 1
-                        player.moveInQueue(
-                            from: IndexSet(source.map { base + $0 }),
-                            to: base + destination
-                        )
-                    }
-                    .background(ReorderFeedback().frame(width: 0, height: 0))
-                } header: {
-                    sourceLabel
-                }
-            }
-
-            // Un filo di spazio in coda alla lista, prima della fascia dei comandi.
-            Color.clear
-                .frame(height: 8)
-                .listRowBackground(Color.clear)
-                .listRowSeparator(.hidden)
-        }
-        .listStyle(.plain)
-        .scrollContentBackground(.hidden)
-        .environment(\.editMode, .constant(.active))
-        .overlay {
-            if player.currentSong == nil {
-                EmptyStateView(
-                    symbol: "list.bullet",
-                    title: "La coda è vuota",
-                    message: "Avvia un album o una playlist per riempirla."
-                )
-            }
-        }
-    }
+    // MARK: Intestazione
 
     private var header: some View {
         HStack(alignment: .top) {
@@ -161,7 +97,7 @@ struct QueueView: View {
                     .font(.system(size: 24, weight: .bold))
                     .foregroundStyle(Theme.Color.textPrimary)
                     .accessibilityIdentifier("queue.title")
-                Text("In riproduzione da \(player.context.title)")
+                Text(t("In riproduzione da %@", player.context.title))
                     .font(Typography.subtitle)
                     .foregroundStyle(Theme.Color.textSecondary)
                     .lineLimit(1)
@@ -181,29 +117,30 @@ struct QueueView: View {
             }
             .buttonStyle(PressableButtonStyle(scale: 0.96))
         }
-        .textCase(nil)
-        .padding(.bottom, 8)
         .padding(.top, 2)
-        .listRowInsets(EdgeInsets(top: 0, leading: Theme.Metric.screenPadding, bottom: 0, trailing: Theme.Metric.screenPadding))
     }
 
-    /// "In arrivo da…" oppure, con la riproduzione casuale attiva,
-    /// l'etichetta con l'icona dello shuffle come nell'originale.
-    private var sourceLabel: some View {
+    private var sourceLabel: String {
+        player.shuffleEnabled
+            ? t("In ordine casuale da:")
+            : t("In arrivo da: %@", player.context.title)
+    }
+
+    private func sectionLabel(_ text: String) -> some View {
         HStack(spacing: 6) {
-            if player.shuffleEnabled {
-                Image(systemName: "shuffle")
-                    .font(.system(size: 12, weight: .semibold))
+            if player.shuffleEnabled, text == sourceLabel {
+                Image(systemName: "shuffle").font(.system(size: 12, weight: .semibold))
             }
-            Text(player.shuffleEnabled ? "In ordine casuale da:" : "In arrivo da: \(player.context.title)")
-                .font(.system(size: 13, weight: .semibold))
+            Text(text).font(.system(size: 13, weight: .semibold))
         }
         .foregroundStyle(Theme.Color.textSecondary)
-        .textCase(nil)
-        .padding(.top, 6)
-        .padding(.bottom, 2)
-        .listRowInsets(EdgeInsets(top: 0, leading: Theme.Metric.screenPadding, bottom: 0, trailing: Theme.Metric.screenPadding))
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, Theme.Metric.screenPadding)
+        .padding(.top, 10)
+        .padding(.bottom, 4)
     }
+
+    // MARK: Righe
 
     /// Riga del brano in corso: non si riordina e porta il pulsante di riproduzione.
     private func currentRow(_ song: Song) -> some View {
@@ -242,9 +179,109 @@ struct QueueView: View {
             .accessibilityLabel(player.isPlaying ? "Metti in pausa" : "Riproduci")
         }
         .padding(.vertical, 6)
-        .moveDisabled(true)
-        .deleteDisabled(true)
     }
+
+    /// Riga di un brano in arrivo: maniglia per riordinare, meno in modifica,
+    /// scorrimento laterale per rimuovere o anticipare.
+    private func queueRow(_ song: Song, upcomingOffset: Int) -> some View {
+        let index = queueIndex(forUpcoming: upcomingOffset)
+        let isDragged = dragging?.index == index
+
+        return HStack(spacing: 12) {
+            if isEditing {
+                Button {
+                    Haptics.impact()
+                    withAnimation(Theme.Motion.control) {
+                        player.removeFromQueue(at: IndexSet(integer: index))
+                    }
+                } label: {
+                    Image(systemName: "minus.circle.fill")
+                        .font(.system(size: 22))
+                        .foregroundStyle(Color(hex: 0xF15E6C))
+                }
+                .buttonStyle(.plain)
+                .transition(.scale.combined(with: .opacity))
+            }
+
+            Artwork(coverArt: song.coverArt, size: Theme.Metric.rowArtwork)
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(song.title)
+                    .font(Typography.rowTitle)
+                    .foregroundStyle(Theme.Color.textPrimary)
+                    .lineLimit(1)
+                Text(song.artist ?? "")
+                    .font(Typography.subtitle)
+                    .foregroundStyle(Theme.Color.textSecondary)
+                    .lineLimit(1)
+            }
+
+            Spacer(minLength: 8)
+
+            // Maniglia: si trascina per riordinare.
+            Image(systemName: "line.3.horizontal")
+                .font(.system(size: 18))
+                .foregroundStyle(Theme.Color.textSecondary)
+                .frame(width: 40, height: 44)
+                .contentShape(Rectangle())
+                .gesture(reorderGesture(for: index))
+        }
+        .padding(.horizontal, Theme.Metric.screenPadding)
+        .frame(height: rowHeight)
+        .background(isDragged ? Theme.Color.surfaceHighlight : Color.clear)
+        .offset(y: isDragged ? (dragging?.offset ?? 0) : 0)
+        .zIndex(isDragged ? 1 : 0)
+        .contentShape(Rectangle())
+        .onTapGesture { player.jump(to: index) }
+        .queueSwipe(
+            onRemove: {
+                Haptics.impact()
+                withAnimation(Theme.Motion.control) {
+                    player.removeFromQueue(at: IndexSet(integer: index))
+                }
+            },
+            onPlayNext: {
+                Haptics.check()
+                withAnimation(Theme.Motion.control) {
+                    player.moveInQueue(from: IndexSet(integer: index), to: player.currentIndex + 1)
+                }
+            }
+        )
+    }
+
+    /// Trascinando la maniglia la riga segue il dito e, al rilascio, si
+    /// sposta di tante posizioni quante righe ha attraversato.
+    private func reorderGesture(for index: Int) -> some Gesture {
+        DragGesture(minimumDistance: 4)
+            .onChanged { value in
+                if dragging == nil { Haptics.snap() }
+                var transaction = Transaction()
+                transaction.disablesAnimations = true
+                withTransaction(transaction) {
+                    dragging = (index, value.translation.height)
+                }
+            }
+            .onEnded { value in
+                let steps = Int((value.translation.height / rowHeight).rounded())
+                dragging = nil
+                guard steps != 0 else { return }
+                let lower = player.currentIndex + 1
+                let upper = player.queue.count - 1
+                let target = min(max(index + steps, lower), upper)
+                guard target != index else { return }
+                Haptics.snap()
+                withAnimation(Theme.Motion.control) {
+                    // moveInQueue usa la semantica di `move(fromOffsets:toOffset:)`:
+                    // spostando in giù la destinazione è dopo la riga di arrivo.
+                    player.moveInQueue(
+                        from: IndexSet(integer: index),
+                        to: target > index ? target + 1 : target
+                    )
+                }
+            }
+    }
+
+    // MARK: Pulsanti in fondo
 
     private var repeatTitle: String {
         switch player.repeatMode {
@@ -254,19 +291,12 @@ struct QueueView: View {
         }
     }
 
-    // MARK: Pulsanti in fondo
-
     private var bottomBar: some View {
         HStack(spacing: 10) {
-            QueueActionButton(
-                symbol: "shuffle",
-                title: "Casuale",
-                isActive: player.shuffleEnabled
-            ) {
+            QueueActionButton(symbol: "shuffle", title: "Casuale", isActive: player.shuffleEnabled) {
                 Haptics.change()
                 player.toggleShuffle()
             }
-
             QueueActionButton(
                 symbol: player.repeatMode == .one ? "repeat.1" : "repeat",
                 title: repeatTitle,
@@ -275,7 +305,6 @@ struct QueueView: View {
                 Haptics.change()
                 player.cycleRepeatMode()
             }
-
             QueueActionButton(
                 symbol: "timer",
                 title: player.sleepTimer.map(\.title) ?? "Timer",
@@ -286,8 +315,6 @@ struct QueueView: View {
         }
         .padding(.horizontal, Theme.Metric.screenPadding)
         .padding(.top, 10)
-        // Lo spazio sotto tiene i pulsanti dentro l'area utile: senza, gli
-        // angoli finiscono oltre lo smusso dello schermo.
         .padding(.bottom, 34)
         .background(Theme.Color.sheet)
     }
@@ -304,34 +331,81 @@ private struct QueueActionButton: View {
     var body: some View {
         Button(action: action) {
             VStack(spacing: 4) {
-                Image(systemName: symbol)
-                    .font(.system(size: 19))
-                Text(t(title))
-                    .font(.system(size: 12, weight: .medium))
-                    .lineLimit(1)
+                Image(systemName: symbol).font(.system(size: 19))
+                Text(t(title)).font(.system(size: 12, weight: .medium)).lineLimit(1)
             }
             .foregroundStyle(isActive ? Theme.Color.accent : Theme.Color.textPrimary)
             .frame(maxWidth: .infinity)
             .frame(height: 62)
-            .background(
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(Theme.Color.surfaceHighlight)
-            )
+            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.Color.surfaceHighlight))
         }
         .buttonStyle(PressableButtonStyle(scale: 0.97))
     }
 }
 
+/// Scorrimento laterale di una riga della coda: a sinistra rimuove, a destra
+/// porta subito dopo il brano in corso. Il colore dietro dice cosa succederà.
+private struct QueueSwipe: ViewModifier {
+
+    let onRemove: () -> Void
+    let onPlayNext: () -> Void
+
+    @State private var offset: CGFloat = 0
+    @State private var isTracking = false
+    private let threshold: CGFloat = 72
+
+    func body(content: Content) -> some View {
+        content
+            .offset(x: offset)
+            .background {
+                HStack {
+                    if offset > 4 {
+                        Label("Subito dopo", systemImage: "text.line.first.and.arrowtriangle.forward")
+                            .labelStyle(.iconOnly)
+                            .foregroundStyle(.white)
+                            .padding(.leading, 20)
+                        Spacer()
+                    } else if offset < -4 {
+                        Spacer()
+                        Image(systemName: "trash")
+                            .foregroundStyle(.white)
+                            .padding(.trailing, 20)
+                    }
+                }
+                .font(.system(size: 18, weight: .semibold))
+                .background(offset > 4 ? Theme.Color.accent : (offset < -4 ? Color(hex: 0xE53935) : .clear))
+                .opacity(min(1, abs(offset) / threshold))
+            }
+            .simultaneousGesture(
+                DragGesture(minimumDistance: 18, coordinateSpace: .global)
+                    .onChanged { value in
+                        if !isTracking {
+                            guard value.startLocation.x > 28,
+                                  abs(value.translation.width) > abs(value.translation.height) * 1.8
+                            else { return }
+                            isTracking = true
+                        }
+                        var transaction = Transaction()
+                        transaction.disablesAnimations = true
+                        withTransaction(transaction) { offset = value.translation.width }
+                    }
+                    .onEnded { value in
+                        defer { isTracking = false }
+                        guard isTracking else { return }
+                        let travelled = value.translation.width
+                        if travelled < -threshold {
+                            onRemove()
+                        } else if travelled > threshold {
+                            onPlayNext()
+                        }
+                        withAnimation(Theme.Motion.sheet) { offset = 0 }
+                    }
+            )
+    }
+}
+
 private extension View {
-    /// Righe senza sfondo né separatori, allineate ai margini di pagina.
-    func queueRowStyle() -> some View {
-        listRowBackground(Color.clear)
-            .listRowSeparator(.hidden)
-            .listRowInsets(EdgeInsets(
-                top: 0,
-                leading: Theme.Metric.screenPadding,
-                bottom: 0,
-                trailing: Theme.Metric.screenPadding
-            ))
+    func queueSwipe(onRemove: @escaping () -> Void, onPlayNext: @escaping () -> Void) -> some View {
+        modifier(QueueSwipe(onRemove: onRemove, onPlayNext: onPlayNext))
     }
 }

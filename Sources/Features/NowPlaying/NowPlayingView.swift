@@ -180,7 +180,7 @@ struct NowPlayingView: View {
         DragGesture(minimumDistance: 8, coordinateSpace: .global)
             .onChanged { value in
                 // Un movimento più orizzontale che verticale non è una chiusura.
-                guard value.translation.height > abs(value.translation.width) else { return }
+                guard value.translation.height > abs(value.translation.width) * 1.5 else { return }
                 // Il lettore segue il dito uno a uno, senza animazione: quella
                 // arriva solo al rilascio.
                 var transaction = Transaction()
@@ -203,11 +203,13 @@ struct NowPlayingView: View {
 
     /// Scorrendo la copertina di lato si passa al brano prima o dopo.
     private var artworkSkipGesture: some Gesture {
-        DragGesture(minimumDistance: 20)
+        DragGesture(minimumDistance: 12, coordinateSpace: .global)
             .onChanged { value in
                 // Solo i movimenti nettamente orizzontali muovono la copertina.
                 guard abs(value.translation.width) > abs(value.translation.height) else { return }
-                artworkDrag = value.translation.width
+                var transaction = Transaction()
+                transaction.disablesAnimations = true
+                withTransaction(transaction) { artworkDrag = value.translation.width }
             }
             .onEnded { value in
                 guard abs(value.translation.width) > abs(value.translation.height) else {
@@ -277,8 +279,10 @@ struct NowPlayingView: View {
                     removal: .move(edge: skippedForward ? .leading : .trailing).combined(with: .opacity)
                 ))
                 .padding(.top, height * 0.062)
-                .highPriorityGesture(artworkSkipGesture)
                 .onTapGesture { isArtworkFullScreen = true }
+                // Il gesto laterale deve avere la precedenza sullo scorrimento
+                // verticale della pagina e su quello di chiusura.
+                .highPriorityGesture(artworkSkipGesture, including: .gesture)
 
             // Lo spazio libero sta tutto qui: titolo e comandi restano ancorati
             // in fondo alla schermata, come nel lettore originale.

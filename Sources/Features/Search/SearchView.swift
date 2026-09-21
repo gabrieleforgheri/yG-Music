@@ -109,6 +109,7 @@ struct SearchView: View {
                 .background(RoundedRectangle(cornerRadius: 4, style: .continuous).fill(Color.white))
             }
             .buttonStyle(.plain)
+            .accessibilityIdentifier("search.open")
         }
         .padding(.horizontal, Theme.Metric.screenPadding)
         .padding(.top, 8)
@@ -174,6 +175,7 @@ struct SearchView: View {
                     .autocorrectionDisabled()
                     .submitLabel(.search)
                     .focused($isFieldFocused)
+                    .accessibilityIdentifier("search.field")
 
                     if !model.query.isEmpty {
                         Button {
@@ -394,7 +396,7 @@ struct SearchView: View {
         if isVisible {
             VStack(alignment: .leading, spacing: 4) {
                 if scope == .all {
-                    Text(title)
+                    Text(t(title))
                         .font(Typography.sectionHeader)
                         .foregroundStyle(Theme.Color.textPrimary)
                         .padding(.horizontal, Theme.Metric.screenPadding)

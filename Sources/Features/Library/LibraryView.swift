@@ -444,11 +444,11 @@ struct LibraryRow: View {
         HStack(spacing: 12) {
             Group {
                 if let artistId = entry.artistId {
-                    ArtistAvatar(artistId: artistId, size: 52)
+                    ArtistAvatar(artistId: artistId, size: 64)
                 } else {
                     Artwork(
                         coverArt: entry.coverArt,
-                        size: 52,
+                        size: 64,
                         isCircular: entry.isCircular,
                         placeholderSymbol: entry.placeholderSymbol
                     )
@@ -467,7 +467,7 @@ struct LibraryRow: View {
             Spacer(minLength: 0)
         }
         .padding(.horizontal, Theme.Metric.screenPadding)
-        .padding(.vertical, 6)
+        .padding(.vertical, 8)
         .contentShape(Rectangle())
     }
 }
@@ -479,7 +479,7 @@ struct LikedSongsRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            LikedSongsTile(size: 52)
+            LikedSongsTile(size: 64)
             VStack(alignment: .leading, spacing: 3) {
                 Text("Brani che ti piacciono")
                     .font(Typography.rowTitle)

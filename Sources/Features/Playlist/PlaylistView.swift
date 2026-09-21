@@ -23,6 +23,9 @@ struct PlaylistView: View {
 
     @State private var isFinding = false
     @State private var isMenuPresented = false
+    /// La barra "Cerca in questa pagina" compare tirando giù la pagina e
+    /// resta finché la pagina non viene scorsa in su.
+    @State private var isFindBarVisible = false
 
     /// Salvati per playlist: cambiare schermata non deve azzerarli.
     @AppStorage("playlistSort") private var storedSort: String = PlaylistSort.custom.rawValue
@@ -87,6 +90,10 @@ struct PlaylistView: View {
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
+                    if isFindBarVisible {
+                        findBar
+                            .transition(.move(edge: .top).combined(with: .opacity))
+                    }
                     artworkHeader
                     titleBlock
                     actionRow
@@ -97,10 +104,13 @@ struct PlaylistView: View {
                 .background(ScrollOffsetReader(offset: $scrollOffset))
             }
             .coordinateSpace(name: ScrollOffsetReader.space)
-            // Tirando giù la pagina si apre la ricerca, come nell'originale.
+            // Tirando giù la pagina spunta la barra di ricerca, e tutto scende
+            // di quel tanto, come nell'originale; scorrendo in su sparisce.
             .onChange(of: scrollOffset) { _, offset in
-                if offset < -FindOnPageReveal.pullThreshold, !isFinding {
-                    isFinding = true
+                if offset < -FindOnPageReveal.pullThreshold, !isFindBarVisible {
+                    withAnimation(Theme.Motion.sheet) { isFindBarVisible = true }
+                } else if offset > 60, isFindBarVisible {
+                    withAnimation(Theme.Motion.control) { isFindBarVisible = false }
                 }
             }
 
@@ -149,6 +159,10 @@ struct PlaylistView: View {
                 context: context
             )
         }
+        .transaction { transaction in
+            // La comparsa della ricerca è animata dalla schermata stessa.
+            if isFinding { transaction.disablesAnimations = false }
+        }
         .slideUpSheet(isPresented: $isDetailsPresented, heightRatio: 0.55) {
             PlaylistDetailsSheet(
                 playlistId: playlistId,
@@ -194,6 +208,29 @@ struct PlaylistView: View {
         }
     }
 
+    /// Barra di ricerca dentro la pagina: toccandola si apre la ricerca vera.
+    private var findBar: some View {
+        Button {
+            isFinding = true
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: "magnifyingglass")
+                    .font(.system(size: 16, weight: .semibold))
+                Text("Cerca in questa pagina")
+                    .font(.system(size: 15, weight: .semibold))
+                Spacer(minLength: 0)
+            }
+            .foregroundStyle(Theme.Color.textPrimary)
+            .padding(.horizontal, 14)
+            .frame(height: 46)
+            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.white.opacity(0.18)))
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, Theme.Metric.screenPadding)
+        .padding(.top, 56)
+        .padding(.bottom, 4)
+    }
+
     // MARK: Intestazione
 
     private var artworkHeader: some View {
@@ -212,7 +249,7 @@ struct PlaylistView: View {
         .opacity(1 - shrink)
         .frame(maxWidth: .infinity)
         .frame(height: artworkSize)
-        .padding(.top, 8)
+        .padding(.top, isFindBarVisible ? 12 : 8)
         .padding(.bottom, 16)
     }
 
