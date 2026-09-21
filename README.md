@@ -63,7 +63,19 @@ xcodebuild test -project Navify.xcodeproj -scheme Navify \
 ```
 
 Il prefisso `TEST_RUNNER_` serve perché Xcode propaga solo quelle variabili al
-processo di prova dentro il simulatore.
+processo di prova dentro il simulatore. `TEST_RUNNER_NAVIFY_ALBUM` indica un
+album del server con almeno un brano.
+
+Le prove coprono: tocco su un brano in lista, comandi in fondo al lettore,
+play/pausa nella barra compatta, sorgente toccabile, ordine della coda manuale
+rispetto alla sorgente mescolata, sincronizzazione dei testi.
+
+### Numero di build
+
+`MARKETING_VERSION` è la versione mostrata (1.2); `CURRENT_PROJECT_VERSION` è
+la build, da alzare a ogni IPA consegnato: AltStore rifiuta un pacchetto con
+versione e build già installate. Le correzioni dentro una stessa versione
+alzano solo la build.
 
 ## Struttura
 

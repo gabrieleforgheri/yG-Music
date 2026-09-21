@@ -21,6 +21,11 @@ final class Navigator: ObservableObject {
     /// Album, playlist o artista su cui è stata tenuta premuta la copertina.
     @Published var contextTarget: CollectionTarget?
 
+    /// Vero mentre una tendina è aperta: la pagina richiesta aspetta che si chiuda.
+    var hasOpenSheet: Bool { contextTarget != nil || isSheetOpen }
+    /// Segnalato dalle tendine che aprono pagine (menu brano, album, artista).
+    @Published var isSheetOpen = false
+
     func open(_ route: Route, closingNowPlaying: Bool = false) {
         shouldCloseNowPlaying = closingNowPlaying
         pendingRoute = route

@@ -11,10 +11,18 @@ struct NowPlayingView: View {
     @EnvironmentObject private var player: PlayerEngine
     @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var navigator: Navigator
-    @Environment(\.dismiss) private var dismiss
+
+    /// Chiude il lettore: è il contenitore a decidere come.
+    var onDismiss: () -> Void
+    /// Spostamento verticale condiviso con il contenitore, che lo anima.
+    @Binding var dragProgress: CGFloat
+    /// Altezza dello schermo, per sapere dove finisce il trascinamento.
+    var fullHeight: CGFloat
+    /// Fasce di sistema in alto e in basso: lo sfondo le copre, il contenuto no.
+    var topInset: CGFloat = 0
+    var bottomInset: CGFloat = 0
 
     @State private var tint: Color = Theme.Color.artworkPlaceholder
-    @State private var dragOffset: CGFloat = 0
     @State private var scrollOffset: CGFloat = 0
     @State private var isQueuePresented = false
     @State private var isMenuPresented = false
@@ -51,7 +59,8 @@ struct NowPlayingView: View {
                     ScrollViewReader { scroller in
                         ScrollView(showsIndicators: false) {
                             VStack(spacing: 12) {
-                                playerPage(for: song, height: proxy.size.height)
+                                playerPage(for: song, height: proxy.size.height - topInset - bottomInset)
+                                    .padding(.top, topInset)
                                 if let lyrics {
                                     LyricsCard(lyric: lyrics, tint: tint, elapsed: player.elapsed) {
                                         isLyricsPresented = true
@@ -83,20 +92,20 @@ struct NowPlayingView: View {
                     .simultaneousGesture(scrollOffset <= 4 ? dismissGesture : nil)
 
                     compactBar(for: song)
+                        .padding(.top, topInset)
                         .opacity(isScrolledPastPlayer ? 1 : 0)
                         .allowsHitTesting(isScrolledPastPlayer)
                         // Sopra lo scorrimento, così i suoi pulsanti vincono.
                         .zIndex(2)
                 } else {
                     // Se la coda si svuota mentre la schermata è aperta, si torna indietro.
-                    Color.clear.onAppear { dismiss() }
+                    Color.clear.onAppear { onDismiss() }
                 }
             }
         }
-        .offset(y: dragOffset)
         .animation(Theme.Motion.control, value: isScrolledPastPlayer)
         .task(id: song?.id) { await refreshForCurrentSong() }
-        .slideUpSheet(isPresented: $isQueuePresented, heightRatio: 0.8) { QueueView() }
+        .slideUpSheet(isPresented: $isQueuePresented, heightRatio: 0.62, expandedRatio: 0.94) { QueueView() }
         .slideUpSheet(isPresented: $isMenuPresented, heightRatio: 0.62) {
             if let song { SongActionSheet(song: song, opensOverNowPlaying: true) }
         }
@@ -172,16 +181,22 @@ struct NowPlayingView: View {
             .onChanged { value in
                 // Un movimento più orizzontale che verticale non è una chiusura.
                 guard value.translation.height > abs(value.translation.width) else { return }
-                dragOffset = max(0, value.translation.height)
+                // Il lettore segue il dito uno a uno, senza animazione: quella
+                // arriva solo al rilascio.
+                var transaction = Transaction()
+                transaction.disablesAnimations = true
+                withTransaction(transaction) {
+                    dragProgress = max(0, value.translation.height)
+                }
             }
             .onEnded { value in
                 let travelled = value.translation.height
                 let projected = value.predictedEndTranslation.height
                 // Basta poca strada o un colpetto deciso.
                 if travelled > 55 || projected > 110 {
-                    dismiss()
+                    onDismiss()
                 } else {
-                    withAnimation(Theme.Motion.sheet) { dragOffset = 0 }
+                    withAnimation(Theme.Motion.sheet) { dragProgress = 0 }
                 }
             }
     }
@@ -240,7 +255,7 @@ struct NowPlayingView: View {
 
     private func openContextSource() {
         guard let route = contextRoute else { return }
-        dismiss()
+        onDismiss()
         navigator.open(route)
     }
 
@@ -292,7 +307,7 @@ struct NowPlayingView: View {
     /// In cima solo il nome della sorgente, su una riga sola.
     private var topBar: some View {
         HStack {
-            Button { dismiss() } label: {
+            Button { onDismiss() } label: {
                 Image(systemName: "chevron.down")
                     .font(.system(size: 17, weight: .semibold))
                     .foregroundStyle(Theme.Color.textPrimary)
@@ -337,7 +352,7 @@ struct NowPlayingView: View {
             VStack(alignment: .leading, spacing: 3) {
                 Button {
                     guard let albumId = song.albumId, !albumId.isEmpty else { return }
-                    dismiss()
+                    onDismiss()
                     navigator.open(.album(id: albumId, title: song.album ?? song.title))
                 } label: {
                     Text(song.title)
@@ -350,7 +365,7 @@ struct NowPlayingView: View {
                 if let artistName = song.artist {
                     Button {
                         guard let artistId = song.artistId, !artistId.isEmpty else { return }
-                        dismiss()
+                        onDismiss()
                         navigator.open(.artist(id: artistId, name: artistName))
                     } label: {
                         Text(artistName)
@@ -545,7 +560,7 @@ struct NowPlayingView: View {
         }
         .padding(.horizontal, 20)
         .frame(height: 64)
-        .background(tint.ignoresSafeArea(edges: .top))
+        .background(tint.padding(.top, -topInset))
     }
 
     // MARK: Scheda dell'artista
@@ -554,7 +569,7 @@ struct NowPlayingView: View {
     private var aboutArtist: some View {
         if let artist {
             Button {
-                dismiss()
+                onDismiss()
                 navigator.open(.artist(id: artist.id, name: artist.name))
             } label: {
                 VStack(alignment: .leading, spacing: 0) {

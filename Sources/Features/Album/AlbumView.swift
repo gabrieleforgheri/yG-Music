@@ -237,7 +237,8 @@ struct AlbumView: View {
                     showsSaveButton: true,
                     onTap: { player.play(songs: tracks, startAt: index, context: context) },
                     onMenu: { songMenuTarget = song },
-                    onSavedTapped: { savedInTarget = $0 }
+                    onSavedTapped: { savedInTarget = $0 },
+                    index: index
                 )
                 .padding(.horizontal, Theme.Metric.screenPadding)
                 .swipeToQueue(song)

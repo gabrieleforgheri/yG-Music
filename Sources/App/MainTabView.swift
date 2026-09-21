@@ -79,7 +79,7 @@ struct MainTabView: View {
                     }
                 case .search:
                     NavigationStack(path: $searchPath) {
-                        SearchView().withAppDestinations()
+                        SearchView(path: $searchPath).withAppDestinations()
                     }
                 case .library, .create:
                     NavigationStack(path: $libraryPath) {
@@ -92,11 +92,8 @@ struct MainTabView: View {
             // e sotto è nera piena, così le icone restano leggibili su qualsiasi copertina.
             VStack(spacing: 0) {
                 Spacer(minLength: 0)
-                // La sfumatura va verso il grigio scuro della barra, non verso il nero.
-                // Sopra è trasparente, ma sotto il mini player diventa subito
-                // piena: le etichette della barra non devono avere copertine dietro.
-                // La sfumatura parte trasparente e chiude sullo stesso colore
-                // del fondo pagina, senza passare da tinte intermedie.
+                // Sopra è trasparente, sotto il mini player diventa piena e chiude
+                // sullo stesso colore del fondo pagina.
                 LinearGradient(
                     stops: [
                         .init(color: Theme.Color.base.opacity(0), location: 0),
@@ -110,6 +107,7 @@ struct MainTabView: View {
                 .frame(height: player.hasActiveTrack ? 210 : 130)
             }
             .ignoresSafeArea(edges: .bottom)
+            .ignoresSafeArea(.keyboard, edges: .bottom)
             .allowsHitTesting(false)
 
             // La velatura della scheda Crea sta sotto la barra inferiore, che
@@ -152,21 +150,28 @@ struct MainTabView: View {
             }
             .animation(Theme.Motion.control, value: connectivity.isOffline)
             .animation(Theme.Motion.sheet, value: player.hasActiveTrack)
+            // La tastiera copre la barra e il mini player senza sollevarli:
+            // una tastiera che spinge in alto la navigazione non esiste nell'originale.
+            .ignoresSafeArea(.keyboard, edges: .bottom)
         }
         .slideUpSheet(item: $savedInTarget, heightRatio: 0.62) { SavedInSheet(song: $0) }
         .slideUpSheet(item: $navigator.contextTarget, heightRatio: 0.62) {
             CollectionActionSheet(target: $0)
         }
-        .fullScreenCover(isPresented: $isNowPlayingPresented) {
-            NowPlayingView()
+        .overlay {
+            NowPlayingOverlay(isPresented: $isNowPlayingPresented)
         }
         .onChange(of: navigator.pendingRoute) { _, route in
             guard route != nil else { return }
-            if navigator.shouldCloseNowPlaying { isNowPlayingPresented = false }
-            // Un istante di attesa: i fogli devono chiudersi prima che la pagina
-            // venga spinta, altrimenti la transizione salta.
+            let closesPlayer = navigator.shouldCloseNowPlaying
+            if closesPlayer { isNowPlayingPresented = false }
+            // L'attesa serve solo quando c'è una tendina o il lettore da
+            // chiudere prima: altrimenti la pagina si spinge subito, con la
+            // transizione di sistema, senza mostrare nulla nel mezzo.
             Task {
-                try? await Task.sleep(for: .milliseconds(320))
+                if closesPlayer || navigator.hasOpenSheet {
+                    try? await Task.sleep(for: .milliseconds(closesPlayer ? 340 : 280))
+                }
                 guard let destination = navigator.take() else { return }
                 switch selectedTab {
                 case .home: homePath.append(destination)

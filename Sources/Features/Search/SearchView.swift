@@ -12,6 +12,9 @@ struct SearchView: View {
     @EnvironmentObject private var connectivity: Connectivity
 
     @StateObject private var model = SearchViewModel()
+    /// Percorso di navigazione della scheda Cerca, per spingere le pagine
+    /// direttamente senza passare dal coordinatore e dalla sua attesa.
+    @Binding var path: NavigationPath
     @State private var isSearching = false
     @State private var scope: SearchScope = .all
     @State private var songMenuTarget: Song?
@@ -48,6 +51,9 @@ struct SearchView: View {
             }
         }
         .toolbar(.hidden, for: .navigationBar)
+        // La tastiera copre il contenuto invece di spingerlo: così la barra
+        // inferiore resta ferma al suo posto sotto di essa.
+        .ignoresSafeArea(.keyboard, edges: .bottom)
         .animation(Theme.Motion.control, value: isSearching)
         .task {
             model.client = session.client
@@ -254,9 +260,17 @@ struct SearchView: View {
 
     private func open(_ item: RecentSearchItem) {
         model.remember(item)
+        push(item.route)
+    }
+
+    /// Spinge la pagina nello stack della ricerca con la transizione di
+    /// sistema. La ricerca resta a fuoco sotto: tornando indietro si ritrova
+    /// il campo e i risultati com'erano, come nell'originale. Prima si
+    /// chiudeva la ricerca e si aspettava: in quel vuoto si vedeva la pagina
+    /// di sfoglia, e la pagina arrivava senza animazione.
+    private func push(_ route: Route) {
         isFieldFocused = false
-        isSearching = false
-        navigator.open(item.route)
+        path.append(route)
     }
 
     // MARK: Risultati
@@ -284,7 +298,7 @@ struct SearchView: View {
                             .padding(.horizontal, Theme.Metric.screenPadding)
                             .padding(.bottom, 10)
 
-                        TopResultCard(result: top) { recordTopResult(top) }
+                        TopResultCard(result: top, onOpen: { recordTopResult(top) }, push: push)
                             .padding(.horizontal, Theme.Metric.screenPadding)
                             .padding(.bottom, 24)
                     }
@@ -308,8 +322,7 @@ struct SearchView: View {
                             ForEach(model.artists.prefix(scope == .all ? 4 : model.artists.count)) { artist in
                                 Button {
                                     model.remember(RecentSearchItem(artist: artist))
-                                    leaveSearch()
-                                    navigator.open(.artist(id: artist.id, name: artist.name))
+                                    push(.artist(id: artist.id, name: artist.name))
                                 } label: {
                                     ResultRow(
                                         coverArt: artist.coverArt,
@@ -331,8 +344,7 @@ struct SearchView: View {
                             ForEach(model.albums.prefix(scope == .all ? 4 : model.albums.count)) { album in
                                 Button {
                                     model.remember(RecentSearchItem(album: album))
-                                    leaveSearch()
-                                    navigator.open(.album(id: album.id, title: album.name))
+                                    push(.album(id: album.id, title: album.name))
                                 } label: {
                                     ResultRow(
                                         coverArt: album.coverArt,
@@ -351,8 +363,7 @@ struct SearchView: View {
                             ForEach(model.playlists.prefix(scope == .all ? 4 : model.playlists.count)) { playlist in
                                 Button {
                                     model.remember(RecentSearchItem(playlist: playlist))
-                                    leaveSearch()
-                                    navigator.open(.playlist(id: playlist.id, name: playlist.name))
+                                    push(.playlist(id: playlist.id, name: playlist.name))
                                 } label: {
                                     ResultRow(
                                         coverArt: playlist.coverArt,
@@ -395,18 +406,13 @@ struct SearchView: View {
         }
     }
 
-    private func leaveSearch() {
-        isFieldFocused = false
-        isSearching = false
-    }
-
     private func recordTopResult(_ top: SearchTopResult) {
         switch top {
         case .artist(let artist): model.remember(RecentSearchItem(artist: artist))
         case .album(let album): model.remember(RecentSearchItem(album: album))
         case .song(let song): model.remember(RecentSearchItem(song: song))
         }
-        leaveSearch()
+        isFieldFocused = false
     }
 
     private func playSongs(from index: Int) {
@@ -560,11 +566,13 @@ struct TopResultCard: View {
     let result: SearchTopResult
     /// Chiamata prima di aprire, per registrare la voce fra le ricerche recenti.
     var onOpen: () -> Void = {}
+    /// Spinge la pagina nello stack di chi ospita la card.
+    var push: (Route) -> Void = { _ in }
 
     var body: some View {
         Button {
             onOpen()
-            navigator.open(route)
+            push(route)
         } label: {
             VStack(alignment: .leading, spacing: 12) {
                 Group {

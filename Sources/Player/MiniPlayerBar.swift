@@ -108,6 +108,7 @@ struct MiniPlayerBar: View {
         .animation(Theme.Motion.control, value: dragOffset)
         .animation(.easeInOut(duration: 0.4), value: tint)
         .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("miniplayer")
         .accessibilityHint("Tocca per aprire la schermata di riproduzione")
     }
 

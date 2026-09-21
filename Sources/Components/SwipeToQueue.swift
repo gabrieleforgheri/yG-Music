@@ -6,9 +6,9 @@ import SwiftUI
 /// scorrimento di sistema non sono disponibili: il gesto è ricostruito qui.
 /// Verso destra accoda, verso sinistra mette subito dopo il brano in corso.
 ///
-/// Il gesto è un riconoscitore UIKit, non un `DragGesture`: solo così può
-/// cedere il passo al ritorno dal bordo sinistro e allo scorrimento verticale
-/// della lista invece di rubarli, che è quello che faceva la versione precedente.
+/// Il riconoscitore vive nella stessa gerarchia della riga, senza viste
+/// sovrapposte: una versione precedente metteva una vista trasparente sopra
+/// la riga e i tocchi non arrivavano più al brano.
 struct SwipeToQueue: ViewModifier {
 
     @EnvironmentObject private var player: PlayerEngine
@@ -16,8 +16,6 @@ struct SwipeToQueue: ViewModifier {
     let song: Song
 
     @State private var offset: CGFloat = 0
-    /// Verso dell'ultimo scorrimento andato a buon fine, per il segno.
-    @State private var lastDirection: CGFloat = 0
 
     /// Quanto va trascinata la riga perché l'azione scatti.
     private let threshold: CGFloat = 64
@@ -27,10 +25,12 @@ struct SwipeToQueue: ViewModifier {
             .offset(x: offset)
             .background(alignment: .leading) { leadingHint }
             .background(alignment: .trailing) { trailingHint }
-            .overlay {
-                HorizontalPanRecognizer(
+            .background {
+                // La vista del riconoscitore sta DIETRO la riga e non ha
+                // dimensione visibile: riceve solo i movimenti che il
+                // riconoscitore stesso decide di prendere, mai i tocchi.
+                HorizontalPanAttacher(
                     onChange: { translation in
-                        // Oltre la soglia la riga si fa dura, per far sentire il limite.
                         offset = abs(translation) > threshold
                             ? (translation < 0 ? -threshold - (abs(translation) - threshold) * 0.25
                                                : threshold + (translation - threshold) * 0.25)
@@ -53,9 +53,7 @@ struct SwipeToQueue: ViewModifier {
             }
     }
 
-    /// La riga si spinge fino in fondo e poi rientra: si vede che è stato fatto.
     private func confirm(direction: CGFloat) {
-        lastDirection = direction
         withAnimation(.easeOut(duration: 0.12)) { offset = direction * threshold }
         Task {
             try? await Task.sleep(for: .milliseconds(220))
@@ -63,7 +61,6 @@ struct SwipeToQueue: ViewModifier {
         }
     }
 
-    /// Solo l'icona: il testo affollava la riga.
     @ViewBuilder
     private var leadingHint: some View {
         if offset > 4 {
@@ -87,24 +84,25 @@ struct SwipeToQueue: ViewModifier {
     }
 }
 
-/// Riconoscitore di scorrimento orizzontale che sa convivere con gli altri.
+/// Aggancia un riconoscitore di scorrimento orizzontale alla vista che
+/// contiene la riga, senza mettersi in mezzo ai tocchi.
 ///
-/// Parte solo se il movimento è chiaramente orizzontale e non comincia dal
-/// bordo sinistro dello schermo, che spetta al ritorno indietro. Fallisce in
-/// fretta quando il movimento è verticale, così la lista scorre senza attriti.
-private struct HorizontalPanRecognizer: UIViewRepresentable {
+/// Al primo disegno sale di un livello e attacca il riconoscitore alla vista
+/// UIKit che ospita la riga. Il riconoscitore parte solo su movimenti
+/// nettamente orizzontali, non dal bordo sinistro (che è del ritorno), e
+/// fallisce subito sui movimenti verticali così la lista scorre.
+private struct HorizontalPanAttacher: UIViewRepresentable {
 
     let onChange: (CGFloat) -> Void
     let onEnd: (CGFloat) -> Void
 
     func makeUIView(context: Context) -> UIView {
-        let view = PassThroughView()
+        let view = UIView()
+        view.isUserInteractionEnabled = false
         view.backgroundColor = .clear
-        let pan = UIPanGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.handle(_:)))
-        pan.delegate = context.coordinator
-        pan.maximumNumberOfTouches = 1
-        view.addGestureRecognizer(pan)
-        context.coordinator.recognizer = pan
+        DispatchQueue.main.async {
+            context.coordinator.attach(from: view)
+        }
         return view
     }
 
@@ -121,9 +119,10 @@ private struct HorizontalPanRecognizer: UIViewRepresentable {
 
         var onChange: (CGFloat) -> Void
         var onEnd: (CGFloat) -> Void
-        weak var recognizer: UIPanGestureRecognizer?
+        private weak var host: UIView?
+        private var recognizer: UIPanGestureRecognizer?
 
-        /// Larghezza della fascia lungo il bordo sinistro riservata al ritorno.
+        /// Fascia lungo il bordo sinistro riservata al ritorno indietro.
         private let edgeReserve: CGFloat = 28
 
         init(onChange: @escaping (CGFloat) -> Void, onEnd: @escaping (CGFloat) -> Void) {
@@ -131,35 +130,43 @@ private struct HorizontalPanRecognizer: UIViewRepresentable {
             self.onEnd = onEnd
         }
 
+        /// Il riconoscitore va sulla vista che contiene la riga, non su
+        /// quella invisibile: così riceve i movimenti della riga intera.
+        func attach(from anchor: UIView) {
+            guard recognizer == nil, let target = anchor.superview else { return }
+            let pan = UIPanGestureRecognizer(target: self, action: #selector(handle(_:)))
+            pan.delegate = self
+            pan.maximumNumberOfTouches = 1
+            // I tocchi semplici non devono essere ritardati né assorbiti.
+            pan.cancelsTouchesInView = false
+            pan.delaysTouchesBegan = false
+            target.addGestureRecognizer(pan)
+            recognizer = pan
+            host = target
+        }
+
+        deinit {
+            if let recognizer, let host { host.removeGestureRecognizer(recognizer) }
+        }
+
         @objc func handle(_ pan: UIPanGestureRecognizer) {
             let x = pan.translation(in: pan.view).x
             switch pan.state {
-            case .changed:
-                onChange(x)
-            case .ended:
-                onEnd(x)
-            case .cancelled, .failed:
-                onEnd(0)
-            default:
-                break
+            case .changed: onChange(x)
+            case .ended: onEnd(x)
+            case .cancelled, .failed: onEnd(0)
+            default: break
             }
         }
 
         func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
-            guard let pan = gestureRecognizer as? UIPanGestureRecognizer,
-                  let view = pan.view
-            else { return false }
-
-            // Il bordo sinistro è del ritorno indietro.
+            guard let pan = gestureRecognizer as? UIPanGestureRecognizer, let view = pan.view else { return false }
             let startInWindow = pan.location(in: nil).x - pan.translation(in: nil).x
             if startInWindow < edgeReserve { return false }
-
-            // Deve essere un movimento nettamente orizzontale.
             let velocity = pan.velocity(in: view)
             return abs(velocity.x) > abs(velocity.y) * 1.8
         }
 
-        /// Non si sovrappone né allo scorrimento verticale né al ritorno.
         func gestureRecognizer(
             _ gestureRecognizer: UIGestureRecognizer,
             shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer
@@ -167,23 +174,11 @@ private struct HorizontalPanRecognizer: UIViewRepresentable {
             false
         }
 
-        /// Il ritorno dal bordo ha sempre la precedenza.
         func gestureRecognizer(
             _ gestureRecognizer: UIGestureRecognizer,
             shouldBeRequiredToFailBy other: UIGestureRecognizer
         ) -> Bool {
             other is UIScreenEdgePanGestureRecognizer
-        }
-    }
-
-    /// Lascia passare i tocchi che non sono suoi, così la riga sotto riceve tap
-    /// e pressioni prolungate come prima.
-    final class PassThroughView: UIView {
-        override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
-            // La vista esiste solo per il riconoscitore: i tocchi semplici
-            // vanno alla riga sottostante.
-            guard let event, event.type == .touches else { return nil }
-            return super.hitTest(point, with: event)
         }
     }
 }

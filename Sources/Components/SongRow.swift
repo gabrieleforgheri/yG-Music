@@ -32,6 +32,8 @@ struct SongRow: View {
     var onMenu: (() -> Void)? = nil
     /// Chiamata quando si tocca il segno di salvataggio su un brano già salvato.
     var onSavedTapped: ((Song) -> Void)? = nil
+    /// Posizione nella lista, per le prove d'interfaccia.
+    var index: Int? = nil
 
     var body: some View {
         HStack(spacing: style == .plain ? 0 : 12) {
@@ -101,6 +103,8 @@ struct SongRow: View {
         .padding(.vertical, verticalPadding)
         .contentShape(Rectangle())
         .onTapGesture(perform: onTap)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier(index.map { "song.row.\($0)" } ?? "song.row")
     }
 
     /// Le righe con la posizione stanno più strette: nella pagina artista

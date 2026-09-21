@@ -15,7 +15,7 @@ final class PlayerControlsTests: XCTestCase {
             "NAVIFY_SERVER": ProcessInfo.processInfo.environment["NAVIFY_SERVER"] ?? "",
             "NAVIFY_USER": ProcessInfo.processInfo.environment["NAVIFY_USER"] ?? "",
             "NAVIFY_PASSWORD": ProcessInfo.processInfo.environment["NAVIFY_PASSWORD"] ?? "",
-            "NAVIFY_PLAY": ProcessInfo.processInfo.environment["NAVIFY_PLAY"] ?? "",
+            "NAVIFY_PLAY": (ProcessInfo.processInfo.environment["NAVIFY_ALBUM"] ?? "") + ":full",
         ]
         app.launch()
     }
