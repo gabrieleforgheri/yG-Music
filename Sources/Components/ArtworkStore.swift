@@ -51,7 +51,7 @@ final class ArtworkStore: ObservableObject {
     func cached(_ url: URL) -> UIImage? {
         let k = key(url)
         if let image = memory.object(forKey: k as NSString) { return image }
-        if let data = try? Data(contentsOf: fileURL(for: k)), let image = UIImage(data: data) {
+        if let data = try? Data(contentsOf: fileURL(for: k)), let image = UIImage(data: data)?.preparingForDisplay() {
             memory.setObject(image, forKey: k as NSString, cost: data.count)
             return image
         }
@@ -75,12 +75,19 @@ final class ArtworkStore: ObservableObject {
 
         guard let (data, response) = try? await URLSession.shared.data(from: url),
               let http = response as? HTTPURLResponse,
-              (200..<300).contains(http.statusCode),
-              let image = UIImage(data: data)
+              (200..<300).contains(http.statusCode)
         else { return nil }
 
+        // Decodifica in sottofondo, già pronta per il disegno: decodificare sul
+        // thread principale al momento del disegno fa saltare lo scorrimento.
+        let file = fileURL(for: k)
+        let image = await Task.detached(priority: .userInitiated) { () -> UIImage? in
+            try? data.write(to: file, options: .atomic)
+            return UIImage(data: data)?.preparingForDisplay()
+        }.value
+        guard let image else { return nil }
+
         memory.setObject(image, forKey: k as NSString, cost: data.count)
-        try? data.write(to: fileURL(for: k), options: .atomic)
         return image
     }
 

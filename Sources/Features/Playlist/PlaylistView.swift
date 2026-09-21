@@ -177,10 +177,10 @@ struct PlaylistView: View {
                 }
             ) { await load() }
         }
-        .sheet(isPresented: $isAddPresented) {
+        .slideUpSheet(isPresented: $isAddPresented, heightRatio: 0.92) {
             AddSongsSheet(playlistId: playlistId) { await load() }
         }
-        .fullScreenCover(isPresented: $isEditPresented) {
+        .slideUpSheet(isPresented: $isEditPresented, heightRatio: 0.92) {
             PlaylistEditView(
                 playlistId: playlistId,
                 name: playlist?.name ?? placeholderName,

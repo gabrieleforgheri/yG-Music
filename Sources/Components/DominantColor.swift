@@ -27,10 +27,16 @@ final class DominantColorCache: ObservableObject {
         inFlight.insert(key)
         defer { inFlight.remove(key) }
 
-        guard let (data, _) = try? await URLSession.shared.data(from: url),
-              let image = UIImage(data: data),
-              let color = Self.extract(from: image)
-        else { return nil }
+        guard let (data, _) = try? await URLSession.shared.data(from: url) else { return nil }
+
+        // Decodifica e analisi dei pixel fuori dal thread principale: sul
+        // principale bloccavano lo scorrimento per un secondo buono a ogni
+        // apertura di album o artista.
+        let color = await Task.detached(priority: .userInitiated) { () -> Color? in
+            guard let image = UIImage(data: data) else { return nil }
+            return Self.extract(from: image)
+        }.value
+        guard let color else { return nil }
 
         cache[key] = color
         return color

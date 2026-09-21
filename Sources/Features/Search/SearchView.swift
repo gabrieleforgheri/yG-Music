@@ -49,6 +49,9 @@ struct SearchView: View {
                     browseContent
                 }
             }
+            // Le due modalità si scambiano con una dissolvenza, non di colpo.
+            .transition(.opacity)
+            .id(isSearching)
         }
         .toolbar(.hidden, for: .navigationBar)
         // La tastiera copre il contenuto invece di spingerlo: così la barra
@@ -93,7 +96,7 @@ struct SearchView: View {
 
             // Campo bianco pieno: è l'elemento più riconoscibile della pagina.
             Button {
-                isSearching = true
+                withAnimation(.easeInOut(duration: 0.22)) { isSearching = true }
                 isFieldFocused = true
             } label: {
                 HStack(spacing: 8) {
@@ -194,9 +197,13 @@ struct SearchView: View {
                 .background(Capsule().fill(Theme.Color.surfaceHighlight))
 
                 Button("Annulla") {
-                    model.query = ""
                     isFieldFocused = false
-                    isSearching = false
+                    // Chiusura morbida: prima si abbassa la tastiera, poi la
+                    // pagina torna alla modalità di sfoglia con dissolvenza.
+                    withAnimation(.easeInOut(duration: 0.25)) {
+                        model.query = ""
+                        isSearching = false
+                    }
                 }
                 .font(.system(size: 16))
                 .foregroundStyle(Theme.Color.textPrimary)

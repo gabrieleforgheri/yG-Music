@@ -33,6 +33,7 @@ struct NowPlayingView: View {
     @State private var artworkDrag: CGFloat = 0
     /// Da che parte si è cambiato brano: decide il verso dell'animazione.
     @State private var skippedForward = true
+    @State private var artworkDecision: ArtworkDrag = .undecided
     @State private var isArtworkFullScreen = false
     @State private var isStreamInfoPresented = false
     @State private var lyrics: LyricsPayload.Lyric?
@@ -179,8 +180,11 @@ struct NowPlayingView: View {
     private var dismissGesture: some Gesture {
         DragGesture(minimumDistance: 8, coordinateSpace: .global)
             .onChanged { value in
-                // Un movimento più orizzontale che verticale non è una chiusura.
-                guard value.translation.height > abs(value.translation.width) * 1.5 else { return }
+                // Un movimento più orizzontale che verticale non è una chiusura,
+                // e mentre la copertina scorre di lato la chiusura sta ferma.
+                guard artworkDecision != .horizontal,
+                      value.translation.height > abs(value.translation.width) * 1.5
+                else { return }
                 // Il lettore segue il dito uno a uno, senza animazione: quella
                 // arriva solo al rilascio.
                 var transaction = Transaction()
@@ -201,36 +205,58 @@ struct NowPlayingView: View {
             }
     }
 
-    /// Scorrendo la copertina di lato si passa al brano prima o dopo.
+    /// Direzione scelta all'inizio di un trascinamento sulla copertina.
+    private enum ArtworkDrag { case undecided, horizontal, vertical }
+
+    /// Scorrendo la copertina di lato si passa al brano prima o dopo; in
+    /// verticale il tocco passa alla chiusura o allo scorrimento della pagina.
+    /// La direzione si decide una volta sola: prima, due gesti distinti
+    /// valutavano ognuno per sé e un colpo di lato chiudeva anche il lettore.
     private var artworkSkipGesture: some Gesture {
-        DragGesture(minimumDistance: 12, coordinateSpace: .global)
+        DragGesture(minimumDistance: 6, coordinateSpace: .global)
             .onChanged { value in
-                // Solo i movimenti nettamente orizzontali muovono la copertina.
-                guard abs(value.translation.width) > abs(value.translation.height) else { return }
-                var transaction = Transaction()
-                transaction.disablesAnimations = true
-                withTransaction(transaction) { artworkDrag = value.translation.width }
+                let dx = value.translation.width
+                let dy = value.translation.height
+                switch artworkDecision {
+                case .vertical:
+                    return
+                case .undecided:
+                    guard hypot(dx, dy) >= 10 else { return }
+                    artworkDecision = abs(dx) > abs(dy) * 1.5 ? .horizontal : .vertical
+                    guard artworkDecision == .horizontal else { return }
+                    fallthrough
+                case .horizontal:
+                    var transaction = Transaction()
+                    transaction.disablesAnimations = true
+                    withTransaction(transaction) { artworkDrag = dx }
+                }
             }
             .onEnded { value in
-                guard abs(value.translation.width) > abs(value.translation.height) else {
-                    artworkDrag = 0
-                    return
-                }
+                let decision = artworkDecision
+                artworkDecision = .undecided
+                guard decision == .horizontal else { return }
+
                 let travelled = value.translation.width
                 let projected = value.predictedEndTranslation.width
-                artworkDrag = 0
-                // Basta un colpetto: non serve trascinare mezza copertina.
-                guard abs(travelled) > 40 || abs(projected) > 90 else { return }
+                guard abs(travelled) > 40 || abs(projected) > 90 else {
+                    withAnimation(Theme.Motion.sheet) { artworkDrag = 0 }
+                    return
+                }
 
                 Haptics.change()
-                withAnimation(Theme.Motion.sheet) {
-                    if travelled < 0 {
-                        skippedForward = true
-                        player.next()
-                    } else {
-                        skippedForward = false
-                        player.previous()
-                    }
+                skippedForward = travelled < 0
+                // La copertina esce completamente dal lato verso cui si è
+                // scorso, poi la nuova entra dall'altro: una sequenza in due
+                // tempi, così non si vedono due copertine sovrapposte.
+                let exit: CGFloat = travelled < 0 ? -artworkSize * 1.2 : artworkSize * 1.2
+                withAnimation(.easeIn(duration: 0.16)) { artworkDrag = exit }
+                Task {
+                    try? await Task.sleep(for: .milliseconds(160))
+                    if travelled < 0 { player.next() } else { player.previous() }
+                    var transaction = Transaction()
+                    transaction.disablesAnimations = true
+                    withTransaction(transaction) { artworkDrag = -exit }
+                    withAnimation(.spring(response: 0.34, dampingFraction: 0.86)) { artworkDrag = 0 }
                 }
             }
     }
@@ -271,17 +297,13 @@ struct NowPlayingView: View {
 
             Artwork(coverArt: song.coverArt, size: artworkSize, cornerRadius: 6)
                 .shadow(color: .black.opacity(0.45), radius: 22, y: 12)
+                // Lo spostamento è guidato a mano dal gesto: niente transizioni
+                // di SwiftUI sul cambio di identità, che sovrapponevano due
+                // copertine e producevano il glitch.
                 .offset(x: artworkDrag)
-                .id(song.id)
-                // La copertina entra dal lato da cui si è scorso.
-                .transition(.asymmetric(
-                    insertion: .move(edge: skippedForward ? .trailing : .leading).combined(with: .opacity),
-                    removal: .move(edge: skippedForward ? .leading : .trailing).combined(with: .opacity)
-                ))
+                .opacity(1 - min(1, abs(artworkDrag) / (artworkSize * 1.2)) * 0.6)
                 .padding(.top, height * 0.062)
                 .onTapGesture { isArtworkFullScreen = true }
-                // Il gesto laterale deve avere la precedenza sullo scorrimento
-                // verticale della pagina e su quello di chiusura.
                 .highPriorityGesture(artworkSkipGesture, including: .gesture)
 
             // Lo spazio libero sta tutto qui: titolo e comandi restano ancorati
@@ -696,6 +718,10 @@ struct ScrubBar: View {
     let onEditingChanged: (Bool, Double) -> Void
 
     @State private var isDragging = false
+    /// Decisione presa all'inizio del tocco: solo i movimenti orizzontali
+    /// muovono la posizione. Prima catturava anche gli scorrimenti verticali
+    /// che partivano sopra la barra, e il dito "si agganciava" al brano.
+    @State private var isVertical = false
 
     var body: some View {
         GeometryReader { proxy in
@@ -719,13 +745,28 @@ struct ScrubBar: View {
             }
             .frame(height: 24)
             .contentShape(Rectangle())
-            .gesture(
-                DragGesture(minimumDistance: 0)
+            // Un tocco secco porta la posizione lì.
+            .onTapGesture { location in
+                onEditingChanged(true, clamp(location.x / width))
+                onEditingChanged(false, clamp(location.x / width))
+            }
+            .simultaneousGesture(
+                DragGesture(minimumDistance: 8, coordinateSpace: .local)
                     .onChanged { drag in
-                        if !isDragging { isDragging = true }
+                        if isVertical { return }
+                        if !isDragging {
+                            // Decide una volta sola.
+                            if abs(drag.translation.height) > abs(drag.translation.width) {
+                                isVertical = true
+                                return
+                            }
+                            isDragging = true
+                        }
                         onEditingChanged(true, clamp(drag.location.x / width))
                     }
                     .onEnded { drag in
+                        defer { isVertical = false }
+                        guard isDragging else { return }
                         isDragging = false
                         onEditingChanged(false, clamp(drag.location.x / width))
                     }

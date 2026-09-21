@@ -27,9 +27,21 @@ struct PlaylistEditView: View {
     }
 
     var body: some View {
-        NavigationStack {
+        VStack(spacing: 0) {
+            sheetHeader(
+                title: name,
+                leading: "Annulla",
+                trailing: "Fine",
+                trailingEnabled: !isSaving,
+                onLeading: { dismiss() },
+                onTrailing: {
+                    Haptics.impact()
+                    save()
+                }
+            )
+
             ZStack {
-                Theme.Color.base.ignoresSafeArea()
+                Theme.Color.sheet.ignoresSafeArea()
 
                 List {
                     ForEach(draft) { song in
@@ -83,29 +95,8 @@ struct PlaylistEditView: View {
                     ProgressView().tint(Theme.Color.textPrimary)
                 }
             }
-            .navigationTitle(name)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button("Annulla") { dismiss() }
-                        .font(Typography.button)
-                        .foregroundStyle(Theme.Color.textPrimary)
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("Fine") {
-                        Haptics.impact()
-                        save()
-                    }
-                        .font(Typography.button)
-                        .foregroundStyle(Theme.Color.accent)
-                        .disabled(isSaving)
-                }
-            }
-            .toolbarBackground(Theme.Color.base, for: .navigationBar)
-            .toolbarBackground(.visible, for: .navigationBar)
         }
-        .preferredColorScheme(.dark)
-        .edgeSwipeToDismiss()
+        .background(Theme.Color.sheet)
         .onAppear { draft = tracks }
         .alert("Non è stato possibile salvare", isPresented: .constant(errorMessage != nil)) {
             Button("Chiudi") { errorMessage = nil }
@@ -185,6 +176,8 @@ struct PlaylistDetailsSheet: View {
                                     .clipShape(RoundedRectangle(cornerRadius: Theme.Metric.artworkRadius, style: .continuous))
                             } else {
                                 Artwork(coverArt: coverArt, size: 108, placeholderSymbol: "music.note.list")
+                                    // Stessa misura già in cache dalla pagina: nessun salto.
+                                    .transaction { $0.animation = nil }
                             }
 
                             // Una velatura con la matita segnala che si può cambiare.
@@ -369,9 +362,23 @@ struct AddSongsSheet: View {
     @State private var searchTask: Task<Void, Never>?
 
     var body: some View {
-        NavigationStack {
+        VStack(spacing: 0) {
+            sheetHeader(
+                title: t("Aggiungi alla playlist"),
+                leading: nil,
+                trailing: "Fine",
+                trailingEnabled: true,
+                onLeading: {},
+                onTrailing: {
+                    Task {
+                        await onFinish()
+                        dismiss()
+                    }
+                }
+            )
+
             ZStack {
-                Theme.Color.base.ignoresSafeArea()
+                Theme.Color.sheet.ignoresSafeArea()
 
                 VStack(spacing: 12) {
                     searchField
@@ -400,23 +407,8 @@ struct AddSongsSheet: View {
                 }
                 .padding(.top, 8)
             }
-            .navigationTitle("Aggiungi alla playlist")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("Fine") {
-                        Task {
-                            await onFinish()
-                            dismiss()
-                        }
-                    }
-                    .font(Typography.button)
-                    .foregroundStyle(Theme.Color.textPrimary)
-                }
-            }
-            .toolbarBackground(Theme.Color.base, for: .navigationBar)
-            .toolbarBackground(.visible, for: .navigationBar)
         }
+        .background(Theme.Color.sheet)
     }
 
     private var searchField: some View {
@@ -500,4 +492,42 @@ struct AddSongsSheet: View {
             songs = result?.songs ?? []
         }
     }
+}
+
+/// Intestazione delle tendine che hanno un'azione di conferma:
+/// pulsante a sinistra, titolo al centro, conferma a destra.
+private func sheetHeader(
+    title: String,
+    leading: String?,
+    trailing: String,
+    trailingEnabled: Bool,
+    onLeading: @escaping () -> Void,
+    onTrailing: @escaping () -> Void
+) -> some View {
+    HStack {
+        if let leading {
+            Button(t(leading), action: onLeading)
+                .font(.system(size: 15))
+                .foregroundStyle(Theme.Color.textPrimary)
+        } else {
+            Color.clear.frame(width: 60, height: 1)
+        }
+
+        Spacer()
+
+        Text(title)
+            .font(.system(size: 16, weight: .bold))
+            .foregroundStyle(Theme.Color.textPrimary)
+            .lineLimit(1)
+
+        Spacer()
+
+        Button(t(trailing), action: onTrailing)
+            .font(.system(size: 15, weight: .bold))
+            .foregroundStyle(Theme.Color.accent)
+            .disabled(!trailingEnabled)
+    }
+    .padding(.horizontal, Theme.Metric.screenPadding)
+    .padding(.top, 10)
+    .padding(.bottom, 12)
 }

@@ -249,14 +249,23 @@ struct MainTabView: View {
 
     /// Ritoccare la scheda già attiva riporta in cima allo stack, come nell'originale.
     private func popToRoot(_ tab: AppTab) {
-        // Con l'animazione esplicita le pagine scivolano via invece di sparire.
-        withAnimation(.easeInOut(duration: 0.3)) {
-            switch tab {
-            case .home: homePath = NavigationPath()
-            case .search: searchPath = NavigationPath()
-            case .library, .create: libraryPath = NavigationPath()
-            }
+        // Azzerare il percorso salta alla radice senza transizione. Togliere
+        // l'ultima pagina lascia al sistema la sua animazione di ritorno;
+        // per una pila più profonda si toglie il resto subito dopo.
+        switch tab {
+        case .home: popAnimated(&homePath)
+        case .search: popAnimated(&searchPath)
+        case .library, .create: popAnimated(&libraryPath)
         }
+    }
+
+    private func popAnimated(_ path: inout NavigationPath) {
+        guard !path.isEmpty else { return }
+        if path.count > 1 {
+            // Le pagine intermedie spariscono sotto; resta una sola transizione visibile.
+            path.removeLast(path.count - 1)
+        }
+        path.removeLast()
     }
 }
 

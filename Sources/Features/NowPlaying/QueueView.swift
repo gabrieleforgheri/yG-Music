@@ -343,64 +343,103 @@ private struct QueueActionButton: View {
     }
 }
 
-/// Scorrimento laterale di una riga della coda: a sinistra rimuove, a destra
-/// porta subito dopo il brano in corso. Il colore dietro dice cosa succederà.
+/// Scorrimento laterale di una riga della coda.
+///
+/// La riga scivola di lato e scopre, dietro di sé, un pannello colorato con
+/// l'icona dell'azione: rosso con il cestino a sinistra, verde con "subito
+/// dopo" a destra. Il pannello sta sotto la riga e viene rivelato dal suo
+/// movimento, come nelle liste di sistema: la versione precedente lo
+/// disegnava sopra al testo, che restava visibile attraverso il colore.
 private struct QueueSwipe: ViewModifier {
 
     let onRemove: () -> Void
     let onPlayNext: () -> Void
 
     @State private var offset: CGFloat = 0
-    @State private var isTracking = false
-    private let threshold: CGFloat = 72
+    @State private var decision: Decision = .undecided
+    private enum Decision { case undecided, horizontal, vertical }
+
+    private let threshold: CGFloat = 80
 
     func body(content: Content) -> some View {
-        content
-            .offset(x: offset)
-            .background {
-                HStack {
-                    if offset > 4 {
-                        Label("Subito dopo", systemImage: "text.line.first.and.arrowtriangle.forward")
-                            .labelStyle(.iconOnly)
-                            .foregroundStyle(.white)
-                            .padding(.leading, 20)
-                        Spacer()
-                    } else if offset < -4 {
-                        Spacer()
-                        Image(systemName: "trash")
-                            .foregroundStyle(.white)
-                            .padding(.trailing, 20)
-                    }
-                }
-                .font(.system(size: 18, weight: .semibold))
-                .background(offset > 4 ? Theme.Color.accent : (offset < -4 ? Color(hex: 0xE53935) : .clear))
-                .opacity(min(1, abs(offset) / threshold))
+        ZStack {
+            // Pannelli d'azione, rivelati dal movimento della riga.
+            HStack(spacing: 0) {
+                actionPanel(
+                    color: Theme.Color.accent,
+                    symbol: "text.line.first.and.arrowtriangle.forward",
+                    alignment: .leading,
+                    visibleWidth: max(0, offset)
+                )
+                Spacer(minLength: 0)
+                actionPanel(
+                    color: Color(hex: 0xE53935),
+                    symbol: "trash",
+                    alignment: .trailing,
+                    visibleWidth: max(0, -offset)
+                )
             }
-            .simultaneousGesture(
-                DragGesture(minimumDistance: 18, coordinateSpace: .global)
-                    .onChanged { value in
-                        if !isTracking {
-                            guard value.startLocation.x > 28,
-                                  abs(value.translation.width) > abs(value.translation.height) * 1.8
-                            else { return }
-                            isTracking = true
-                        }
+
+            content
+                .background(Theme.Color.sheet)
+                .offset(x: offset)
+        }
+        .clipped()
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 6, coordinateSpace: .global)
+                .onChanged { value in
+                    let dx = value.translation.width
+                    let dy = value.translation.height
+                    switch decision {
+                    case .vertical:
+                        return
+                    case .undecided:
+                        guard value.startLocation.x > 28, hypot(dx, dy) >= 10 else { return }
+                        decision = abs(dx) > abs(dy) * 2 ? .horizontal : .vertical
+                        guard decision == .horizontal else { return }
+                        fallthrough
+                    case .horizontal:
                         var transaction = Transaction()
                         transaction.disablesAnimations = true
-                        withTransaction(transaction) { offset = value.translation.width }
+                        withTransaction(transaction) { offset = dx }
                     }
-                    .onEnded { value in
-                        defer { isTracking = false }
-                        guard isTracking else { return }
-                        let travelled = value.translation.width
-                        if travelled < -threshold {
+                }
+                .onEnded { value in
+                    let wasHorizontal = decision == .horizontal
+                    decision = .undecided
+                    guard wasHorizontal else { return }
+                    let dx = value.translation.width
+                    if dx < -threshold {
+                        // La riga esce del tutto verso sinistra e viene rimossa.
+                        withAnimation(.easeIn(duration: 0.18)) { offset = -600 }
+                        Task {
+                            try? await Task.sleep(for: .milliseconds(180))
                             onRemove()
-                        } else if travelled > threshold {
-                            onPlayNext()
+                            var transaction = Transaction()
+                            transaction.disablesAnimations = true
+                            withTransaction(transaction) { offset = 0 }
                         }
+                    } else if dx > threshold {
+                        onPlayNext()
+                        withAnimation(Theme.Motion.sheet) { offset = 0 }
+                    } else {
                         withAnimation(Theme.Motion.sheet) { offset = 0 }
                     }
-            )
+                }
+        )
+    }
+
+    /// Pannello colorato con l'icona centrata nella parte scoperta.
+    private func actionPanel(color: Color, symbol: String, alignment: Alignment, visibleWidth: CGFloat) -> some View {
+        color
+            .frame(width: max(visibleWidth, 0))
+            .overlay(alignment: alignment) {
+                Image(systemName: symbol)
+                    .font(.system(size: 18, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: threshold)
+                    .opacity(min(1, visibleWidth / 40))
+            }
     }
 }
 

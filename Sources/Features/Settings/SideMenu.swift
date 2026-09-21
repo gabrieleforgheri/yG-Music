@@ -32,50 +32,57 @@ struct SideMenuContainer<Content: View>: View {
                 .frame(width: panelWidth)
                 .offset(x: -panelWidth * (1 - progress))
 
-            content()
-                // Il contenuto spostato non deve restare toccabile.
-                .disabled(progress > 0.5)
-                .offset(x: panelWidth * progress)
-                // La velatura sta sopra al contenuto già spostato: un tocco
-                // qualunque su di essa richiude il pannello. Prima era sotto
-                // il `disabled`, che si mangiava anche il suo tocco.
-                .overlay {
-                    if progress > 0.01 {
-                        Color.black
-                            .opacity(0.45 * progress)
-                            .offset(x: panelWidth * progress)
-                            .contentShape(Rectangle())
-                            .onTapGesture { close() }
-                    }
-                }
-        }
-        .gesture(edgeGesture)
-        .ignoresSafeArea(.keyboard, edges: .bottom)
-        .animation(Theme.Motion.sheet, value: navigator.isSideMenuOpen)
-        .animation(.interactiveSpring(response: 0.2), value: dragOffset)
-    }
+            // Contenuto e velatura viaggiano insieme in un unico livello:
+            // la velatura è un fratello, non un overlay spostato di nuovo,
+            // così resta in sincrono e non finisce mai sopra il pannello.
+            ZStack {
+                content()
+                    .disabled(progress > 0.5)
 
-    /// Trascinamento dal bordo per aprire, e verso sinistra per richiudere.
-    private var edgeGesture: some Gesture {
-        DragGesture(minimumDistance: 12)
-            .onChanged { value in
-                if navigator.isSideMenuOpen {
-                    dragOffset = min(0, value.translation.width)
-                } else if value.startLocation.x < 30 {
-                    dragOffset = max(0, value.translation.width)
+                if progress > 0.01 {
+                    Color.black
+                        .opacity(0.45 * progress)
+                        .ignoresSafeArea()
+                        .contentShape(Rectangle())
+                        .onTapGesture { close() }
+                        // Trascinare a sinistra sulla pagina oscurata richiude.
+                        .gesture(closeGesture)
                 }
             }
-            .onEnded { value in
-                let shouldOpen: Bool
-                let flick = value.predictedEndTranslation.width
-                if navigator.isSideMenuOpen {
-                    shouldOpen = value.translation.width > -panelWidth / 4 && flick > -panelWidth / 2
-                } else {
-                    shouldOpen = value.startLocation.x < 30
-                        && (value.translation.width > panelWidth / 4 || flick > panelWidth / 2)
-                }
+            .offset(x: panelWidth * progress)
+        }
+        .ignoresSafeArea(.keyboard, edges: .bottom)
+        // L'apertura dal bordo è un riconoscitore UIKit di bordo schermo, che
+        // non compete con il ritorno indietro delle pagine interne: il gesto
+        // generico che stava qui prima intercettava ogni trascinamento
+        // dell'app, e il ritorno dal bordo falliva quasi sempre.
+        .background(EdgeOpenRecognizer(isEnabled: !navigator.isSideMenuOpen) { translation, ended, predicted in
+            if ended {
+                let shouldOpen = translation > panelWidth / 4 || predicted > panelWidth / 2
                 dragOffset = 0
                 withAnimation(Theme.Motion.sheet) { navigator.isSideMenuOpen = shouldOpen }
+            } else {
+                var transaction = Transaction()
+                transaction.disablesAnimations = true
+                withTransaction(transaction) { dragOffset = max(0, translation) }
+            }
+        })
+        .animation(Theme.Motion.sheet, value: navigator.isSideMenuOpen)
+    }
+
+    /// Chiusura trascinando verso sinistra, attiva solo a pannello aperto.
+    private var closeGesture: some Gesture {
+        DragGesture(minimumDistance: 10)
+            .onChanged { value in
+                var transaction = Transaction()
+                transaction.disablesAnimations = true
+                withTransaction(transaction) { dragOffset = min(0, value.translation.width) }
+            }
+            .onEnded { value in
+                let shouldStayOpen = value.translation.width > -panelWidth / 4
+                    && value.predictedEndTranslation.width > -panelWidth / 2
+                dragOffset = 0
+                withAnimation(Theme.Motion.sheet) { navigator.isSideMenuOpen = shouldStayOpen }
             }
     }
 
@@ -132,6 +139,7 @@ struct SideMenuPanel: View {
             SideMenuRow(symbol: "gearshape", title: "Impostazioni e privacy") {
                 open(.settings)
             }
+            .accessibilityIdentifier("menu.settings")
 
             Spacer(minLength: 0)
 

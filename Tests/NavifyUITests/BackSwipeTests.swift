@@ -1,0 +1,63 @@
+import XCTest
+
+/// Il ritorno con lo scorrimento dal bordo sinistro deve funzionare nelle
+/// pagine di dettaglio, che nascondono la barra di sistema.
+final class BackSwipeTests: XCTestCase {
+
+    private var app: XCUIApplication!
+
+    override func setUp() {
+        continueAfterFailure = false
+        app = XCUIApplication()
+    }
+
+    private func launch(route: String) {
+        let env = ProcessInfo.processInfo.environment
+        app.launchEnvironment = [
+            "NAVIFY_SERVER": env["NAVIFY_SERVER"] ?? "",
+            "NAVIFY_USER": env["NAVIFY_USER"] ?? "",
+            "NAVIFY_PASSWORD": env["NAVIFY_PASSWORD"] ?? "",
+            "NAVIFY_ROUTE": route,
+        ]
+        app.launch()
+    }
+
+    /// Scorrimento dal bordo sinistro verso destra, come col dito.
+    private func swipeBackFromEdge() {
+        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.01, dy: 0.5))
+        let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.5))
+        start.press(forDuration: 0.05, thenDragTo: end)
+    }
+
+    func testBackSwipeLeavesAlbum() {
+        launch(route: "album:" + (ProcessInfo.processInfo.environment["NAVIFY_ALBUM"] ?? ""))
+        let title = app.staticTexts["album.title"]
+        XCTAssertTrue(title.waitForExistence(timeout: 20), "L'album non si è aperto")
+
+        swipeBackFromEdge()
+
+        XCTAssertTrue(
+            waitToDisappear(title, timeout: 4),
+            "Lo scorrimento dal bordo non ha chiuso la pagina dell'album"
+        )
+    }
+
+    func testBackSwipeLeavesArtist() {
+        launch(route: "artist:" + (ProcessInfo.processInfo.environment["NAVIFY_ARTIST"] ?? ""))
+        let title = app.staticTexts["artist.title"]
+        XCTAssertTrue(title.waitForExistence(timeout: 20), "L'artista non si è aperto")
+
+        swipeBackFromEdge()
+
+        XCTAssertTrue(
+            waitToDisappear(title, timeout: 4),
+            "Lo scorrimento dal bordo non ha chiuso la pagina dell'artista"
+        )
+    }
+
+    private func waitToDisappear(_ element: XCUIElement, timeout: TimeInterval) -> Bool {
+        let gone = NSPredicate(format: "exists == false")
+        let expectation = XCTNSPredicateExpectation(predicate: gone, object: element)
+        return XCTWaiter().wait(for: [expectation], timeout: timeout) == .completed
+    }
+}
