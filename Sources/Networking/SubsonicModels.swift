@@ -222,11 +222,16 @@ struct RandomSongsPayload: Decodable {
 }
 
 struct LyricsPayload: Decodable {
-    struct Line: Decodable { let start: Int?; let value: String }
+    struct Line: Decodable {
+        let start: Int?
+        let value: String
+        init(start: Int?, value: String) { self.start = start; self.value = value }
+    }
     struct Lyric: Decodable {
         let lang: String?
         let synced: Bool?
         let line: [Line]?
+        init(lang: String?, synced: Bool?, line: [Line]?) { self.lang = lang; self.synced = synced; self.line = line }
     }
     struct Container: Decodable { let structuredLyrics: [Lyric]? }
     let lyricsList: Container?
@@ -235,6 +240,16 @@ struct LyricsPayload: Decodable {
         let all = lyricsList?.structuredLyrics ?? []
         return all.first(where: { $0.synced == true }) ?? all.first
     }
+}
+
+/// Testo piatto dell'endpoint Subsonic classico, senza tempi.
+struct PlainLyricsPayload: Decodable {
+    struct Lyrics: Decodable {
+        let artist: String?
+        let title: String?
+        let value: String?
+    }
+    let lyrics: Lyrics?
 }
 
 /// Risposta senza corpo (star, scrobble, updatePlaylist...).

@@ -19,8 +19,13 @@ struct LikedSongsView: View {
     @State private var savedInTarget: Song?
     @State private var findText = ""
     @State private var isFinding = false
-    @State private var sort: LikedSort = .recent
-    @State private var isDescending = true
+    @AppStorage("likedSort") private var storedSort: String = LikedSort.recent.rawValue
+    @AppStorage("likedSortDescending") private var isDescending = true
+
+    private var sort: LikedSort {
+        get { LikedSort(rawValue: storedSort) ?? .recent }
+        nonmutating set { storedSort = newValue.rawValue }
+    }
     @State private var isSortPresented = false
 
     /// Identificativo con cui i preferiti compaiono fra le raccolte scaricate.
@@ -115,7 +120,7 @@ struct LikedSongsView: View {
             SortSheet(
                 options: LikedSort.allCases,
                 label: { $0.rawValue },
-                selection: $sort,
+                selection: Binding(get: { sort }, set: { sort = $0 }),
                 isDescending: $isDescending
             )
         }

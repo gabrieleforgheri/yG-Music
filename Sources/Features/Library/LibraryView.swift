@@ -12,10 +12,19 @@ struct LibraryView: View {
     @EnvironmentObject private var navigator: Navigator
 
     @State private var filter: LibraryFilter = .all
-    @State private var sort: LibrarySort = .recent
+    @AppStorage("librarySort") private var storedSort: String = LibrarySort.recent.rawValue
     /// Verso dell'ordinamento: si inverte toccando di nuovo la voce.
-    @State private var isDescending = true
-    @State private var layout: LibraryLayout = .list
+    @AppStorage("librarySortDescending") private var isDescending = true
+    @AppStorage("libraryLayoutGrid") private var isGridLayout = false
+
+    private var sort: LibrarySort {
+        get { LibrarySort(rawValue: storedSort) ?? .recent }
+        nonmutating set { storedSort = newValue.rawValue }
+    }
+    private var layout: LibraryLayout {
+        get { isGridLayout ? .grid : .list }
+        nonmutating set { isGridLayout = newValue == .grid }
+    }
     @State private var isSortPresented = false
     @State private var isCreatingPlaylist = false
     /// Quanto è stata scorsa la lista: serve a staccare l'intestazione.

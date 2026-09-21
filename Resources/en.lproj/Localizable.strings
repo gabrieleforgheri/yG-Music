@@ -127,7 +127,7 @@
 "Impossibile raggiungere il server." = "Cannot reach the server.";
 "Impostazioni" = "Settings";
 "Impostazioni e privacy" = "Settings and privacy";
-"In arrivo" = "Up next";
+"In arrivo" = "Next in queue";
 "In arrivo da: %@" = "Next up from: %@";
 "In arrivo da…" = "Next up from…";
 "In ordine casuale da:" = "Shuffled from:";
@@ -333,3 +333,4 @@
 "In coda" = "To queue";
 "Subito dopo" = "Play next";
 "Tocca di nuovo la voce scelta per invertire l'ordine." = "Tap the selected option again to reverse the order.";
+"Apre la pagina da cui stai ascoltando" = "Opens the page you are listening from";

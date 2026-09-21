@@ -24,8 +24,14 @@ struct PlaylistView: View {
     @State private var isFinding = false
     @State private var isMenuPresented = false
 
-    @State private var sort: PlaylistSort = .custom
-    @State private var isDescending = false
+    /// Salvati per playlist: cambiare schermata non deve azzerarli.
+    @AppStorage("playlistSort") private var storedSort: String = PlaylistSort.custom.rawValue
+    @AppStorage("playlistSortDescending") private var isDescending = false
+
+    private var sort: PlaylistSort {
+        get { PlaylistSort(rawValue: storedSort) ?? .custom }
+        nonmutating set { storedSort = newValue.rawValue }
+    }
     @State private var isSortPresented = false
     @State private var isEditPresented = false
     @State private var isDetailsPresented = false
@@ -171,7 +177,7 @@ struct PlaylistView: View {
             SortSheet(
                 options: PlaylistSort.allCases,
                 label: { $0.rawValue },
-                selection: $sort,
+                selection: Binding(get: { sort }, set: { sort = $0 }),
                 isDescending: $isDescending
             )
         }

@@ -52,3 +52,41 @@ final class PlayerControlsTests: XCTestCase {
         XCTAssertTrue(queueButton.exists, "Il lettore è stato lasciato")
     }
 }
+
+extension PlayerControlsTests {
+
+    /// Scorrendo oltre il lettore, il play/pausa nella barra compatta deve rispondere.
+    func testCompactBarPlayPauseWorksAfterScrolling() {
+        let queueButton = app.buttons["player.queue"]
+        XCTAssertTrue(queueButton.waitForExistence(timeout: 25), "Il lettore non si è aperto")
+
+        // Si scorre in basso fino a far comparire la barra compatta.
+        let scroll = app.scrollViews.firstMatch
+        scroll.swipeUp()
+        scroll.swipeUp()
+
+        let compactPlay = app.buttons["compact.play"]
+        XCTAssertTrue(compactPlay.waitForExistence(timeout: 5), "La barra compatta non è comparsa")
+
+        let wasPlaying = compactPlay.label
+        compactPlay.tap()
+        // Dopo il tocco l'etichetta deve cambiare: da "pausa" a "riproduci" o viceversa.
+        let predicate = NSPredicate(format: "label != %@", wasPlaying)
+        let changed = XCTNSPredicateExpectation(predicate: predicate, object: compactPlay)
+        XCTAssertEqual(XCTWaiter().wait(for: [changed], timeout: 4), .completed,
+                       "Il play/pausa della barra compatta non ha risposto al tocco")
+    }
+
+    /// Il nome della sorgente in alto deve portare alla sua pagina.
+    func testTappingSourceOpensAlbum() {
+        let queueButton = app.buttons["player.queue"]
+        XCTAssertTrue(queueButton.waitForExistence(timeout: 25), "Il lettore non si è aperto")
+
+        let source = app.buttons["player.source"]
+        XCTAssertTrue(source.exists, "Il nome della sorgente non è un pulsante")
+        source.tap()
+
+        let albumTitle = app.staticTexts["album.title"]
+        XCTAssertTrue(albumTitle.waitForExistence(timeout: 6), "La pagina dell'album non si è aperta")
+    }
+}

@@ -63,10 +63,12 @@ struct SideMenuContainer<Content: View>: View {
             }
             .onEnded { value in
                 let shouldOpen: Bool
+                let flick = value.predictedEndTranslation.width
                 if navigator.isSideMenuOpen {
-                    shouldOpen = value.translation.width > -panelWidth / 3
+                    shouldOpen = value.translation.width > -panelWidth / 4 && flick > -panelWidth / 2
                 } else {
-                    shouldOpen = value.startLocation.x < 30 && value.translation.width > panelWidth / 3
+                    shouldOpen = value.startLocation.x < 30
+                        && (value.translation.width > panelWidth / 4 || flick > panelWidth / 2)
                 }
                 dragOffset = 0
                 withAnimation(Theme.Motion.sheet) { navigator.isSideMenuOpen = shouldOpen }

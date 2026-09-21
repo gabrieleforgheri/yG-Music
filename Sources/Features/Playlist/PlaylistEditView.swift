@@ -105,6 +105,7 @@ struct PlaylistEditView: View {
             .toolbarBackground(.visible, for: .navigationBar)
         }
         .preferredColorScheme(.dark)
+        .edgeSwipeToDismiss()
         .onAppear { draft = tracks }
         .alert("Non è stato possibile salvare", isPresented: .constant(errorMessage != nil)) {
             Button("Chiudi") { errorMessage = nil }

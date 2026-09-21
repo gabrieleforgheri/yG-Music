@@ -170,7 +170,7 @@ struct LyricsView: View {
                         dragOffset = max(0, value.translation.height)
                     }
                     .onEnded { value in
-                        if value.translation.height > 140 || value.predictedEndTranslation.height > 260 {
+                        if value.translation.height > 70 || value.predictedEndTranslation.height > 140 {
                             close()
                         } else {
                             withAnimation(Theme.Motion.sheet) { dragOffset = 0 }

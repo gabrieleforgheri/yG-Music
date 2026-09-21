@@ -18,41 +18,79 @@ struct Artwork: View {
     var isCircular: Bool = false
     var placeholderSymbol: String = "music.note"
 
-    @State private var loaded = false
+    @State private var image: UIImage?
 
     var body: some View {
         shape
             .fill(Theme.Color.artworkPlaceholder)
             .frame(width: size, height: size)
             .overlay {
-                // Una copertina già scaricata si legge da disco: è l'unica
-                // che resta visibile quando il server non è raggiungibile.
-                if let url = downloads.localArtworkURL(for: coverArt)
-                    ?? remoteURL
-                    ?? session.client?.coverArtURL(coverArt, size: size) {
-                    AsyncImage(url: url, transaction: Transaction(animation: .easeOut(duration: 0.2))) { phase in
-                        switch phase {
-                        case .success(let image):
-                            image
-                                .resizable()
-                                .aspectRatio(contentMode: .fill)
-                        case .failure:
-                            placeholder
-                        case .empty:
-                            placeholder
-                        @unknown default:
-                            placeholder
-                        }
-                    }
+                if let image {
+                    Image(uiImage: image)
+                        .resizable()
+                        .interpolation(.high)
+                        .aspectRatio(contentMode: .fill)
                 } else {
                     placeholder
                 }
             }
             .frame(width: size, height: size)
             .clipShape(shape)
-            // Legare la vista alla copertina impedisce che una cella riusata
-            // mostri l'immagine del contenuto precedente.
-            .id(coverArt ?? remoteURL?.absoluteString ?? "vuota")
+            .task(id: identity) { await load() }
+    }
+
+    /// Cambia quando cambia l'immagine da mostrare o la misura richiesta.
+    private var identity: String {
+        "\(coverArt ?? "")|\(remoteURL?.absoluteString ?? "")|\(Int(size))"
+    }
+
+    private var url: URL? {
+        downloads.localArtworkURL(for: coverArt)
+            ?? remoteURL
+            ?? session.client?.coverArtURL(coverArt, size: size)
+    }
+
+    /// Prima la copia già pronta, anche a una misura diversa; poi quella giusta.
+    private func load() async {
+        guard let url else {
+            image = nil
+            return
+        }
+        let store = ArtworkStore.shared
+
+        // Se è un file locale si legge direttamente.
+        if url.isFileURL {
+            image = UIImage(contentsOfFile: url.path)
+            return
+        }
+
+        if let ready = store.cached(url) {
+            image = ready
+        } else if let fallback = nearestCached(store) {
+            // Una misura diversa già in mano evita il vuoto mentre arriva quella giusta.
+            image = fallback
+        } else {
+            image = nil
+        }
+
+        if let loaded = await store.image(for: url) {
+            withAnimation(.easeOut(duration: image == nil ? 0.2 : 0)) { image = loaded }
+        }
+        // Le misure più grandi si anticipano per le pagine di dettaglio.
+        store.preload(coverArt, client: session.client)
+    }
+
+    /// Qualsiasi misura già scaricata della stessa copertina.
+    private func nearestCached(_ store: ArtworkStore) -> UIImage? {
+        guard let coverArt, let client = session.client else { return nil }
+        for pixels in ArtworkStore.preloadSteps.reversed() {
+            let points = CGFloat(pixels) / UIScreen.main.scale
+            if let candidate = client.coverArtURL(coverArt, size: points),
+               let ready = store.cached(candidate) {
+                return ready
+            }
+        }
+        return nil
     }
 
     private var shape: AnyShape {

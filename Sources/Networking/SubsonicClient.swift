@@ -392,8 +392,27 @@ final class SubsonicClient: @unchecked Sendable {
 
     // Testi
 
-    func lyrics(songId: String) async throws -> LyricsPayload.Lyric? {
-        try await request("getLyricsBySongId", parameters: ["id": songId], as: LyricsPayload.self).best
+    /// Testi del brano: prima quelli sincronizzati (estensione OpenSubsonic),
+    /// poi il testo piatto dell'endpoint classico come ripiego. Con un server
+    /// che non dichiara l'estensione i testi restano disponibili, solo senza
+    /// lo scorrimento a tempo.
+    func lyrics(songId: String, artist: String?, title: String) async throws -> LyricsPayload.Lyric? {
+        if let synced = try? await request(
+            "getLyricsBySongId", parameters: ["id": songId], as: LyricsPayload.self
+        ).best, !(synced.line ?? []).isEmpty {
+            return synced
+        }
+
+        var parameters = ["title": title]
+        if let artist, !artist.isEmpty { parameters["artist"] = artist }
+        guard let plain = try? await request("getLyrics", parameters: parameters, as: PlainLyricsPayload.self).lyrics,
+              let text = plain.value, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        else { return nil }
+
+        let lines = text
+            .components(separatedBy: .newlines)
+            .map { LyricsPayload.Line(start: nil, value: $0.trimmingCharacters(in: .whitespaces)) }
+        return LyricsPayload.Lyric(lang: nil, synced: false, line: lines)
     }
 
     // Riproduzione

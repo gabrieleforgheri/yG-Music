@@ -11,8 +11,8 @@ settings:
   base:
     SWIFT_VERSION: "5.0"
     IPHONEOS_DEPLOYMENT_TARGET: "17.0"
-    MARKETING_VERSION: "1.1"
-    CURRENT_PROJECT_VERSION: "2"
+    MARKETING_VERSION: "1.2"
+    CURRENT_PROJECT_VERSION: "3"
     ENABLE_USER_SCRIPT_SANDBOXING: NO
 
 targets:
@@ -52,4 +52,17 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.federico.navify.uitests
         TEST_TARGET_NAME: Navify
+        CODE_SIGNING_ALLOWED: NO
+
+  NavifyTests:
+    type: bundle.unit-test
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - path: Tests/NavifyTests
+    dependencies:
+      - target: Navify
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.federico.navify.tests
         CODE_SIGNING_ALLOWED: NO

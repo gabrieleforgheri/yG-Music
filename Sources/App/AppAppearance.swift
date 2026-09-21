@@ -40,22 +40,40 @@ enum AppAppearance {
 /// Ripristina il ritorno indietro con lo scorrimento dal bordo sinistro.
 ///
 /// Le pagine di dettaglio nascondono la barra di navigazione per disegnarne una
-/// propria, e in quel caso il sistema disattiva il gesto. Facendo da delegato
-/// del riconoscitore lo si riabilita ovunque ci sia una pagina da cui tornare.
+/// propria, e in quel caso il sistema disattiva il gesto. Impostare il delegato
+/// solo in `viewDidLoad` non bastava: SwiftUI ricrea e riconfigura il
+/// controller in momenti diversi, e in molte pagine il gesto restava spento.
+/// Qui il delegato viene rimesso a ogni comparsa e a ogni cambio di gerarchia.
 extension UINavigationController: @retroactive UIGestureRecognizerDelegate {
 
     open override func viewDidLoad() {
         super.viewDidLoad()
-        interactivePopGestureRecognizer?.delegate = self
+        restoreBackSwipe()
+    }
+
+    open override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        restoreBackSwipe()
+    }
+
+    open override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        restoreBackSwipe()
+    }
+
+    private func restoreBackSwipe() {
+        guard let recognizer = interactivePopGestureRecognizer else { return }
+        recognizer.delegate = self
+        recognizer.isEnabled = true
     }
 
     public func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
         guard viewControllers.count > 1 else { return false }
-        // Il riconoscitore di sistema chiede uno spostamento netto prima di
-        // partire: qui basta un movimento verso destra, così il ritorno
-        // risponde subito invece di richiedere una trascinata lunga.
+        // Basta un movimento verso destra: il ritorno risponde subito invece
+        // di richiedere una trascinata lunga.
         if let pan = gestureRecognizer as? UIPanGestureRecognizer {
-            return pan.translation(in: pan.view).x > 0
+            let translation = pan.translation(in: pan.view)
+            return translation.x > 0 && abs(translation.x) >= abs(translation.y)
         }
         return true
     }
@@ -66,6 +84,22 @@ extension UINavigationController: @retroactive UIGestureRecognizerDelegate {
         _ gestureRecognizer: UIGestureRecognizer,
         shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer
     ) -> Bool {
+        false
+    }
+
+    /// Il ritorno vince sugli altri riconoscitori della pagina.
+    public func gestureRecognizer(
+        _ gestureRecognizer: UIGestureRecognizer,
+        shouldBeRequiredToFailBy other: UIGestureRecognizer
+    ) -> Bool {
+        false
+    }
+
+    public func gestureRecognizer(
+        _ gestureRecognizer: UIGestureRecognizer,
+        shouldRequireFailureOf other: UIGestureRecognizer
+    ) -> Bool {
+        // Gli scorrimenti orizzontali interni devono fallire prima che il ritorno parta.
         false
     }
 }

@@ -123,6 +123,11 @@ final class HomeViewModel: ObservableObject {
 
         isLoading = false
         hasLoaded = true
+
+        // Le copertine di tutto ciò che è a schermo si anticipano nelle misure
+        // grandi, così aprire un album non mostra mai il segnaposto.
+        let visible = (quickPicks + recentlyPlayed + mostPlayed + recentlyAdded).map(\.coverArt)
+        ArtworkStore.shared.preload(visible, client: client)
     }
 
     /// Scarica in parallelo gli album dei generi indicati.

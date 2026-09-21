@@ -77,12 +77,16 @@ struct NowPlayingView: View {
                         #endif
                     }
                     .coordinateSpace(name: ScrollOffsetReader.space)
-                    // Il trascinamento verso il basso chiude solo dalla cima della pagina.
-                    .simultaneousGesture(dismissGesture, including: scrollOffset <= 0 ? .all : .subviews)
+                    // Il trascinamento verso il basso chiude solo dalla cima della
+                    // pagina. Il gesto non è "simultaneo": prima rubava i tocchi
+                    // ai comandi della barra compatta, che smettevano di rispondere.
+                    .simultaneousGesture(scrollOffset <= 4 ? dismissGesture : nil)
 
                     compactBar(for: song)
                         .opacity(isScrolledPastPlayer ? 1 : 0)
                         .allowsHitTesting(isScrolledPastPlayer)
+                        // Sopra lo scorrimento, così i suoi pulsanti vincono.
+                        .zIndex(2)
                 } else {
                     // Se la coda si svuota mentre la schermata è aperta, si torna indietro.
                     Color.clear.onAppear { dismiss() }
@@ -164,16 +168,17 @@ struct NowPlayingView: View {
     /// serviva troppa strada e l'animazione a molla, applicata mentre il dito
     /// era ancora giù, faceva tremare la pagina.
     private var dismissGesture: some Gesture {
-        DragGesture(minimumDistance: 10)
+        DragGesture(minimumDistance: 8, coordinateSpace: .global)
             .onChanged { value in
-                guard scrollOffset <= 1 else { return }
+                // Un movimento più orizzontale che verticale non è una chiusura.
+                guard value.translation.height > abs(value.translation.width) else { return }
                 dragOffset = max(0, value.translation.height)
             }
             .onEnded { value in
-                guard scrollOffset <= 1 else { return }
                 let travelled = value.translation.height
                 let projected = value.predictedEndTranslation.height
-                if travelled > 70 || projected > 140 {
+                // Basta poca strada o un colpetto deciso.
+                if travelled > 55 || projected > 110 {
                     dismiss()
                 } else {
                     withAnimation(Theme.Motion.sheet) { dragOffset = 0 }
@@ -195,8 +200,10 @@ struct NowPlayingView: View {
                     return
                 }
                 let travelled = value.translation.width
+                let projected = value.predictedEndTranslation.width
                 artworkDrag = 0
-                guard abs(travelled) > 60 else { return }
+                // Basta un colpetto: non serve trascinare mezza copertina.
+                guard abs(travelled) > 40 || abs(projected) > 90 else { return }
 
                 Haptics.change()
                 withAnimation(Theme.Motion.sheet) {
@@ -209,6 +216,32 @@ struct NowPlayingView: View {
                     }
                 }
             }
+    }
+
+    /// Pagina da cui è partita la riproduzione, se ne esiste una.
+    private var contextRoute: Route? {
+        let context = player.context
+        switch context.kind {
+        case .album:
+            guard let id = context.id else { return nil }
+            return .album(id: id, title: context.title)
+        case .playlist:
+            guard let id = context.id else { return nil }
+            return .playlist(id: id, name: context.title)
+        case .artist:
+            guard let id = context.id else { return nil }
+            return .artist(id: id, name: context.title)
+        case .liked:
+            return .likedSongs
+        case .search, .radio, .mix, .queue:
+            return nil
+        }
+    }
+
+    private func openContextSource() {
+        guard let route = contextRoute else { return }
+        dismiss()
+        navigator.open(route)
     }
 
     // MARK: Prima schermata
@@ -271,10 +304,18 @@ struct NowPlayingView: View {
 
             Spacer(minLength: 0)
 
-            Text(player.context.title)
-                .font(.system(size: 14, weight: .bold))
-                .foregroundStyle(Theme.Color.textPrimary)
-                .lineLimit(1)
+            Button {
+                openContextSource()
+            } label: {
+                Text(player.context.title)
+                    .font(.system(size: 14, weight: .bold))
+                    .foregroundStyle(Theme.Color.textPrimary)
+                    .lineLimit(1)
+            }
+            .buttonStyle(.plain)
+            .disabled(contextRoute == nil)
+            .accessibilityIdentifier("player.source")
+            .accessibilityHint(contextRoute == nil ? "" : t("Apre la pagina da cui stai ascoltando"))
 
             Spacer(minLength: 0)
 
@@ -500,6 +541,7 @@ struct NowPlayingView: View {
             }
             .buttonStyle(PressableButtonStyle())
             .accessibilityLabel(player.isPlaying ? "Metti in pausa" : "Riproduci")
+            .accessibilityIdentifier("compact.play")
         }
         .padding(.horizontal, 20)
         .frame(height: 64)
@@ -594,7 +636,7 @@ struct NowPlayingView: View {
         }
 
         guard let client = session.client else { return }
-        lyrics = try? await client.lyrics(songId: song.id)
+        lyrics = try? await client.lyrics(songId: song.id, artist: song.artist, title: song.title)
 
         if let artistId = song.artistId, !artistId.isEmpty {
             artist = try? await client.artist(id: artistId)

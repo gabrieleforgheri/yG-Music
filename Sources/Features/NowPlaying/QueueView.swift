@@ -17,6 +17,10 @@ struct QueueView: View {
         return Array(player.queue[(player.currentIndex + 1)...])
     }
 
+    /// I brani accodati a mano stanno subito dopo quello in corso.
+    private var manualUpcoming: [Song] { Array(upcoming.prefix(player.manualCount)) }
+    private var sourceUpcoming: [Song] { Array(upcoming.dropFirst(player.manualCount)) }
+
     /// Indice nella coda vera a partire dalla posizione nella lista "in arrivo".
     private func queueIndex(forUpcoming offset: Int) -> Int {
         player.currentIndex + 1 + offset
@@ -51,9 +55,48 @@ struct QueueView: View {
                 header
             }
 
-            if !upcoming.isEmpty {
+            if !manualUpcoming.isEmpty {
                 Section {
-                    ForEach(Array(upcoming.enumerated()), id: \.element.id) { offset, song in
+                    ForEach(Array(manualUpcoming.enumerated()), id: \.element.id) { offset, song in
+                        SongRow(
+                            song: song,
+                            style: .queue,
+                            showsMenu: false,
+                            onTap: { player.jump(to: queueIndex(forUpcoming: offset)) }
+                        )
+                        .deleteDisabled(!isEditing)
+                        .swipeActions(edge: .trailing) {
+                            Button(role: .destructive) {
+                                Haptics.impact()
+                                player.removeFromQueue(at: IndexSet(integer: queueIndex(forUpcoming: offset)))
+                            } label: {
+                                Label("Rimuovi", systemImage: "minus.circle")
+                            }
+                        }
+                        .queueRowStyle()
+                    }
+                    .onMove { source, destination in
+                        let base = player.currentIndex + 1
+                        player.moveInQueue(
+                            from: IndexSet(source.map { base + $0 }),
+                            to: base + destination
+                        )
+                    }
+                } header: {
+                    Text("In arrivo")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(Theme.Color.textSecondary)
+                        .textCase(nil)
+                        .padding(.top, 6)
+                        .padding(.bottom, 2)
+                        .listRowInsets(EdgeInsets(top: 0, leading: Theme.Metric.screenPadding, bottom: 0, trailing: Theme.Metric.screenPadding))
+                }
+            }
+
+            if !sourceUpcoming.isEmpty {
+                Section {
+                    ForEach(Array(sourceUpcoming.enumerated()), id: \.element.id) { sourceOffset, song in
+                        let offset = sourceOffset + player.manualCount
                         SongRow(
                             song: song,
                             style: .queue,

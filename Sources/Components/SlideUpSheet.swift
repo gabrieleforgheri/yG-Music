@@ -53,7 +53,7 @@ struct SlideUpSheet<SheetContent: View>: View {
                             offset = max(0, value.translation.height)
                         }
                         .onEnded { value in
-                            if value.translation.height > 120 || value.predictedEndTranslation.height > 220 {
+                            if value.translation.height > 70 || value.predictedEndTranslation.height > 140 {
                                 close()
                             } else {
                                 withAnimation(Theme.Motion.sheet) { offset = 0 }

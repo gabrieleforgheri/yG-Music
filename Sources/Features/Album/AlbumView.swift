@@ -112,6 +112,7 @@ struct AlbumView: View {
         VStack(alignment: .leading, spacing: 8) {
             Text(album?.name ?? placeholderTitle)
                 .font(Typography.display)
+                .accessibilityIdentifier("album.title")
                 .foregroundStyle(Theme.Color.textPrimary)
                 .lineLimit(3)
                 .fixedSize(horizontal: false, vertical: true)

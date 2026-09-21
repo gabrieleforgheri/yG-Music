@@ -70,6 +70,7 @@ struct FindInListView: View {
                 }
             }
         }
+        .edgeSwipeToDismiss()
         .slideUpSheet(item: $songMenuTarget, heightRatio: 0.62) { SongActionSheet(song: $0) }
         .onAppear { isFocused = true }
     }
