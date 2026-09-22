@@ -14,7 +14,6 @@ struct SearchView: View {
     @StateObject private var model = SearchViewModel()
     /// Percorso di navigazione della scheda Cerca, per spingere le pagine
     /// direttamente senza passare dal coordinatore e dalla sua attesa.
-    @Binding var path: NavigationPath
     @State private var isSearching = false
     @State private var scope: SearchScope = .all
     @State private var songMenuTarget: Song?
@@ -280,8 +279,14 @@ struct SearchView: View {
     }
 
     private func open(_ item: RecentSearchItem) {
-        model.remember(item)
         push(item.route)
+        // L'elenco si riordina a transizione finita: farlo nello stesso
+        // istante della spinta rimescolava la lista sotto e la pagina
+        // arrivava senza animazione.
+        Task {
+            try? await Task.sleep(for: .milliseconds(450))
+            model.remember(item)
+        }
     }
 
     /// Spinge la pagina nello stack della ricerca con la transizione di
@@ -291,7 +296,7 @@ struct SearchView: View {
     /// di sfoglia, e la pagina arrivava senza animazione.
     private func push(_ route: Route) {
         isFieldFocused = false
-        path.append(route)
+        navigator.open(route)
     }
 
     // MARK: Risultati

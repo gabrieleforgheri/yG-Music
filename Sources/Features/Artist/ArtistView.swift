@@ -117,6 +117,7 @@ struct ArtistView: View {
         HStack(spacing: 18) {
             if let artist {
                 PillButton(title: library.isFollowed(artist) ? "Segui già" : "Segui") {
+                    if !library.isFollowed(artist) { Haptics.check() }
                     library.toggleFollow(artist: artist)
                 }
             }

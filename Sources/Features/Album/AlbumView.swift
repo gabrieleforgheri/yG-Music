@@ -151,7 +151,10 @@ struct AlbumView: View {
     private var actionRow: some View {
         HStack(spacing: 20) {
             Button {
-                if let album { library.toggleSave(album: album) }
+                guard let album else { return }
+                // Stesso ritorno tattile del "+" sui singoli brani.
+                if !isSaved { Haptics.check() }
+                library.toggleSave(album: album)
             } label: {
                 Image(systemName: isSaved ? "checkmark.circle.fill" : "plus.circle")
                     .font(.system(size: 24))
@@ -435,7 +438,7 @@ struct AlbumActionSheet: View {
     @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var downloads: DownloadManager
     @EnvironmentObject private var navigator: Navigator
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.sheetDismiss) private var dismiss
 
     let album: Album
 

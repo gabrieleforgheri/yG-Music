@@ -9,7 +9,7 @@ struct SongActionSheet: View {
     @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var session: AppSession
     @EnvironmentObject private var navigator: Navigator
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.sheetDismiss) private var dismiss
 
     let song: Song
     /// Vero quando il menu è aperto dalla riproduzione a schermo intero:
@@ -177,7 +177,7 @@ struct ActionRowLabel: View {
 struct PlaylistPickerSheet: View {
 
     @EnvironmentObject private var library: LibraryStore
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.sheetDismiss) private var dismiss
 
     let songIds: [String]
 

@@ -8,6 +8,8 @@ import SwiftUI
 struct EdgeSwipeToDismiss: ViewModifier {
 
     @Environment(\.dismiss) private var dismiss
+    /// Chiusura propria della schermata, se ne ha una animata.
+    var onDismiss: (() -> Void)? = nil
 
     @State private var offset: CGFloat = 0
 
@@ -24,7 +26,7 @@ struct EdgeSwipeToDismiss: ViewModifier {
                     .onEnded { value in
                         guard value.startLocation.x < 32 else { return }
                         if value.translation.width > 80 || value.predictedEndTranslation.width > 160 {
-                            dismiss()
+                            if let onDismiss { onDismiss() } else { dismiss() }
                         } else {
                             withAnimation(Theme.Motion.sheet) { offset = 0 }
                         }
@@ -35,7 +37,7 @@ struct EdgeSwipeToDismiss: ViewModifier {
 
 extension View {
     /// Chiusura con lo scorrimento dal bordo sinistro.
-    func edgeSwipeToDismiss() -> some View {
-        modifier(EdgeSwipeToDismiss())
+    func edgeSwipeToDismiss(onDismiss: (() -> Void)? = nil) -> some View {
+        modifier(EdgeSwipeToDismiss(onDismiss: onDismiss))
     }
 }

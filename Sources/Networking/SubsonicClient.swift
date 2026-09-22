@@ -160,6 +160,10 @@ final class SubsonicClient: @unchecked Sendable {
         } catch let error as SubsonicError {
             throw error
         } catch {
+            // Una richiesta annullata (la pagina che l'aveva chiesta è stata
+            // chiusa) non è un problema di rete: segnalarla come tale metteva
+            // l'app "non in linea" tornando in fretta alla Home da un album.
+            if Self.isCancellation(error) { throw CancellationError() }
             throw SubsonicError.network(Self.friendlyMessage(for: error))
         }
 
@@ -177,6 +181,10 @@ final class SubsonicClient: @unchecked Sendable {
         } catch {
             throw SubsonicError.decoding(error.localizedDescription)
         }
+    }
+
+    static func isCancellation(_ error: Error) -> Bool {
+        error is CancellationError || (error as? URLError)?.code == .cancelled
     }
 
     private static func friendlyMessage(for error: Error) -> String {
@@ -529,6 +537,10 @@ final class SubsonicClient: @unchecked Sendable {
         } catch let error as SubsonicError {
             throw error
         } catch {
+            // Una richiesta annullata (la pagina che l'aveva chiesta è stata
+            // chiusa) non è un problema di rete: segnalarla come tale metteva
+            // l'app "non in linea" tornando in fretta alla Home da un album.
+            if Self.isCancellation(error) { throw CancellationError() }
             throw SubsonicError.network(Self.friendlyMessage(for: error))
         }
 

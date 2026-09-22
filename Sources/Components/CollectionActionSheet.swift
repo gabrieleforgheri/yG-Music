@@ -26,7 +26,7 @@ struct CollectionActionSheet: View {
     @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var downloads: DownloadManager
     @EnvironmentObject private var navigator: Navigator
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.sheetDismiss) private var dismiss
 
     let target: CollectionTarget
 

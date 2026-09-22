@@ -35,6 +35,7 @@ struct SlideUpSheet<SheetContent: View>: View {
     private struct TouchStart {
         var listWasAtTop: Bool
         var beganInList: Bool
+        var beganInReservedZone: Bool
     }
 
     /// Spostamento della scheda, positivo verso il basso.
@@ -46,6 +47,7 @@ struct SlideUpSheet<SheetContent: View>: View {
     /// Dentro la lista il dito scorre la lista, salvo tirare giù da in cima,
     /// che chiude. Allargare tirando su si fa dall'intestazione.
     private func allows(_ dy: CGFloat, _ touch: TouchStart) -> Bool {
+        if touch.beganInReservedZone { return false }
         if touch.beganInList {
             return dy > 0 && touch.listWasAtTop
         }
@@ -74,6 +76,10 @@ struct SlideUpSheet<SheetContent: View>: View {
                         .padding(.bottom, 4)
 
                     content()
+                        // Chi sta dentro chiude passando da qui: la scheda
+                        // scende con l'animazione, poi cade la presentazione.
+                        // Con `dismiss()` di sistema spariva di colpo.
+                        .environment(\.sheetDismiss, SheetDismissAction(close))
                 }
                 .frame(maxWidth: .infinity)
                 .frame(height: liveHeight, alignment: .top)
@@ -127,7 +133,8 @@ struct SlideUpSheet<SheetContent: View>: View {
                 if touch == nil {
                     touch = TouchStart(
                         listWasAtTop: list.isAtTop,
-                        beganInList: list.frame.contains(value.startLocation)
+                        beganInList: list.frame.contains(value.startLocation),
+                        beganInReservedZone: list.reservedZones.contains { $0.contains(value.startLocation) }
                     )
                 }
             }
@@ -137,7 +144,8 @@ struct SlideUpSheet<SheetContent: View>: View {
                 let flick = value.predictedEndTranslation.height
                 guard allows(travelled, touch) else { return }
 
-                if travelled > 60 || flick > 140 {
+                // Soglie basse: basta un gesto breve verso il basso per chiudere.
+                if travelled > 40 || flick > 90 {
                     // Verso il basso: se era allargata torna all'altezza iniziale,
                     // altrimenti si chiude.
                     if isExpanded, travelled < restingHeight * 0.45 {
@@ -172,7 +180,12 @@ extension View {
         fullScreenCover(isPresented: isPresented) {
             SlideUpSheet(heightRatio: heightRatio, expandedRatio: expandedRatio, content: content)
         }
-        .transaction { $0.disablesAnimations = true }
+        // Solo la presentazione va senza animazione di sistema (la scheda
+        // sale da sé). `.transaction { }` senza `value:` spegneva le
+        // animazioni di TUTTO il sottoalbero: era la ragione per cui le
+        // spinte programmatiche nello stack di navigazione, i ritorni alla
+        // radice dalla barra e altre transizioni arrivavano di colpo.
+        .transaction(value: isPresented.wrappedValue) { $0.disablesAnimations = true }
     }
 
     /// Variante legata a un elemento, come `sheet(item:)`.
@@ -185,7 +198,7 @@ extension View {
         fullScreenCover(item: item) { value in
             SlideUpSheet(heightRatio: heightRatio, expandedRatio: expandedRatio) { content(value) }
         }
-        .transaction { $0.disablesAnimations = true }
+        .transaction(value: item.wrappedValue?.id) { $0.disablesAnimations = true }
     }
 }
 
@@ -195,6 +208,9 @@ extension View {
 struct SheetContentState: Equatable {
     var isAtTop = true
     var frame = CGRect.zero
+    /// Zone della lista che hanno un gesto proprio (le maniglie di
+    /// riordino): un tocco che parte lì non è mai della tendina.
+    var reservedZones: [CGRect] = []
 }
 
 struct SheetContentKey: PreferenceKey {
@@ -204,5 +220,24 @@ struct SheetContentKey: PreferenceKey {
         // non devono coprire quello della lista.
         let next = nextValue()
         if next != defaultValue { value = next }
+    }
+}
+
+/// Chiusura animata della tendina, offerta al contenuto tramite l'ambiente.
+/// Fuori da una tendina non fa nulla.
+struct SheetDismissAction {
+    var action: () -> Void = {}
+    init(_ action: @escaping () -> Void = {}) { self.action = action }
+    func callAsFunction() { action() }
+}
+
+private struct SheetDismissKey: EnvironmentKey {
+    static let defaultValue = SheetDismissAction()
+}
+
+extension EnvironmentValues {
+    var sheetDismiss: SheetDismissAction {
+        get { self[SheetDismissKey.self] }
+        set { self[SheetDismissKey.self] = newValue }
     }
 }

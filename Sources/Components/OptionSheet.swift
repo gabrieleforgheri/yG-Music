@@ -4,7 +4,7 @@ import SwiftUI
 /// Nell'originale ogni scelta arriva così, mai come finestra al centro dello schermo.
 struct OptionSheet<Option: Identifiable & Equatable>: View {
 
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.sheetDismiss) private var dismiss
 
     let title: String
     let options: [Option]
@@ -69,7 +69,7 @@ struct OptionSheet<Option: Identifiable & Equatable>: View {
 /// Tendina di ordinamento: la voce scelta e il verso, crescente o decrescente.
 struct SortSheet<Option: Identifiable & Equatable>: View {
 
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.sheetDismiss) private var dismiss
 
     let options: [Option]
     let label: (Option) -> String

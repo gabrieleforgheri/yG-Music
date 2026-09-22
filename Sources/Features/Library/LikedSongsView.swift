@@ -137,7 +137,9 @@ struct LikedSongsView: View {
     private var searchRow: some View {
         HStack(spacing: 10) {
             Button {
-                isFinding = true
+                var transaction = Transaction()
+                transaction.disablesAnimations = true
+                withTransaction(transaction) { isFinding = true }
             } label: {
                 HStack(spacing: 8) {
                     Image(systemName: "magnifyingglass")

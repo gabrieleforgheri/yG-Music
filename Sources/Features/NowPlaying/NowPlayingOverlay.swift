@@ -14,6 +14,9 @@ struct NowPlayingOverlay: View {
     /// Spostamento verticale del lettore: 0 aperto, altezza schermo chiuso.
     @State private var offset: CGFloat = 0
     @State private var isMounted = false
+    /// Cresce a ogni apertura: il lettore riparte pulito (in cima, senza
+    /// trascinamenti a metà) pur restando montato da chiuso.
+    @State private var openCount = 0
 
     /// Fasce di sistema lette dalla finestra: il contenitore ignora la safe
     /// area, quindi il suo GeometryReader le riporta a zero.
@@ -44,6 +47,7 @@ struct NowPlayingOverlay: View {
                         topInset: windowInsets.top,
                         bottomInset: windowInsets.bottom
                     )
+                    .id(openCount)
                     .offset(y: offset)
                         // Angoli arrotondati mentre è staccato dal bordo, come
                         // un foglio; a riposo torna a filo.
@@ -57,19 +61,21 @@ struct NowPlayingOverlay: View {
             .onChange(of: isPresented) { _, presented in
                 if presented {
                     offset = height
+                    openCount += 1
                     isMounted = true
                     withAnimation(Theme.Motion.sheet) { offset = 0 }
                 } else if isMounted {
+                    // Il lettore resta montato, fuori schermo: smontarlo e
+                    // rimontarlo a ogni apertura costava un inciampo del
+                    // thread principale proprio mentre l'utente riprendeva a
+                    // scorrere la pagina sotto.
                     withAnimation(Theme.Motion.sheet) { offset = height }
-                    Task {
-                        try? await Task.sleep(for: .milliseconds(320))
-                        if !isPresented { isMounted = false }
-                    }
                 }
             }
         }
         .ignoresSafeArea()
-        .allowsHitTesting(isMounted)
+        // Appena parte la chiusura i tocchi vanno alla pagina sotto.
+        .allowsHitTesting(isPresented)
     }
 
     private func close() {

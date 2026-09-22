@@ -169,3 +169,9 @@ avere `minimumDistance` maggiore di quella dello scorrimento (~10 punti), o
 parte per primo e blocca lo scorrimento sotto un dito vero; e lo stato del
 trascinamento va in un `@GestureState`, che si azzera anche quando il tocco è
 annullato. Vedi `Sources/Components/RowSwipe.swift` e `AxisDrag.swift`.
+
+Seconda regola imparata: `.transaction { $0.disablesAnimations = true }` senza
+`value:` spegne le animazioni di **tutto** il sottoalbero, non solo della
+presentazione a cui era destinato. Messo alla radice delle pagine (tramite
+`slideUpSheet`) toglieva la transizione a ogni spinta programmatica dello
+stack di navigazione. Usare sempre `.transaction(value:)`.

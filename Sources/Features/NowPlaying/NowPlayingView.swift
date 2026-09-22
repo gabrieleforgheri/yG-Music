@@ -156,7 +156,7 @@ struct NowPlayingView: View {
             if let song, let lyrics { LyricsView(song: song, lyric: lyrics, tint: tint) }
         }
         // La comparsa è animata dalla pagina stessa, non dalla presentazione.
-        .transaction { $0.disablesAnimations = true }
+        .transaction(value: isLyricsPresented) { $0.disablesAnimations = true }
         .slideUpSheet(isPresented: $isTimerPresented, heightRatio: 0.58) {
             SleepTimerSheet()
         }
@@ -828,7 +828,7 @@ struct ScrubBar: View {
 struct SleepTimerSheet: View {
 
     @EnvironmentObject private var player: PlayerEngine
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.sheetDismiss) private var dismiss
 
     var body: some View {
         ZStack {

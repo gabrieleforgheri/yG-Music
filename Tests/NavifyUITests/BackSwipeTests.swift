@@ -24,6 +24,8 @@ final class BackSwipeTests: XCTestCase {
 
     /// Scorrimento dal bordo sinistro verso destra, come col dito.
     private func swipeBackFromEdge() {
+        // La pagina finisce di comporsi (immagine, colore) dopo il titolo.
+        sleep(1)
         let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.01, dy: 0.5))
         let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.5))
         start.press(forDuration: 0.05, thenDragTo: end)

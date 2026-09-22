@@ -14,7 +14,7 @@ struct QueueView: View {
     @State private var isListAtTop = true
 
     @EnvironmentObject private var player: PlayerEngine
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.sheetDismiss) private var dismiss
 
     @State private var isTimerPresented = false
     /// Modifica: accende la rimozione col segno meno accanto a ogni riga.
@@ -97,9 +97,13 @@ struct QueueView: View {
             // scaricato perché è scorsa lontano: non è in cima.
             .onPreferenceChange(ListTopKey.self) { isListAtTop = $0 ?? false }
             .background(GeometryReader { proxy in
+                let frame = proxy.frame(in: .global)
+                // La colonna delle maniglie di riordino è della lista: un
+                // trascinamento che parte lì sposta la riga, non la tendina.
+                let handles = CGRect(x: frame.maxX - 72, y: frame.minY, width: 72, height: frame.height)
                 Color.clear.preference(
                     key: SheetContentKey.self,
-                    value: SheetContentState(isAtTop: isListAtTop, frame: proxy.frame(in: .global))
+                    value: SheetContentState(isAtTop: isListAtTop, frame: frame, reservedZones: [handles])
                 )
             })
 

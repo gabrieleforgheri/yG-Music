@@ -53,6 +53,7 @@ extension UINavigationController {
         installEdgeBackSwipe()
     }
 
+
     private static var installedKey = 0
 
     private func installEdgeBackSwipe() {

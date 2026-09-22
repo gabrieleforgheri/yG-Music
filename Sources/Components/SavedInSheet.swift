@@ -9,7 +9,7 @@ struct SavedInSheet: View {
 
     @EnvironmentObject private var session: AppSession
     @EnvironmentObject private var library: LibraryStore
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.sheetDismiss) private var dismiss
 
     let song: Song
 

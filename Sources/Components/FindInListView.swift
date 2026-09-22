@@ -56,7 +56,7 @@ struct FindInListView: View {
                                     isCurrent: player.currentSong?.id == song.id,
                                     onTap: {
                                         player.play(songs: results, startAt: index, context: context)
-                                        dismiss()
+                                        close()
                                     },
                                     onMenu: { songMenuTarget = song }
                                 )
@@ -71,11 +71,15 @@ struct FindInListView: View {
                 }
             }
         }
-        .edgeSwipeToDismiss()
+        .edgeSwipeToDismiss(onDismiss: close)
         // La tastiera copre i risultati senza spingere nulla.
         .ignoresSafeArea(.keyboard, edges: .bottom)
         .opacity(isVisible ? 1 : 0)
         .offset(y: isVisible ? 0 : 24)
+        // Sfondo della presentazione trasparente: comparsa e chiusura sono
+        // la dissolvenza della schermata stessa, sopra la pagina che resta
+        // visibile sotto. Con lo sfondo di sistema Annulla tagliava di netto.
+        .presentationBackground(.clear)
         .slideUpSheet(item: $songMenuTarget, heightRatio: 0.62) { SongActionSheet(song: $0) }
         .onAppear {
             withAnimation(.easeOut(duration: 0.22)) { isVisible = true }
@@ -84,6 +88,21 @@ struct FindInListView: View {
                 try? await Task.sleep(for: .milliseconds(120))
                 isFocused = true
             }
+        }
+    }
+
+    /// Dissolvenza in uscita, poi cade la presentazione senza animazione di
+    /// sistema (la schermata è già invisibile).
+    private func close() {
+        isFocused = false
+        withAnimation(.easeIn(duration: 0.18)) {
+            isVisible = false
+        }
+        Task {
+            try? await Task.sleep(for: .milliseconds(200))
+            var transaction = Transaction()
+            transaction.disablesAnimations = true
+            withTransaction(transaction) { dismiss() }
         }
     }
 
@@ -123,7 +142,7 @@ struct FindInListView: View {
             .frame(height: 40)
             .background(Capsule().fill(Theme.Color.surfaceHighlight))
 
-            Button("Annulla") { dismiss() }
+            Button("Annulla") { close() }
                 .font(.system(size: 16))
                 .foregroundStyle(Theme.Color.textPrimary)
         }

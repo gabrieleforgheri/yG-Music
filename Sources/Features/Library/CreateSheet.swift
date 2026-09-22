@@ -152,7 +152,7 @@ struct CreateOptionRow: View {
 /// tutto il resto dell'app.
 struct CreateSheet: View {
 
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.sheetDismiss) private var dismiss
 
     var body: some View {
         ZStack {

@@ -10,7 +10,7 @@ import SwiftUI
 struct PlaylistEditView: View {
 
     @EnvironmentObject private var session: AppSession
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.sheetDismiss) private var dismiss
 
     let playlistId: String
     let name: String
@@ -136,7 +136,7 @@ struct PlaylistEditView: View {
 struct PlaylistDetailsSheet: View {
 
     @EnvironmentObject private var session: AppSession
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.sheetDismiss) private var dismiss
 
     let playlistId: String
     let name: String
@@ -351,7 +351,7 @@ struct PlaylistDetailsSheet: View {
 struct AddSongsSheet: View {
 
     @EnvironmentObject private var session: AppSession
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.sheetDismiss) private var dismiss
 
     let playlistId: String
     let onFinish: () async -> Void

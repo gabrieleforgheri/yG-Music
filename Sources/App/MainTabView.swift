@@ -82,7 +82,7 @@ struct MainTabView: View {
                     }
                 case .search:
                     NavigationStack(path: $searchPath) {
-                        SearchView(path: $searchPath).withAppDestinations()
+                        SearchView().withAppDestinations()
                     }
                 case .library, .create:
                     NavigationStack(path: $libraryPath) {

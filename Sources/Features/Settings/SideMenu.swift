@@ -36,6 +36,13 @@ struct SideMenuContainer<Content: View>: View {
             SideMenuPanel()
                 .frame(width: panelWidth)
                 .offset(x: -panelWidth * (1 - progress))
+                // Scorrendo verso sinistra sul pannello stesso si richiude.
+                // Il contorno pieno serve perché anche gli spazi vuoti fra le
+                // voci ricevano il tocco.
+                .contentShape(Rectangle())
+                // Con precedenza sulle voci: un trascinamento non deve far
+                // scattare il pulsante sotto il dito; un tocco fermo sì.
+                .highPriorityGesture(closeGesture)
 
             // Contenuto e velatura viaggiano insieme in un unico livello:
             // la velatura è un fratello, non un overlay spostato di nuovo,
@@ -44,15 +51,17 @@ struct SideMenuContainer<Content: View>: View {
                 content()
                     .disabled(progress > 0.5)
 
-                if progress > 0.01 {
-                    Color.black
-                        .opacity(0.45 * progress)
-                        .ignoresSafeArea()
-                        .contentShape(Rectangle())
-                        .onTapGesture { close() }
-                        // Trascinare a sinistra sulla pagina oscurata richiude.
-                        .gesture(closeGesture)
-                }
+                // La velatura resta sempre nell'albero: se compare solo a
+                // menu aperto, entra di colpo alla sua opacità finale mentre
+                // il pannello sta ancora scorrendo, e si vede sfalsata.
+                Color.black
+                    .opacity(0.45 * progress)
+                    .ignoresSafeArea()
+                    .contentShape(Rectangle())
+                    .onTapGesture { close() }
+                    // Trascinare a sinistra sulla pagina oscurata richiude.
+                    .gesture(closeGesture)
+                    .allowsHitTesting(progress > 0.01)
             }
             .offset(x: panelWidth * progress)
         }

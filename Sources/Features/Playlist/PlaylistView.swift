@@ -159,10 +159,6 @@ struct PlaylistView: View {
                 context: context
             )
         }
-        .transaction { transaction in
-            // La comparsa della ricerca è animata dalla schermata stessa.
-            if isFinding { transaction.disablesAnimations = false }
-        }
         .slideUpSheet(isPresented: $isDetailsPresented, heightRatio: 0.55) {
             PlaylistDetailsSheet(
                 playlistId: playlistId,
@@ -211,7 +207,10 @@ struct PlaylistView: View {
     /// Barra di ricerca dentro la pagina: toccandola si apre la ricerca vera.
     private var findBar: some View {
         Button {
-            isFinding = true
+            // La comparsa è animata dalla schermata stessa, non dal sistema.
+            var transaction = Transaction()
+            transaction.disablesAnimations = true
+            withTransaction(transaction) { isFinding = true }
         } label: {
             HStack(spacing: 10) {
                 Image(systemName: "magnifyingglass")
@@ -528,7 +527,7 @@ struct PlaylistMosaic: View {
 /// Menu contestuale della playlist, aperto dai tre puntini della riga di comandi.
 struct PlaylistActionSheet: View {
 
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.sheetDismiss) private var dismiss
 
     let name: String
     let owner: String
