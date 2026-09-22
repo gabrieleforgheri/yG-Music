@@ -12,7 +12,11 @@ struct SideMenuContainer<Content: View>: View {
     @ViewBuilder var content: () -> Content
 
     /// Spostamento in corso durante il trascinamento, sommato alla posizione.
+    /// Trascinamento dal bordo per aprire (guidato dal riconoscitore UIKit).
     @State private var dragOffset: CGFloat = 0
+    /// Dito sulla pagina oscurata per richiudere: si azzera da solo.
+    @GestureState(initialValue: AxisDrag(), resetTransaction: Transaction(animation: Theme.Motion.sheet))
+    private var closePan: AxisDrag
 
     private var panelWidth: CGFloat {
         min(UIScreen.main.bounds.width * 0.78, 330)
@@ -21,7 +25,8 @@ struct SideMenuContainer<Content: View>: View {
     /// Da 0 (chiuso) a 1 (aperto), tenendo conto del trascinamento in corso.
     private var progress: CGFloat {
         let base = navigator.isSideMenuOpen ? panelWidth : 0
-        return min(max((base + dragOffset) / panelWidth, 0), 1)
+        let closing = min(0, closePan.horizontal)
+        return min(max((base + dragOffset + closing) / panelWidth, 0), 1)
     }
 
     var body: some View {
@@ -73,15 +78,14 @@ struct SideMenuContainer<Content: View>: View {
     /// Chiusura trascinando verso sinistra, attiva solo a pannello aperto.
     private var closeGesture: some Gesture {
         DragGesture(minimumDistance: 10)
-            .onChanged { value in
-                var transaction = Transaction()
+            .updating($closePan) { value, state, transaction in
                 transaction.disablesAnimations = true
-                withTransaction(transaction) { dragOffset = min(0, value.translation.width) }
+                state.update(with: value)
             }
             .onEnded { value in
+                guard AxisDrag.axis(of: value) == .horizontal else { return }
                 let shouldStayOpen = value.translation.width > -panelWidth / 4
                     && value.predictedEndTranslation.width > -panelWidth / 2
-                dragOffset = 0
                 withAnimation(Theme.Motion.sheet) { navigator.isSideMenuOpen = shouldStayOpen }
             }
     }

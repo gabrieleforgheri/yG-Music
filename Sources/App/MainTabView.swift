@@ -261,11 +261,35 @@ struct MainTabView: View {
 
     private func popAnimated(_ path: inout NavigationPath) {
         guard !path.isEmpty else { return }
-        if path.count > 1 {
-            // Le pagine intermedie spariscono sotto; resta una sola transizione visibile.
-            path.removeLast(path.count - 1)
+        // Cambiare il percorso da qui non produce nessuna transizione: la pagina
+        // sparisce di colpo. Il ritorno lo fa il controller di navigazione, con
+        // la stessa animazione del pulsante indietro; SwiftUI aggiorna poi il
+        // percorso da sé, come per il gesto dal bordo.
+        if let navigation = UINavigationController.frontmost, navigation.viewControllers.count > 1 {
+            navigation.popToRootViewController(animated: true)
+        } else {
+            path.removeLast(path.count)
         }
-        path.removeLast()
+    }
+}
+
+extension UINavigationController {
+    /// Il controller di navigazione della scheda visibile.
+    static var frontmost: UINavigationController? {
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        guard let window = scenes.flatMap(\.windows).first(where: \.isKeyWindow) else { return nil }
+        return deepest(in: window)
+    }
+
+    private static func deepest(in view: UIView) -> UINavigationController? {
+        var found: UINavigationController?
+        for subview in view.subviews {
+            if let controller = subview.next as? UINavigationController, controller.view === subview {
+                found = controller
+            }
+            if let inner = deepest(in: subview) { found = inner }
+        }
+        return found
     }
 }
 

@@ -9,6 +9,10 @@ import SwiftUI
 /// lato la si rimuove (sinistra) o la si sposta subito dopo (destra).
 struct QueueView: View {
 
+    /// Vero quando la lista è in cima; la tendina lo legge per decidere chi
+    /// si prende il trascinamento verso il basso.
+    @State private var isListAtTop = true
+
     @EnvironmentObject private var player: PlayerEngine
     @Environment(\.dismiss) private var dismiss
 
@@ -42,6 +46,15 @@ struct QueueView: View {
 
             ScrollView {
                 LazyVStack(spacing: 0) {
+                    // Dice alla tendina se la lista è in cima: solo allora il
+                    // trascinamento verso il basso la chiude.
+                    GeometryReader { proxy in
+                        Color.clear.preference(
+                            key: ListTopKey.self,
+                            value: proxy.frame(in: .named("queue.scroll")).minY >= -2
+                        )
+                    }
+                    .frame(height: 0)
                     if let current = player.currentSong {
                         currentRow(current)
                             .padding(.horizontal, Theme.Metric.screenPadding)
@@ -77,8 +90,18 @@ struct QueueView: View {
                     Color.clear.frame(height: 8)
                 }
             }
+            .coordinateSpace(name: "queue.scroll")
             // Il contenuto resta dentro la tendina anche quando la si allarga.
             .clipped()
+            // Se il segnalatore in cima non c'è più, la lista pigra lo ha
+            // scaricato perché è scorsa lontano: non è in cima.
+            .onPreferenceChange(ListTopKey.self) { isListAtTop = $0 ?? false }
+            .background(GeometryReader { proxy in
+                Color.clear.preference(
+                    key: SheetContentKey.self,
+                    value: SheetContentState(isAtTop: isListAtTop, frame: proxy.frame(in: .global))
+                )
+            })
 
             bottomBar
         }
@@ -355,11 +378,15 @@ private struct QueueSwipe: ViewModifier {
     let onRemove: () -> Void
     let onPlayNext: () -> Void
 
-    @State private var offset: CGFloat = 0
-    @State private var decision: Decision = .undecided
-    private enum Decision { case undecided, horizontal, vertical }
+    /// Dito sulla riga: si azzera da solo anche se la lista si prende il tocco.
+    @GestureState(initialValue: RowSwipe(), resetTransaction: Transaction(animation: Theme.Motion.sheet))
+    private var drag: RowSwipe
+    /// Uscita della riga verso sinistra dopo la rimozione.
+    @State private var exit: CGFloat = 0
 
     private let threshold: CGFloat = 80
+
+    private var offset: CGFloat { drag.dx + exit }
 
     func body(content: Content) -> some View {
         ZStack {
@@ -386,44 +413,30 @@ private struct QueueSwipe: ViewModifier {
         }
         .clipped()
         .simultaneousGesture(
-            DragGesture(minimumDistance: 6, coordinateSpace: .global)
-                .onChanged { value in
-                    let dx = value.translation.width
-                    let dy = value.translation.height
-                    switch decision {
-                    case .vertical:
-                        return
-                    case .undecided:
-                        guard value.startLocation.x > 28, hypot(dx, dy) >= 10 else { return }
-                        decision = abs(dx) > abs(dy) * 2 ? .horizontal : .vertical
-                        guard decision == .horizontal else { return }
-                        fallthrough
-                    case .horizontal:
-                        var transaction = Transaction()
-                        transaction.disablesAnimations = true
-                        withTransaction(transaction) { offset = dx }
-                    }
+            DragGesture(minimumDistance: RowSwipe.minimumDistance, coordinateSpace: .global)
+                .updating($drag) { value, state, transaction in
+                    transaction.disablesAnimations = true
+                    state.update(with: value, threshold: threshold, resistBeyondThreshold: false)
                 }
                 .onEnded { value in
-                    let wasHorizontal = decision == .horizontal
-                    decision = .undecided
-                    guard wasHorizontal else { return }
+                    guard RowSwipe.endedHorizontally(value) else { return }
                     let dx = value.translation.width
                     if dx < -threshold {
                         // La riga esce del tutto verso sinistra e viene rimossa.
-                        withAnimation(.easeIn(duration: 0.18)) { offset = -600 }
+                        // Il gesto si azzera da solo: si riparte da dov'era.
+                        var transaction = Transaction()
+                        transaction.disablesAnimations = true
+                        withTransaction(transaction) { exit = dx }
+                        withAnimation(.easeIn(duration: 0.18)) { exit = -600 }
                         Task {
                             try? await Task.sleep(for: .milliseconds(180))
                             onRemove()
                             var transaction = Transaction()
                             transaction.disablesAnimations = true
-                            withTransaction(transaction) { offset = 0 }
+                            withTransaction(transaction) { exit = 0 }
                         }
                     } else if dx > threshold {
                         onPlayNext()
-                        withAnimation(Theme.Motion.sheet) { offset = 0 }
-                    } else {
-                        withAnimation(Theme.Motion.sheet) { offset = 0 }
                     }
                 }
         )
@@ -446,5 +459,14 @@ private struct QueueSwipe: ViewModifier {
 private extension View {
     func queueSwipe(onRemove: @escaping () -> Void, onPlayNext: @escaping () -> Void) -> some View {
         modifier(QueueSwipe(onRemove: onRemove, onPlayNext: onPlayNext))
+    }
+}
+
+/// La lista della coda segnala se è in cima; `nil` da chi non dichiara nulla,
+/// così i fratelli non coprono il valore vero.
+private struct ListTopKey: PreferenceKey {
+    static var defaultValue: Bool? = nil
+    static func reduce(value: inout Bool?, nextValue: () -> Bool?) {
+        if let next = nextValue() { value = next }
     }
 }

@@ -20,10 +20,37 @@ struct SlideUpSheet<SheetContent: View>: View {
     var expandedRatio: CGFloat? = nil
     @ViewBuilder var content: () -> SheetContent
 
-    /// Spostamento durante il trascinamento, positivo verso il basso.
-    @State private var drag: CGFloat = 0
+    /// Dito sulla scheda. È un `@GestureState`: si azzera da solo anche
+    /// quando la lista dentro la scheda si prende il tocco, altrimenti la
+    /// scheda restava a mezz'aria.
+    @GestureState(initialValue: AxisDrag(), resetTransaction: Transaction(animation: Theme.Motion.sheet))
+    private var pan: AxisDrag
     @State private var isVisible = false
     @State private var isExpanded = false
+    /// Stato della lista dentro la scheda, dichiarato da lei.
+    @State private var list = SheetContentState()
+    /// Condizioni fissate al primo movimento del tocco in corso.
+    @State private var touch: TouchStart?
+
+    private struct TouchStart {
+        var listWasAtTop: Bool
+        var beganInList: Bool
+    }
+
+    /// Spostamento della scheda, positivo verso il basso.
+    private var drag: CGFloat {
+        guard let touch, allows(pan.vertical, touch) else { return 0 }
+        return pan.vertical
+    }
+
+    /// Dentro la lista il dito scorre la lista, salvo tirare giù da in cima,
+    /// che chiude. Allargare tirando su si fa dall'intestazione.
+    private func allows(_ dy: CGFloat, _ touch: TouchStart) -> Bool {
+        if touch.beganInList {
+            return dy > 0 && touch.listWasAtTop
+        }
+        return true
+    }
 
     var body: some View {
         GeometryReader { proxy in
@@ -64,6 +91,12 @@ struct SlideUpSheet<SheetContent: View>: View {
                 .offset(y: isVisible ? max(0, drag) : screen)
                 // Il gesto sta sull'intera scheda, così si trascina da ovunque.
                 .simultaneousGesture(dragGesture(restingHeight: restingHeight, screen: screen))
+                .onPreferenceChange(SheetContentKey.self) { list = $0 }
+                // Il gesto si è azzerato (rilascio o annullamento): via le
+                // condizioni del tocco.
+                .onChange(of: pan) { _, pan in
+                    if pan == AxisDrag() { touch = nil }
+                }
             }
         }
         .ignoresSafeArea()
@@ -86,46 +119,40 @@ struct SlideUpSheet<SheetContent: View>: View {
 
     private func dragGesture(restingHeight: CGFloat, screen: CGFloat) -> some Gesture {
         DragGesture(minimumDistance: 6, coordinateSpace: .global)
-            .onChanged { value in
-                // Solo i movimenti prevalentemente verticali.
-                guard abs(value.translation.height) > abs(value.translation.width) * 0.8 else { return }
-                var transaction = Transaction()
+            .updating($pan) { value, state, transaction in
                 transaction.disablesAnimations = true
-                withTransaction(transaction) {
-                    drag = value.translation.height
+                state.update(with: value)
+            }
+            .onChanged { value in
+                if touch == nil {
+                    touch = TouchStart(
+                        listWasAtTop: list.isAtTop,
+                        beganInList: list.frame.contains(value.startLocation)
+                    )
                 }
             }
             .onEnded { value in
+                guard let touch, AxisDrag.axis(of: value) == .vertical else { return }
                 let travelled = value.translation.height
                 let flick = value.predictedEndTranslation.height
+                guard allows(travelled, touch) else { return }
 
                 if travelled > 60 || flick > 140 {
                     // Verso il basso: se era allargata torna all'altezza iniziale,
                     // altrimenti si chiude.
                     if isExpanded, travelled < restingHeight * 0.45 {
-                        withAnimation(Theme.Motion.sheet) {
-                            isExpanded = false
-                            drag = 0
-                        }
+                        withAnimation(Theme.Motion.sheet) { isExpanded = false }
                     } else {
                         close()
                     }
                 } else if expandedRatio != nil, travelled < -50 || flick < -120 {
-                    withAnimation(Theme.Motion.sheet) {
-                        isExpanded = true
-                        drag = 0
-                    }
-                } else {
-                    withAnimation(Theme.Motion.sheet) { drag = 0 }
+                    withAnimation(Theme.Motion.sheet) { isExpanded = true }
                 }
             }
     }
 
     private func close() {
-        withAnimation(Theme.Motion.sheet) {
-            isVisible = false
-            drag = 0
-        }
+        withAnimation(Theme.Motion.sheet) { isVisible = false }
         // Si lascia finire l'animazione prima di togliere la presentazione.
         Task {
             try? await Task.sleep(for: .milliseconds(260))
@@ -159,5 +186,23 @@ extension View {
             SlideUpSheet(heightRatio: heightRatio, expandedRatio: expandedRatio) { content(value) }
         }
         .transaction { $0.disablesAnimations = true }
+    }
+}
+
+/// Quel che la lista dentro una tendina dichiara di sé: se è in cima e dove
+/// sta sullo schermo. Serve alla tendina per decidere se un trascinamento è
+/// suo o della lista.
+struct SheetContentState: Equatable {
+    var isAtTop = true
+    var frame = CGRect.zero
+}
+
+struct SheetContentKey: PreferenceKey {
+    static var defaultValue = SheetContentState()
+    static func reduce(value: inout SheetContentState, nextValue: () -> SheetContentState) {
+        // I fratelli che non dichiarano nulla portano il valore predefinito:
+        // non devono coprire quello della lista.
+        let next = nextValue()
+        if next != defaultValue { value = next }
     }
 }

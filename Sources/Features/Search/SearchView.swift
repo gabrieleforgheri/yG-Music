@@ -32,26 +32,35 @@ struct SearchView: View {
 
     var body: some View {
         ZStack(alignment: .top) {
-            // In ricerca lo sfondo diventa nero pieno: il contenuto sotto sparisce.
-            (isSearching ? Theme.Color.black : Theme.Color.base)
-                .ignoresSafeArea()
+            Theme.Color.base.ignoresSafeArea()
 
+            // La modalità di sfoglia resta sotto, così quando la ricerca si
+            // chiude non c'è mai un fotogramma vuoto: la ricerca si dissolve
+            // scendendo di poco, come la ricerca nei Brani preferiti, e sotto
+            // c'è già la pagina.
             VStack(spacing: 0) {
-                if isSearching {
-                    searchingHeader
-                    if model.query.isEmpty {
-                        recentList
-                    } else {
-                        resultsContent
-                    }
+                browseHeader
+                browseContent
+            }
+            .opacity(isSearching ? 0 : 1)
+            .allowsHitTesting(!isSearching)
+
+            // Il livello di ricerca resta sempre nell'albero e si mostra con
+            // opacità e spostamento espliciti: una transizione di inserimento
+            // e rimozione qui non partiva, e la chiusura era di colpo.
+            VStack(spacing: 0) {
+                searchingHeader
+                if model.query.isEmpty {
+                    recentList
                 } else {
-                    browseHeader
-                    browseContent
+                    resultsContent
                 }
             }
-            // Le due modalità si scambiano con una dissolvenza, non di colpo.
-            .transition(.opacity)
-            .id(isSearching)
+            .frame(maxHeight: .infinity, alignment: .top)
+            .background(Theme.Color.black.ignoresSafeArea())
+            .opacity(isSearching ? 1 : 0)
+            .offset(y: isSearching ? 0 : 16)
+            .allowsHitTesting(isSearching)
         }
         .toolbar(.hidden, for: .navigationBar)
         // La tastiera copre il contenuto invece di spingerlo: così la barra
@@ -200,9 +209,12 @@ struct SearchView: View {
                     isFieldFocused = false
                     // Chiusura morbida: prima si abbassa la tastiera, poi la
                     // pagina torna alla modalità di sfoglia con dissolvenza.
-                    withAnimation(.easeInOut(duration: 0.25)) {
-                        model.query = ""
-                        isSearching = false
+                    withAnimation(.easeInOut(duration: 0.25)) { isSearching = false }
+                    // Il testo si svuota a dissolvenza finita: altrimenti il
+                    // campo tornava vuoto mentre i risultati erano ancora lì.
+                    Task {
+                        try? await Task.sleep(for: .milliseconds(300))
+                        if !isSearching { model.query = "" }
                     }
                 }
                 .font(.system(size: 16))

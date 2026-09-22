@@ -3,104 +3,68 @@ import SwiftUI
 /// Scorrimento laterale su una riga per accodare il brano.
 ///
 /// Verso destra accoda, verso sinistra mette subito dopo il brano in corso.
-///
-/// Il gesto decide una volta sola, ai primi punti di movimento, se il dito sta
-/// andando di lato o in verticale. Se è verticale si arrende per tutto il
-/// resto del tocco e lascia scorrere la lista. Una versione precedente
-/// rivalutava a ogni evento: uno scorrimento un po' inclinato spostava la
-/// riga di lato, e la cella riciclata da LazyVStack ripartiva spostata,
-/// lasciando i buchi nella lista.
+/// Lo stato del trascinamento sta in un `@GestureState` (vedi `RowSwipe`):
+/// così la riga torna sempre al suo posto, anche quando la lista si prende il
+/// tocco a metà strada.
 struct SwipeToQueue: ViewModifier {
 
     @EnvironmentObject private var player: PlayerEngine
 
     let song: Song
 
-    @State private var offset: CGFloat = 0
-    /// Esito della decisione presa all'inizio del tocco.
-    @State private var decision: Decision = .undecided
-
-    private enum Decision { case undecided, horizontal, vertical }
+    @GestureState(initialValue: RowSwipe(), resetTransaction: Transaction(animation: Theme.Motion.sheet))
+    private var drag: RowSwipe
+    /// Spostamento breve dopo il rilascio, per confermare l'azione.
+    @State private var settle: CGFloat = 0
 
     /// Quanto va trascinata la riga perché l'azione scatti.
     private let threshold: CGFloat = 64
-    /// Fascia lungo il bordo sinistro riservata al ritorno indietro.
-    private let edgeReserve: CGFloat = 28
-    /// Strada minima prima di decidere la direzione.
-    private let decisionDistance: CGFloat = 10
+
+    private var offset: CGFloat { drag.dx + settle }
 
     func body(content: Content) -> some View {
         content
             .offset(x: offset)
             .background(alignment: .leading) { leadingHint }
             .background(alignment: .trailing) { trailingHint }
+            // La distanza minima è più alta di quella dello scorrimento della
+            // lista (circa 10 punti): così un movimento verticale lo prende la
+            // lista, e questo gesto parte solo quando lo scorrimento ha già
+            // rinunciato perché il dito va di lato. Con una distanza più bassa
+            // il gesto partiva per primo e la lista, sotto un dito vero,
+            // smetteva di scorrere sulle righe.
             .simultaneousGesture(
-                DragGesture(minimumDistance: 6, coordinateSpace: .global)
-                    .onChanged(handleChange)
+                DragGesture(minimumDistance: RowSwipe.minimumDistance, coordinateSpace: .global)
+                    .updating($drag) { value, state, transaction in
+                        transaction.disablesAnimations = true
+                        state.update(with: value, threshold: threshold, resistBeyondThreshold: true)
+                    }
                     .onEnded(handleEnd)
             )
-            // Riga riusata per un altro brano: nessuno stato deve sopravvivere.
-            .onChange(of: song.id) { _, _ in reset() }
-            .onDisappear { reset() }
-    }
-
-    private func handleChange(_ value: DragGesture.Value) {
-        let dx = value.translation.width
-        let dy = value.translation.height
-
-        switch decision {
-        case .vertical:
-            return
-        case .undecided:
-            guard value.startLocation.x > edgeReserve else {
-                decision = .vertical
-                return
-            }
-            let travelled = hypot(dx, dy)
-            guard travelled >= decisionDistance else { return }
-            // Nettamente più di lato che in verticale, altrimenti è uno scroll.
-            decision = abs(dx) > abs(dy) * 2 ? .horizontal : .vertical
-            guard decision == .horizontal else { return }
-            fallthrough
-        case .horizontal:
-            var transaction = Transaction()
-            transaction.disablesAnimations = true
-            withTransaction(transaction) {
-                offset = abs(dx) > threshold
-                    ? (dx < 0 ? -threshold - (abs(dx) - threshold) * 0.25
-                              : threshold + (dx - threshold) * 0.25)
-                    : dx
-            }
-        }
+            .onChange(of: song.id) { _, _ in settle = 0 }
     }
 
     private func handleEnd(_ value: DragGesture.Value) {
-        defer { decision = .undecided }
-        guard decision == .horizontal else { return }
+        guard RowSwipe.endedHorizontally(value) else { return }
         let dx = value.translation.width
         let flick = value.predictedEndTranslation.width
-        guard abs(dx) >= threshold || abs(flick) >= threshold * 2 else {
-            withAnimation(Theme.Motion.sheet) { offset = 0 }
-            return
-        }
+        guard abs(dx) >= threshold || abs(flick) >= threshold * 2 else { return }
+
         if dx > 0 {
             player.addToQueue([song])
         } else {
             player.playNext([song])
         }
         Haptics.check()
-        withAnimation(.easeOut(duration: 0.12)) { offset = (dx > 0 ? 1 : -1) * threshold }
-        Task {
-            try? await Task.sleep(for: .milliseconds(220))
-            withAnimation(Theme.Motion.sheet) { offset = 0 }
-        }
-    }
-
-    private func reset() {
+        // Il gesto si azzera da solo con animazione; la riga resta un attimo
+        // sulla soglia a confermare, poi rientra.
         var transaction = Transaction()
         transaction.disablesAnimations = true
-        withTransaction(transaction) { offset = 0 }
-        decision = .undecided
+        withTransaction(transaction) { settle = (dx > 0 ? 1 : -1) * threshold }
+        Task {
+            try? await Task.sleep(for: .milliseconds(200))
+            withAnimation(Theme.Motion.sheet) { settle = 0 }
+        }
     }
 
     @ViewBuilder

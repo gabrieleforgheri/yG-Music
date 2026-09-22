@@ -152,3 +152,20 @@ Questi agganci sono racchiusi in `#if DEBUG` e non finiscono nella build
 Release: verificabile con `strings` sul binario impacchettato.
 
 Le credenziali di sviluppo vanno in `DevConfig.local.json`, ignorato da git.
+
+## Gesti con tocchi veri
+
+Il mouse del simulatore e XCUITest producono tracciati dritti e mai annullati:
+parecchi difetti dei gesti (righe che restavano spostate, liste che non
+scorrevano sopra i brani, ritorno dal bordo che falliva) si vedevano solo sul
+telefono. `Scripts/finger.py` invia tocchi con un tracciato qualsiasi tramite
+[baguette](https://github.com/tddworks/baguette) (`brew install baguette`), e
+`Scripts/gesture_check.sh` ripete i casi critici salvando le schermate in
+`build/gestures/`. `Scripts/uitest.sh` esegue le prove XCUITest con credenziali
+e identificativi presi da `DevConfig.local.json` e dal server.
+
+Regola imparata: dentro uno `ScrollView`, un `DragGesture` su una riga deve
+avere `minimumDistance` maggiore di quella dello scorrimento (~10 punti), o
+parte per primo e blocca lo scorrimento sotto un dito vero; e lo stato del
+trascinamento va in un `@GestureState`, che si azzera anche quando il tocco è
+annullato. Vedi `Sources/Components/RowSwipe.swift` e `AxisDrag.swift`.

@@ -175,9 +175,10 @@ struct PlaylistDetailsSheet: View {
                                     .frame(width: 108, height: 108)
                                     .clipShape(RoundedRectangle(cornerRadius: Theme.Metric.artworkRadius, style: .continuous))
                             } else {
+                                // Niente `.transaction` senza animazione qui: toglieva
+                                // la copertina dalla salita della tendina, e appariva
+                                // ferma al suo posto finale mentre il resto saliva.
                                 Artwork(coverArt: coverArt, size: 108, placeholderSymbol: "music.note.list")
-                                    // Stessa misura già in cache dalla pagina: nessun salto.
-                                    .transaction { $0.animation = nil }
                             }
 
                             // Una velatura con la matita segnala che si può cambiare.

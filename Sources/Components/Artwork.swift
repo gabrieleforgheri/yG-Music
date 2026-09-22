@@ -25,7 +25,7 @@ struct Artwork: View {
             .fill(Theme.Color.artworkPlaceholder)
             .frame(width: size, height: size)
             .overlay {
-                if let image {
+                if let image = image ?? alreadyInMemory {
                     Image(uiImage: image)
                         .resizable()
                         .interpolation(.high)
@@ -37,6 +37,15 @@ struct Artwork: View {
             .frame(width: size, height: size)
             .clipShape(shape)
             .task(id: identity) { await load() }
+    }
+
+    /// Copia già in memoria, usata al primo fotogramma: `.task` parte dopo il
+    /// primo disegno, e senza questa una copertina già scaricata compariva un
+    /// attimo dopo il resto, per esempio dentro una tendina che sta salendo.
+    private var alreadyInMemory: UIImage? {
+        guard let url, !url.isFileURL else { return nil }
+        let store = ArtworkStore.shared
+        return store.cached(url) ?? nearestCached(store)
     }
 
     /// Cambia quando cambia l'immagine da mostrare o la misura richiesta.

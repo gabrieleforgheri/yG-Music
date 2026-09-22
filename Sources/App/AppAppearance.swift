@@ -125,12 +125,18 @@ extension UINavigationController: @retroactive UIGestureRecognizerDelegate {
         false
     }
 
-    /// Il ritorno vince su qualunque altro gesto della pagina.
+    /// Il ritorno vince su qualunque altro gesto della pagina: gli altri
+    /// riconoscitori (scorrimento della lista, gesti SwiftUI sulle righe)
+    /// aspettano che questo fallisca prima di partire. Un tocco lontano dal
+    /// bordo lo fa fallire subito, quindi nulla viene rallentato; un tocco sul
+    /// bordo sopra una riga di brano, che prima veniva mangiato dalla riga,
+    /// ora torna indietro. È lo stesso vincolo che UIKit impone al proprio
+    /// riconoscitore di sistema.
     public func gestureRecognizer(
         _ gestureRecognizer: UIGestureRecognizer,
         shouldBeRequiredToFailBy other: UIGestureRecognizer
     ) -> Bool {
-        false
+        !(other is UITapGestureRecognizer)
     }
 }
 
