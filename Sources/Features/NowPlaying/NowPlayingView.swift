@@ -24,11 +24,12 @@ struct NowPlayingView: View {
 
     @State private var tint: Color = Theme.Color.artworkPlaceholder
     @State private var scrollOffset: CGFloat = 0
-    @State private var isQueuePresented = false
-    @State private var isMenuPresented = false
-    @State private var isLyricsPresented = false
-    @State private var isTimerPresented = false
-    @State private var savedInTarget: Song?
+    /// Una sola tendina alla volta e un solo schermo intero alla volta:
+    /// con sette presentazioni distinte sulla stessa vista, SwiftUI ogni
+    /// tanto ne apriva una diversa da quella richiesta (il tocco sulla coda
+    /// mostrava la copertina a tutto schermo).
+    @State private var sheet: PlayerSheet?
+    @State private var cover: PlayerCover?
     /// Spostamento della copertina dopo il rilascio (uscita e rientro).
     @State private var artworkDrag: CGFloat = 0
     /// Dito sulla copertina: si azzera da solo, anche se il tocco è annullato.
@@ -39,8 +40,6 @@ struct NowPlayingView: View {
     /// Vero dal rilascio che chiude: il gesto che si azzera non deve
     /// richiamare su il lettore mentre sta scendendo.
     @State private var isDismissing = false
-    @State private var isArtworkFullScreen = false
-    @State private var isStreamInfoPresented = false
     @State private var lyrics: LyricsPayload.Lyric?
     @State private var artist: Artist?
     @State private var artistInfo: ArtistInfo?
@@ -82,7 +81,7 @@ struct NowPlayingView: View {
                                     .padding(.top, topInset)
                                 if let lyrics {
                                     LyricsCard(lyric: lyrics, tint: tint, elapsed: player.elapsed) {
-                                        isLyricsPresented = true
+                                        cover = .lyrics
                                     }
                                     .padding(.horizontal, 12)
                                     // Senza questo il tocco vicino al bordo
@@ -148,37 +147,42 @@ struct NowPlayingView: View {
                 .map { player.queue[$0].coverArt }
             ArtworkStore.shared.preload(neighbours, client: session.client)
         }
-        .slideUpSheet(isPresented: $isQueuePresented, heightRatio: 0.62, expandedRatio: 0.94) { QueueView() }
-        .slideUpSheet(isPresented: $isMenuPresented, heightRatio: 0.62) {
-            if let song { SongActionSheet(song: song, opensOverNowPlaying: true) }
+        .slideUpSheet(item: $sheet) { presented in
+            switch presented {
+            case .queue:
+                QueueView()
+            case .menu:
+                if let song { SongActionSheet(song: song, opensOverNowPlaying: true) }
+            case .timer:
+                SleepTimerSheet()
+            case .savedIn(let song):
+                SavedInSheet(song: song)
+            case .streamInfo:
+                if let song { StreamInfoSheet(song: song) }
+            }
         }
-        .fullScreenCover(isPresented: $isLyricsPresented) {
-            if let song, let lyrics { LyricsView(song: song, lyric: lyrics, tint: tint) }
+        .fullScreenCover(item: $cover) { presented in
+            switch presented {
+            case .lyrics:
+                if let song, let lyrics { LyricsView(song: song, lyric: lyrics, tint: tint) }
+            case .artwork:
+                if let song { ArtworkViewer(coverArt: song.coverArt, tint: tint) }
+            }
         }
         // La comparsa è animata dalla pagina stessa, non dalla presentazione.
-        .transaction(value: isLyricsPresented) { $0.disablesAnimations = true }
-        .slideUpSheet(isPresented: $isTimerPresented, heightRatio: 0.58) {
-            SleepTimerSheet()
-        }
-        .slideUpSheet(item: $savedInTarget, heightRatio: 0.62) { SavedInSheet(song: $0) }
-        .fullScreenCover(isPresented: $isArtworkFullScreen) {
-            if let song { ArtworkViewer(coverArt: song.coverArt, tint: tint) }
-        }
-        .slideUpSheet(isPresented: $isStreamInfoPresented, heightRatio: 0.55) {
-            if let song { StreamInfoSheet(song: song) }
-        }
+        .transaction(value: cover) { $0.disablesAnimations = true }
         #if DEBUG
         .onAppear {
             if DebugAutoLogin.opensLyrics {
                 Task {
                     try? await Task.sleep(for: .seconds(3))
-                    isLyricsPresented = true
+                    cover = .lyrics
                 }
             }
             if DebugAutoLogin.opensQueue {
                 Task {
                     try? await Task.sleep(for: .milliseconds(700))
-                    isQueuePresented = true
+                    sheet = .queue
                 }
             }
         }
@@ -344,7 +348,7 @@ struct NowPlayingView: View {
             .frame(width: artworkSize, height: artworkSize)
             .padding(.top, height * 0.062)
             .contentShape(Rectangle())
-            .onTapGesture { isArtworkFullScreen = true }
+            .onTapGesture { cover = .artwork }
             .simultaneousGesture(artworkSkipGesture)
 
             // Lo spazio libero sta tutto qui: titolo e comandi restano ancorati
@@ -401,7 +405,7 @@ struct NowPlayingView: View {
 
             Spacer(minLength: 0)
 
-            Button { isMenuPresented = true } label: {
+            Button { sheet = .menu } label: {
                 Image(systemName: "ellipsis")
                     .font(.system(size: 17))
                     .foregroundStyle(Theme.Color.textPrimary)
@@ -450,7 +454,7 @@ struct NowPlayingView: View {
                 isSaved: library.isLiked(song),
                 size: 26,
                 onSave: { library.toggleLike(song: song) },
-                onOpenSaved: { savedInTarget = song }
+                onOpenSaved: { sheet = .savedIn(song) }
             )
         }
     }
@@ -551,7 +555,7 @@ struct NowPlayingView: View {
 
             Spacer()
 
-            Button { isTimerPresented = true } label: {
+            Button { sheet = .timer } label: {
                 ZStack {
                     Image(systemName: "timer")
                         .font(.system(size: 20))
@@ -576,7 +580,7 @@ struct NowPlayingView: View {
 
             Spacer()
 
-            Button { isQueuePresented = true } label: {
+            Button { sheet = .queue } label: {
                 Image(systemName: "list.bullet")
                     .font(.system(size: 17))
                     .foregroundStyle(Theme.Color.textPrimary)
@@ -611,7 +615,7 @@ struct NowPlayingView: View {
                 isSaved: library.isLiked(song),
                 size: 24,
                 onSave: { library.toggleLike(song: song) },
-                onOpenSaved: { savedInTarget = song }
+                onOpenSaved: { sheet = .savedIn(song) }
             )
 
             Button {
@@ -885,4 +889,36 @@ struct SleepTimerSheet: View {
             }
         }
     }
+}
+
+/// Tendine del lettore, una alla volta.
+enum PlayerSheet: Identifiable, Hashable, SheetSized {
+    case queue, menu, timer, streamInfo
+    case savedIn(Song)
+
+    var id: String {
+        switch self {
+        case .queue: return "queue"
+        case .menu: return "menu"
+        case .timer: return "timer"
+        case .streamInfo: return "streamInfo"
+        case .savedIn(let song): return "savedIn-\(song.id)"
+        }
+    }
+
+    var heightRatio: CGFloat {
+        switch self {
+        case .queue, .menu, .savedIn: return 0.62
+        case .timer: return 0.58
+        case .streamInfo: return 0.55
+        }
+    }
+
+    var expandedRatio: CGFloat? { self == .queue ? 0.94 : nil }
+}
+
+/// Schermi interi del lettore, uno alla volta.
+enum PlayerCover: String, Identifiable {
+    case lyrics, artwork
+    var id: String { rawValue }
 }

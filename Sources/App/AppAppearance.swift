@@ -20,7 +20,7 @@ enum AppAppearance {
         navigation.shadowColor = .clear
         navigation.titleTextAttributes = [
             .foregroundColor: UIColor.white,
-            .font: UIFont(name: "Figtree-Bold", size: 16) ?? .systemFont(ofSize: 16, weight: .bold)
+            .font: UIFont(name: "PlusJakartaSans-Bold", size: 16) ?? .systemFont(ofSize: 16, weight: .bold)
         ]
         UINavigationBar.appearance().standardAppearance = navigation
         UINavigationBar.appearance().scrollEdgeAppearance = navigation

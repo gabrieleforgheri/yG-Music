@@ -37,6 +37,11 @@ final class BackSwipeTests: XCTestCase {
         XCTAssertTrue(title.waitForExistence(timeout: 20), "L'album non si è aperto")
 
         swipeBackFromEdge()
+        // Al primo avvio dopo l'installazione la pagina è ancora impegnata a
+        // caricare (copertina, colore) e il primo scorrimento sintetico può
+        // cadere nel vuoto: un secondo tentativo distingue quel caso da un
+        // ritorno davvero rotto.
+        if !waitToDisappear(title, timeout: 3) { swipeBackFromEdge() }
 
         XCTAssertTrue(
             waitToDisappear(title, timeout: 4),

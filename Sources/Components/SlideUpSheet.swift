@@ -188,6 +188,17 @@ extension View {
         .transaction(value: isPresented.wrappedValue) { $0.disablesAnimations = true }
     }
 
+    /// Variante in cui è l'elemento a dire quanto deve essere alta la tendina.
+    func slideUpSheet<Item: Identifiable & SheetSized, SheetContent: View>(
+        item: Binding<Item?>,
+        @ViewBuilder content: @escaping (Item) -> SheetContent
+    ) -> some View {
+        fullScreenCover(item: item) { value in
+            SlideUpSheet(heightRatio: value.heightRatio, expandedRatio: value.expandedRatio) { content(value) }
+        }
+        .transaction(value: item.wrappedValue?.id) { $0.disablesAnimations = true }
+    }
+
     /// Variante legata a un elemento, come `sheet(item:)`.
     func slideUpSheet<Item: Identifiable, SheetContent: View>(
         item: Binding<Item?>,
@@ -240,4 +251,10 @@ extension EnvironmentValues {
         get { self[SheetDismissKey.self] }
         set { self[SheetDismissKey.self] = newValue }
     }
+}
+
+/// Elemento presentato in tendina che porta con sé le proprie misure.
+protocol SheetSized {
+    var heightRatio: CGFloat { get }
+    var expandedRatio: CGFloat? { get }
 }

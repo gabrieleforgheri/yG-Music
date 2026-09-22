@@ -21,6 +21,8 @@ struct QueueView: View {
     @State private var isEditing = false
     /// Riga presa con la maniglia e suo spostamento verticale in corso.
     @State private var dragging: (index: Int, offset: CGFloat)?
+    /// Cornice (nello spazio della tendina) della riga presa per riordinare.
+    @State private var draggedFrame: CGRect?
 
     private var upcoming: [Song] {
         guard player.queue.indices.contains(player.currentIndex + 1) else { return [] }
@@ -108,6 +110,20 @@ struct QueueView: View {
             })
 
             bottomBar
+        }
+        .coordinateSpace(name: "queue.sheet")
+        .onPreferenceChange(DraggedRowFrameKey.self) { draggedFrame = $0 }
+        // La riga presa per riordinare viene disegnata qui, sopra a tutto:
+        // dentro la lista pigra `zIndex` non basta e la riga passava sotto
+        // le vicine. Quella nella lista resta al suo posto, invisibile.
+        .overlay(alignment: .topLeading) {
+            if let dragging, let frame = draggedFrame, player.queue.indices.contains(dragging.index) {
+                rowContent(player.queue[dragging.index])
+                    .frame(width: frame.width, height: rowHeight)
+                    .background(Theme.Color.surfaceHighlight)
+                    .offset(x: frame.minX, y: frame.minY + dragging.offset)
+                    .allowsHitTesting(false)
+            }
         }
         .background(Theme.Color.sheet)
         .slideUpSheet(isPresented: $isTimerPresented, heightRatio: 0.58) {
@@ -214,8 +230,38 @@ struct QueueView: View {
         let index = queueIndex(forUpcoming: upcomingOffset)
         let isDragged = dragging?.index == index
 
-        return HStack(spacing: 12) {
-            if isEditing {
+        return rowContent(song, index: index)
+            .frame(height: rowHeight)
+            .contentShape(Rectangle())
+            .onTapGesture { player.jump(to: index) }
+            .queueSwipe(
+                onRemove: {
+                    Haptics.impact()
+                    withAnimation(Theme.Motion.control) {
+                        player.removeFromQueue(at: IndexSet(integer: index))
+                    }
+                },
+                onPlayNext: {
+                    Haptics.check()
+                    withAnimation(Theme.Motion.control) {
+                        player.moveInQueue(from: IndexSet(integer: index), to: player.currentIndex + 1)
+                    }
+                }
+            )
+            .opacity(isDragged ? 0 : 1)
+            .background(GeometryReader { proxy in
+                Color.clear.preference(
+                    key: DraggedRowFrameKey.self,
+                    value: isDragged ? proxy.frame(in: .named("queue.sheet")) : nil
+                )
+            })
+    }
+
+    /// Contenuto della riga; con `index` monta anche la maniglia di riordino,
+    /// senza è la copia galleggiante che segue il dito.
+    private func rowContent(_ song: Song, index: Int? = nil) -> some View {
+        HStack(spacing: 12) {
+            if isEditing, let index {
                 Button {
                     Haptics.impact()
                     withAnimation(Theme.Motion.control) {
@@ -254,33 +300,19 @@ struct QueueView: View {
                 .gesture(reorderGesture(for: index))
         }
         .padding(.horizontal, Theme.Metric.screenPadding)
-        .frame(height: rowHeight)
-        .background(isDragged ? Theme.Color.surfaceHighlight : Color.clear)
-        .offset(y: isDragged ? (dragging?.offset ?? 0) : 0)
-        .zIndex(isDragged ? 1 : 0)
-        .contentShape(Rectangle())
-        .onTapGesture { player.jump(to: index) }
-        .queueSwipe(
-            onRemove: {
-                Haptics.impact()
-                withAnimation(Theme.Motion.control) {
-                    player.removeFromQueue(at: IndexSet(integer: index))
-                }
-            },
-            onPlayNext: {
-                Haptics.check()
-                withAnimation(Theme.Motion.control) {
-                    player.moveInQueue(from: IndexSet(integer: index), to: player.currentIndex + 1)
-                }
-            }
-        )
     }
 
     /// Trascinando la maniglia la riga segue il dito e, al rilascio, si
-    /// sposta di tante posizioni quante righe ha attraversato.
-    private func reorderGesture(for index: Int) -> some Gesture {
-        DragGesture(minimumDistance: 4)
+    /// sposta di tante posizioni quante righe ha attraversato. Senza indice
+    /// (copia galleggiante) il gesto non fa nulla.
+    private func reorderGesture(for index: Int?) -> some Gesture {
+        // Coordinate globali, obbligatorie: la riga si sposta sotto il dito e
+        // in coordinate locali la traslazione veniva misurata rispetto alla
+        // riga in movimento, con valori doppi e il gesto che si spezzava
+        // dopo una riga.
+        DragGesture(minimumDistance: 4, coordinateSpace: .global)
             .onChanged { value in
+                guard let index else { return }
                 if dragging == nil { Haptics.snap() }
                 var transaction = Transaction()
                 transaction.disablesAnimations = true
@@ -289,6 +321,7 @@ struct QueueView: View {
                 }
             }
             .onEnded { value in
+                guard let index else { return }
                 let steps = Int((value.translation.height / rowHeight).rounded())
                 dragging = nil
                 guard steps != 0 else { return }
@@ -394,7 +427,9 @@ private struct QueueSwipe: ViewModifier {
 
     func body(content: Content) -> some View {
         ZStack {
-            // Pannelli d'azione, rivelati dal movimento della riga.
+            // Pannelli d'azione, rivelati dal movimento della riga. Il
+            // ritaglio sta solo qui: sull'intero contenitore tagliava anche la
+            // riga mentre veniva trascinata in verticale per riordinarla.
             HStack(spacing: 0) {
                 actionPanel(
                     color: Theme.Color.accent,
@@ -410,12 +445,14 @@ private struct QueueSwipe: ViewModifier {
                     visibleWidth: max(0, -offset)
                 )
             }
+            .clipped()
 
+            // Niente sfondo pieno sulla riga: i pannelli occupano solo la
+            // parte scoperta, e uno sfondo opaco nascondeva la riga vicina
+            // mentre la si trascinava sopra per riordinare.
             content
-                .background(Theme.Color.sheet)
                 .offset(x: offset)
         }
-        .clipped()
         .simultaneousGesture(
             DragGesture(minimumDistance: RowSwipe.minimumDistance, coordinateSpace: .global)
                 .updating($drag) { value, state, transaction in
@@ -471,6 +508,14 @@ private extension View {
 private struct ListTopKey: PreferenceKey {
     static var defaultValue: Bool? = nil
     static func reduce(value: inout Bool?, nextValue: () -> Bool?) {
+        if let next = nextValue() { value = next }
+    }
+}
+
+/// Cornice della riga presa per riordinare, `nil` da tutte le altre.
+private struct DraggedRowFrameKey: PreferenceKey {
+    static var defaultValue: CGRect? = nil
+    static func reduce(value: inout CGRect?, nextValue: () -> CGRect?) {
         if let next = nextValue() { value = next }
     }
 }
