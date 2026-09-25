@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// Veste grafica dell'app: colori, carattere, misure e varianti di layout.
 ///
@@ -331,17 +332,18 @@ final class ThemeStore: ObservableObject {
         apply(spec, selection: Self.customID)
     }
 
-    /// File con il tema attivo completo, pronto da condividere.
-    func exportURL() -> URL {
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("Navify-tema.json")
-        try? Self.current.encoded().write(to: url, options: .atomic)
-        return url
-    }
-
     private func apply(_ spec: ThemeSpec, selection: String) {
         Self.current = spec
         UserDefaults.standard.set(selection, forKey: Self.selectionKey)
         AppAppearance.apply()
         revision += 1
+    }
+}
+
+/// Il tema attivo come file da condividere, con tutte le chiavi: fa da modello.
+struct ThemeFile: Transferable {
+    static var transferRepresentation: some TransferRepresentation {
+        DataRepresentation(exportedContentType: .json) { _ in ThemeStore.current.encoded() }
+            .suggestedFileName("Navify-tema.json")
     }
 }

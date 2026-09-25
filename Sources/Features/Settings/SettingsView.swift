@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// Impostazioni: account, qualità audio, riproduzione, informazioni.
 /// Ricalca la struttura a sezioni dell'originale, con le sole voci che qui hanno senso.
@@ -8,11 +9,14 @@ struct SettingsView: View {
     @EnvironmentObject private var player: PlayerEngine
     @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var downloads: DownloadManager
+    @EnvironmentObject private var themes: ThemeStore
     @Environment(\.dismiss) private var dismiss
 
     @State private var isConfirmingSignOut = false
     @State private var isConfirmingClearDownloads = false
     @State private var serverStatus: ServerStatus = .checking
+    @State private var isImportingTheme = false
+    @State private var themeError: String?
 
     enum ServerStatus: Equatable {
         case checking
@@ -78,6 +82,31 @@ struct SettingsView: View {
                             get: { !session.downloadOverCellular },
                             set: { session.downloadOverCellular = !$0 }
                         ))
+                    }
+
+                    section("Aspetto") {
+                        ForEach(ThemeStore.presets) { preset in
+                            choice(preset.name, isSelected: ThemeStore.selection == preset.id) {
+                                themes.select(preset.id)
+                            }
+                        }
+                        if ThemeStore.selection == ThemeStore.customID {
+                            choice(ThemeStore.current.name, detail: t("Importato da file"), isSelected: true) {}
+                        }
+
+                        actionRow("Importa tema…") { isImportingTheme = true }
+
+                        ShareLink(item: ThemeFile(), preview: SharePreview(t("Tema di Navify"))) {
+                            actionLabel("Esporta tema attuale")
+                        }
+                        .buttonStyle(.plain)
+
+                        Text("Un tema è un file JSON con colori, carattere, misure e disposizione. Esporta quello attuale per avere un modello da modificare. Cambiando tema l'interfaccia riparte dalla Home; la musica non si ferma.")
+                            .font(Typography.caption)
+                            .foregroundStyle(Theme.Color.textTertiary)
+                            .padding(.horizontal, Theme.Metric.screenPadding)
+                            .padding(.top, 4)
+                            .padding(.bottom, 8)
                     }
 
                     section("Libreria") {
@@ -146,6 +175,21 @@ struct SettingsView: View {
         .toolbarBackground(Theme.Color.base, for: .navigationBar)
         .toolbarBackground(.visible, for: .navigationBar)
         .task { await checkServer() }
+        .fileImporter(isPresented: $isImportingTheme, allowedContentTypes: [.json]) { result in
+            do {
+                try themes.importTheme(from: result.get())
+            } catch {
+                themeError = ThemeError.message(for: error)
+            }
+        }
+        .alert(
+            "Tema non valido",
+            isPresented: Binding(get: { themeError != nil }, set: { if !$0 { themeError = nil } })
+        ) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(themeError ?? "")
+        }
         .alert("Rimuovere tutti i download?", isPresented: $isConfirmingClearDownloads) {
             Button("Annulla", role: .cancel) {}
             Button("Rimuovi", role: .destructive) { downloads.removeAll() }
@@ -205,6 +249,49 @@ struct SettingsView: View {
         }
         .padding(.horizontal, Theme.Metric.screenPadding)
         .padding(.vertical, 12)
+    }
+
+    /// Voce di una scelta singola, con il segno di spunta su quella attiva.
+    private func choice(_ title: String, detail: String? = nil, isSelected: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(t(title))
+                        .font(Typography.rowTitle)
+                        .foregroundStyle(Theme.Color.textPrimary)
+                    if let detail {
+                        Text(detail)
+                            .font(Typography.subtitle)
+                            .foregroundStyle(Theme.Color.textSecondary)
+                    }
+                }
+                Spacer(minLength: 0)
+                if isSelected {
+                    Image(systemName: "checkmark")
+                        .font(Typography.system(15, .semibold))
+                        .foregroundStyle(Theme.Color.accent)
+                }
+            }
+            .padding(.horizontal, Theme.Metric.screenPadding)
+            .padding(.vertical, 12)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func actionRow(_ title: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) { actionLabel(title) }
+            .buttonStyle(.plain)
+    }
+
+    private func actionLabel(_ title: String) -> some View {
+        Text(t(title))
+            .font(Typography.rowTitle)
+            .foregroundStyle(Theme.Color.accent)
+            .padding(.horizontal, Theme.Metric.screenPadding)
+            .padding(.vertical, 12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
     }
 
     private func toggle(_ title: String, isOn: Binding<Bool>) -> some View {
