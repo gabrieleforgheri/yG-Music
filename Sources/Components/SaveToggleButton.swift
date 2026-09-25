@@ -9,6 +9,8 @@ struct SaveToggleButton: View {
 
     let isSaved: Bool
     var size: CGFloat = 22
+    /// Colore del più: sopra le tinte del lettore va passato quello del lettore.
+    var tint: Color = Theme.Color.textSecondary
     /// Chiamata quando il brano non è ancora salvato.
     var onSave: () -> Void
     /// Chiamata toccando la spunta di un brano già salvato.
@@ -28,7 +30,7 @@ struct SaveToggleButton: View {
         } label: {
             Image(systemName: isSaved ? "checkmark.circle.fill" : "plus.circle")
                 .font(Typography.system(size))
-                .foregroundStyle(isSaved ? Theme.Color.accent : Theme.Color.textSecondary)
+                .foregroundStyle(isSaved ? Theme.Color.accent : tint)
                 .contentTransition(.symbolEffect(.replace.offUp))
                 .scaleEffect(pulse ? 1.25 : 1)
                 .frame(width: size + 12, height: 44)

@@ -161,7 +161,7 @@ struct PrimaryPlayButton: View {
                 Circle().fill(Theme.Color.accentBright)
                 Image(systemName: isPlaying ? "pause.fill" : "play.fill")
                     .font(Typography.system(size * 0.42))
-                    .foregroundStyle(Theme.Color.onLight)
+                    .foregroundStyle(Theme.Color.onAccent)
                     // Il triangolo del play è otticamente più a destra: si compensa.
                     .offset(x: isPlaying ? 0 : size * 0.03)
             }

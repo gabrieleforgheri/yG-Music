@@ -483,6 +483,7 @@ struct NowPlayingView: View {
             SaveToggleButton(
                 isSaved: library.isLiked(song),
                 size: 26,
+                tint: Theme.Color.playerInk.opacity(0.7),
                 onSave: { library.toggleLike(song: song) },
                 onOpenSaved: { sheet = .savedIn(song) }
             )
@@ -644,6 +645,7 @@ struct NowPlayingView: View {
             SaveToggleButton(
                 isSaved: library.isLiked(song),
                 size: 24,
+                tint: Theme.Color.playerInk.opacity(0.7),
                 onSave: { library.toggleLike(song: song) },
                 onOpenSaved: { sheet = .savedIn(song) }
             )

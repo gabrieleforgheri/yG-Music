@@ -90,27 +90,28 @@ struct ThemeSpec: Equatable {
 
     // MARK: - Valori predefiniti
 
+    /// Tema Navify: grigi freddi e accento ambra.
     static let defaultColors: [ColorKey: UInt32] = [
-        .base: 0x121212FF,
-        .surface: 0x181818FF,
-        .surfaceHighlight: 0x242424FF,
-        .field: 0x2A2A2AFF,
-        .black: 0x000000FF,
-        .libraryContent: 0x0B0B0BFF,
-        .onLight: 0x121212FF,
-        .sheet: 0x1F1F1FFF,
-        .accent: 0x1DB954FF,
-        .accentBright: 0x1ED760FF,
-        .onAccent: 0x000000FF,
+        .base: 0x0F1115FF,
+        .surface: 0x161A20FF,
+        .surfaceHighlight: 0x222832FF,
+        .field: 0x262C36FF,
+        .black: 0x0A0C10FF,
+        .libraryContent: 0x0B0D11FF,
+        .onLight: 0x0F1115FF,
+        .sheet: 0x1B2028FF,
+        .accent: 0xF5A524FF,
+        .accentBright: 0xFFB938FF,
+        .onAccent: 0x1A1204FF,
         .textPrimary: 0xFFFFFFFF,
-        .textSecondary: 0xB3B3B3FF,
-        .textTertiary: 0x6A6A6AFF,
-        .artworkPlaceholder: 0x282828FF,
+        .textSecondary: 0xA7AFBCFF,
+        .textTertiary: 0x6B7280FF,
+        .artworkPlaceholder: 0x262C36FF,
         .divider: 0xFFFFFF14,
         .track: 0xFFFFFF4D,
-        .error: 0xF15E6CFF,
-        .likedTint: 0x4300B0FF,
-        .likedTintLight: 0x8E8EE5FF
+        .error: 0xF87171FF,
+        .likedTint: 0x9F1239FF,
+        .likedTintLight: 0xFB7185FF
     ]
 
     static let defaultMetrics: [MetricKey: CGFloat] = [
@@ -124,9 +125,9 @@ struct ThemeSpec: Equatable {
         .miniPlayerHeight: 56,
         .miniPlayerInset: 8,
         .tabBarHeight: 49,
-        .artworkRadius: 4,
-        .cardRadius: 8,
-        .miniPlayerRadius: 6,
+        .artworkRadius: 6,
+        .cardRadius: 10,
+        .miniPlayerRadius: 10,
         .sheetRadius: 16,
         .headerPlayButton: 52
     ]
@@ -258,7 +259,9 @@ final class ThemeStore: ObservableObject {
     /// Temi inclusi. Il primo è il predefinito e coincide con `ThemeSpec()`;
     /// gli altri stanno in `Resources/Themes/theme-<id>.json`.
     static let presets: [Preset] = [
-        Preset(id: "navify", name: "Navify")
+        Preset(id: "navify", name: "Navify"),
+        Preset(id: "chiaro", name: "Navify Chiaro"),
+        Preset(id: "notte", name: "Notte")
     ]
 
     /// Scelta registrata quando il tema viene da un file importato.

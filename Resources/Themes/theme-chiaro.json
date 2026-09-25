@@ -1,0 +1,26 @@
+{
+  "name": "Navify Chiaro",
+  "scheme": "light",
+  "colors": {
+    "base": "#F6F5F2",
+    "surface": "#FFFFFF",
+    "surfaceHighlight": "#E8E6E1",
+    "field": "#ECEAE5",
+    "black": "#FFFFFF",
+    "libraryContent": "#EFEDE8",
+    "onLight": "#FFFFFF",
+    "sheet": "#FFFFFF",
+    "accent": "#C2410C",
+    "accentBright": "#EA7A1A",
+    "onAccent": "#FFFFFF",
+    "textPrimary": "#16181D",
+    "textSecondary": "#5B6270",
+    "textTertiary": "#9AA0AA",
+    "artworkPlaceholder": "#E2E0DA",
+    "divider": "#0000001A",
+    "track": "#00000033",
+    "error": "#DC2626",
+    "likedTint": "#9F1239",
+    "likedTintLight": "#FB7185"
+  }
+}

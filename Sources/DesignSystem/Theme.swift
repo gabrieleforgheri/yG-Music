@@ -25,7 +25,7 @@ enum Theme {
         /// Fondo del contenuto della libreria: appena più scuro del piano
         /// che porta titolo e filtri, così lo stacco fra i due si vede.
         static var libraryContent: SwiftUI.Color { spec.color(.libraryContent) }
-        /// Simbolo dentro i pulsanti chiari.
+        /// Simbolo dentro un pulsante pieno del colore del testo principale.
         static var onLight: SwiftUI.Color { spec.color(.onLight) }
         /// Fondo delle tendine che salgono dal basso.
         static var sheet: SwiftUI.Color { spec.color(.sheet) }
@@ -55,7 +55,7 @@ enum Theme {
         }
         /// Simbolo dentro il pulsante pieno del lettore, che ha il colore di `playerInk`.
         static var playerOnInk: SwiftUI.Color {
-            layout.playerBackground == .solid ? base : onLight
+            layout.playerBackground == .solid ? base : SwiftUI.Color(hex: 0x121212)
         }
 
         /// Errori e azioni distruttive.

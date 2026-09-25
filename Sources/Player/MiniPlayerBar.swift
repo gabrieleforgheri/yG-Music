@@ -59,6 +59,7 @@ struct MiniPlayerBar: View {
             SaveToggleButton(
                 isSaved: library.isLiked(song),
                 size: 21,
+                tint: Color.white.opacity(0.7),
                 onSave: { library.toggleLike(song: song) },
                 onOpenSaved: { onSavedTapped(song) }
             )
