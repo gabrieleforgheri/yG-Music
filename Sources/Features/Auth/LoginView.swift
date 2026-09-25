@@ -100,7 +100,7 @@ struct LoginView: View {
                                 .fixedSize(horizontal: false, vertical: true)
                             Spacer(minLength: 0)
                         }
-                        .foregroundStyle(Color(hex: 0xF15E6C))
+                        .foregroundStyle(Theme.Color.error)
                         .padding(.horizontal, 32)
                         .padding(.top, 16)
                         .transition(.opacity.combined(with: .move(edge: .top)))

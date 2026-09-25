@@ -31,7 +31,7 @@ struct LikedSongsView: View {
     /// Identificativo con cui i preferiti compaiono fra le raccolte scaricate.
     static let collectionId = "liked"
 
-    private let tint = Color(hex: 0x4300B0)
+    private var tint: Color { Theme.Color.likedTint }
     private var artworkSize: CGFloat { min(230, UIScreen.main.bounds.width * 0.56) }
 
     enum LikedSort: String, CaseIterable, Identifiable {

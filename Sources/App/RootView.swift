@@ -8,23 +8,29 @@ struct RootView: View {
     @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var downloads: DownloadManager
     @EnvironmentObject private var connectivity: Connectivity
+    @EnvironmentObject private var themes: ThemeStore
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         ZStack {
             Theme.Color.black.ignoresSafeArea()
 
-            switch session.phase {
-            case .restoring:
-                LaunchView()
-                    .transition(.opacity)
-            case .signedOut:
-                LoginView()
-                    .transition(.opacity)
-            case .signedIn:
-                MainTabView()
-                    .transition(.opacity)
+            Group {
+                switch session.phase {
+                case .restoring:
+                    LaunchView()
+                        .transition(.opacity)
+                case .signedOut:
+                    LoginView()
+                        .transition(.opacity)
+                case .signedIn:
+                    MainTabView()
+                        .transition(.opacity)
+                }
             }
+            // Un tema nuovo ridisegna tutto da capo: i colori sono letti al
+            // momento del disegno. Sessione e riproduzione stanno sopra e restano.
+            .id(themes.revision)
         }
         .animation(.easeInOut(duration: 0.25), value: session.phase)
         .task { await session.restore() }

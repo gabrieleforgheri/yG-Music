@@ -876,7 +876,7 @@ struct SleepTimerSheet: View {
                     } label: {
                         Text("Disattiva il timer")
                             .font(.system(size: 17))
-                            .foregroundStyle(Color(hex: 0xF15E6C))
+                            .foregroundStyle(Theme.Color.error)
                             .padding(.horizontal, Theme.Metric.screenPadding)
                             .frame(height: 48)
                             .frame(maxWidth: .infinity, alignment: .leading)

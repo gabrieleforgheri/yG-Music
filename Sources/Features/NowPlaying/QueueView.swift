@@ -270,7 +270,7 @@ struct QueueView: View {
                 } label: {
                     Image(systemName: "minus.circle.fill")
                         .font(.system(size: 22))
-                        .foregroundStyle(Color(hex: 0xF15E6C))
+                        .foregroundStyle(Theme.Color.error)
                 }
                 .buttonStyle(.plain)
                 .transition(.scale.combined(with: .opacity))

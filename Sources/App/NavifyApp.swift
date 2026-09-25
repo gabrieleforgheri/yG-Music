@@ -9,6 +9,7 @@ struct NavifyApp: App {
     @StateObject private var downloads = DownloadManager()
     @StateObject private var navigator = Navigator()
     @StateObject private var connectivity = Connectivity()
+    @StateObject private var themes = ThemeStore.shared
 
     init() {
         AppAppearance.configureImageCache()
@@ -25,7 +26,8 @@ struct NavifyApp: App {
                 .environmentObject(downloads)
                 .environmentObject(navigator)
                 .environmentObject(connectivity)
-                .preferredColorScheme(.dark)
+                .environmentObject(themes)
+                .preferredColorScheme(Theme.scheme)
                 .tint(Theme.Color.accent)
         }
     }

@@ -1,87 +1,95 @@
 import SwiftUI
 
-/// Token di design ricavati misurando l'interfaccia Spotify su iPhone (larghezza 393pt).
-/// Nessun asset proprietario: solo valori numerici e colori ricostruiti.
+/// Token di design dell'interfaccia. Colori e misure vengono dal tema attivo
+/// (`ThemeSpec`), così un file JSON importato cambia la veste senza toccare le viste.
 enum Theme {
+
+    /// Tema attivo: vedi `ThemeSpec` e `ThemeStore`.
+    static var spec: ThemeSpec { ThemeStore.current }
+    static var layout: ThemeSpec.Layout { spec.layout }
+    static var scheme: ColorScheme { spec.scheme == .light ? .light : .dark }
 
     // MARK: - Colori
 
     enum Color {
         /// Sfondo base delle schermate.
-        static let base = SwiftUI.Color(hex: 0x121212)
+        static var base: SwiftUI.Color { spec.color(.base) }
         /// Sfondo del contenitore sotto la piega (liste, sezioni).
-        static let surface = SwiftUI.Color(hex: 0x181818)
+        static var surface: SwiftUI.Color { spec.color(.surface) }
         /// Card elevate / stati premuti.
-        static let surfaceHighlight = SwiftUI.Color(hex: 0x242424)
-        /// Chip e campi di ricerca sopra fondo scuro.
-        static let field = SwiftUI.Color(hex: 0x2A2A2A)
-        /// Nero pieno: usato solo dove serve davvero (ricerca a fuoco, testi).
-        static let black = SwiftUI.Color.black
-        /// Fondo della barra inferiore: lo stesso grigio delle pagine, così la
-        /// sfumatura sopra di essa non si stacca dal contenuto.
-        static let tabBar = base
+        static var surfaceHighlight: SwiftUI.Color { spec.color(.surfaceHighlight) }
+        /// Chip e campi di ricerca sopra il fondo.
+        static var field: SwiftUI.Color { spec.color(.field) }
+        /// Fondo più profondo: avvio, ricerca a fuoco.
+        static var black: SwiftUI.Color { spec.color(.black) }
         /// Fondo del contenuto della libreria: appena più scuro del piano
         /// che porta titolo e filtri, così lo stacco fra i due si vede.
-        static let libraryContent = SwiftUI.Color(hex: 0x0B0B0B)
-        /// Simbolo dentro i pulsanti chiari: quasi nero, non nero pieno.
-        static let onLight = SwiftUI.Color(hex: 0x121212)
+        static var libraryContent: SwiftUI.Color { spec.color(.libraryContent) }
+        /// Simbolo dentro i pulsanti chiari.
+        static var onLight: SwiftUI.Color { spec.color(.onLight) }
         /// Fondo delle tendine che salgono dal basso.
-        static let sheet = SwiftUI.Color(hex: 0x1F1F1F)
+        static var sheet: SwiftUI.Color { spec.color(.sheet) }
 
-        /// Verde brand: pulsante play, indicatori attivi.
-        static let accent = SwiftUI.Color(hex: 0x1DB954)
-        /// Verde più luminoso usato sui pulsanti pieni grandi.
-        static let accentBright = SwiftUI.Color(hex: 0x1ED760)
+        /// Colore d'accento: pulsante play, indicatori attivi.
+        static var accent: SwiftUI.Color { spec.color(.accent) }
+        /// Accento più luminoso usato sui pulsanti pieni grandi.
+        static var accentBright: SwiftUI.Color { spec.color(.accentBright) }
 
-        static let textPrimary = SwiftUI.Color.white
-        static let textSecondary = SwiftUI.Color(hex: 0xB3B3B3)
-        static let textTertiary = SwiftUI.Color(hex: 0x6A6A6A)
+        static var textPrimary: SwiftUI.Color { spec.color(.textPrimary) }
+        static var textSecondary: SwiftUI.Color { spec.color(.textSecondary) }
+        static var textTertiary: SwiftUI.Color { spec.color(.textTertiary) }
 
         /// Riempimento placeholder per copertine mancanti.
-        static let artworkPlaceholder = SwiftUI.Color(hex: 0x282828)
+        static var artworkPlaceholder: SwiftUI.Color { spec.color(.artworkPlaceholder) }
         /// Separatori sottili.
-        static let divider = SwiftUI.Color.white.opacity(0.08)
+        static var divider: SwiftUI.Color { spec.color(.divider) }
         /// Traccia della barra di avanzamento.
-        static let track = SwiftUI.Color.white.opacity(0.30)
+        static var track: SwiftUI.Color { spec.color(.track) }
+
+        /// Errori e azioni distruttive.
+        static var error: SwiftUI.Color { spec.color(.error) }
+        /// Tinta dei brani preferiti (intestazione e riquadro), dal lato scuro al chiaro.
+        static var likedTint: SwiftUI.Color { spec.color(.likedTint) }
+        static var likedTintLight: SwiftUI.Color { spec.color(.likedTintLight) }
     }
 
     // MARK: - Metriche
 
     enum Metric {
         /// Margine orizzontale standard delle schermate.
-        static let screenPadding: CGFloat = 16
+        static var screenPadding: CGFloat { spec.metric(.screenPadding) }
         /// Spaziatura verticale tra due sezioni ("shelf") della Home.
-        static let sectionSpacing: CGFloat = 24
+        static var sectionSpacing: CGFloat { spec.metric(.sectionSpacing) }
         /// Spaziatura tra card dentro una shelf orizzontale.
-        static let cardSpacing: CGFloat = 14
+        static var cardSpacing: CGFloat { spec.metric(.cardSpacing) }
 
         /// Lato della card quadrata nelle shelf orizzontali della Home.
-        static let shelfCard: CGFloat = 146
+        static var shelfCard: CGFloat { spec.metric(.shelfCard) }
         /// Lato della copertina nelle righe di lista (ricerca, tracce, libreria).
-        static let rowArtwork: CGFloat = 48
+        static var rowArtwork: CGFloat { spec.metric(.rowArtwork) }
         /// Spaziatura verticale di una riga brano.
-        static let rowVerticalPadding: CGFloat = 7
+        static var rowVerticalPadding: CGFloat { spec.metric(.rowVerticalPadding) }
         /// Lato della copertina nella griglia 2 colonne in cima alla Home.
-        static let quickPickArtwork: CGFloat = 52
+        static var quickPickArtwork: CGFloat { spec.metric(.quickPickArtwork) }
 
         /// Altezza della barra mini player.
-        static let miniPlayerHeight: CGFloat = 56
+        static var miniPlayerHeight: CGFloat { spec.metric(.miniPlayerHeight) }
         /// Rientro laterale della mini player rispetto ai bordi schermo.
-        static let miniPlayerInset: CGFloat = 8
+        static var miniPlayerInset: CGFloat { spec.metric(.miniPlayerInset) }
         /// Altezza della tab bar senza safe area.
-        static let tabBarHeight: CGFloat = 49
+        static var tabBarHeight: CGFloat { spec.metric(.tabBarHeight) }
 
         /// Raggio di curvatura delle copertine album.
-        static let artworkRadius: CGFloat = 4
+        static var artworkRadius: CGFloat { spec.metric(.artworkRadius) }
         /// Raggio delle card e dei contenitori.
-        static let cardRadius: CGFloat = 8
+        static var cardRadius: CGFloat { spec.metric(.cardRadius) }
         /// Raggio della mini player.
-        static let miniPlayerRadius: CGFloat = 6
+        static var miniPlayerRadius: CGFloat { spec.metric(.miniPlayerRadius) }
         /// Raggio degli angoli superiori delle tendine.
-        static let sheetRadius: CGFloat = 16
+        static var sheetRadius: CGFloat { spec.metric(.sheetRadius) }
 
         /// Diametro del pulsante play circolare nelle intestazioni album/playlist.
-        static let headerPlayButton: CGFloat = 52
+        static var headerPlayButton: CGFloat { spec.metric(.headerPlayButton) }
     }
 
     // MARK: - Animazioni

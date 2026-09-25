@@ -334,3 +334,7 @@
 "Subito dopo" = "Play next";
 "Tocca di nuovo la voce scelta per invertire l'ordine." = "Tap the selected option again to reverse the order.";
 "Apre la pagina da cui stai ascoltando" = "Opens the page you are listening from";
+"Colore non valido per \"%@\": %@" = "Invalid color for \"%@\": %@";
+"Valore non valido per \"%@\"." = "Invalid value for \"%@\".";
+"Il file è troppo grande per essere un tema." = "The file is too large to be a theme.";
+"Il file non è un tema valido." = "The file is not a valid theme.";

@@ -96,6 +96,11 @@ enum DebugAutoLogin {
         ProcessInfo.processInfo.environment["NAVIFY_FIND"] == "1"
     }
 
+    /// Tema incluso da usare all'avvio, senza cambiare quello scelto: `NAVIFY_THEME=<id>`.
+    static var theme: String? {
+        ProcessInfo.processInfo.environment["NAVIFY_THEME"]
+    }
+
     /// Apre subito la coda sopra la riproduzione.
     static var opensQueue: Bool {
         ProcessInfo.processInfo.environment["NAVIFY_QUEUE"] == "1"

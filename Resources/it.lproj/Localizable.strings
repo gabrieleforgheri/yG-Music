@@ -334,3 +334,7 @@
 "Subito dopo" = "Subito dopo";
 "Tocca di nuovo la voce scelta per invertire l'ordine." = "Tocca di nuovo la voce scelta per invertire l'ordine.";
 "Apre la pagina da cui stai ascoltando" = "Apre la pagina da cui stai ascoltando";
+"Colore non valido per \"%@\": %@" = "Colore non valido per \"%@\": %@";
+"Valore non valido per \"%@\"." = "Valore non valido per \"%@\".";
+"Il file è troppo grande per essere un tema." = "Il file è troppo grande per essere un tema.";
+"Il file non è un tema valido." = "Il file non è un tema valido.";

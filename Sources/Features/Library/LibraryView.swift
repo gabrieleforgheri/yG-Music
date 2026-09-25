@@ -510,7 +510,7 @@ struct LikedSongsTile: View {
     var body: some View {
         ZStack {
             LinearGradient(
-                colors: [Color(hex: 0x4300B0), Color(hex: 0x8E8EE5)],
+                colors: [Theme.Color.likedTint, Theme.Color.likedTintLight],
                 startPoint: .bottomLeading,
                 endPoint: .topTrailing
             )

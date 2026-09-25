@@ -109,7 +109,7 @@ struct SettingsView: View {
                         } label: {
                             Text("Rimuovi tutti i download")
                                 .font(Typography.rowTitle)
-                                .foregroundStyle(Color(hex: 0xF15E6C))
+                                .foregroundStyle(Theme.Color.error)
                                 .padding(.horizontal, Theme.Metric.screenPadding)
                                 .padding(.vertical, 12)
                                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -230,7 +230,7 @@ struct SettingsView: View {
         switch serverStatus {
         case .checking: return Theme.Color.textSecondary
         case .reachable: return Theme.Color.accent
-        case .unreachable: return Color(hex: 0xF15E6C)
+        case .unreachable: return Theme.Color.error
         }
     }
 
