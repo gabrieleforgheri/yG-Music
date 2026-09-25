@@ -196,6 +196,9 @@ struct HomeView: View {
 
     // MARK: Contenuto
 
+    /// Con il tema a griglia le sezioni mostrano quattro elementi in due colonne.
+    private var isGrid: Bool { Theme.layout.home == .grid }
+
     @ViewBuilder
     private var content: some View {
         if filter != .mixes {
@@ -204,7 +207,7 @@ struct HomeView: View {
 
         if filter != .music, !model.mixes.isEmpty {
             shelf(title: t("Fatti per te")) {
-                Shelf(items: model.mixes) { mix in
+                Shelf(items: model.mixes, asGrid: isGrid) { mix in
                     NavigationLink(value: Route.mix(mix)) {
                         MixCard(mix: mix)
                     }
@@ -232,7 +235,7 @@ struct HomeView: View {
 
             if !model.favouriteArtists.isEmpty {
                 shelf(title: t("I tuoi artisti preferiti")) {
-                    Shelf(items: model.favouriteArtists) { artist in
+                    Shelf(items: model.favouriteArtists, asGrid: isGrid) { artist in
                         NavigationLink(value: Route.artist(id: artist.id, name: artist.name)) {
                             ShelfCard(
                                 coverArt: artist.coverArt,
@@ -291,7 +294,7 @@ struct HomeView: View {
     @ViewBuilder
     private func albumShelf(_ title: String, albums: [Album], showAll: Route?) -> some View {
         shelf(title: title, showAll: showAll) {
-            Shelf(items: albums) { album in
+            Shelf(items: albums, asGrid: isGrid) { album in
                 NavigationLink(value: Route.album(id: album.id, title: album.name)) {
                     ShelfCard(
                         coverArt: album.coverArt,
@@ -355,10 +358,14 @@ struct MixCard: View {
 
     let mix: Mix
 
+    @Environment(\.shelfCardSize) private var containerSize
+
+    private var side: CGFloat { containerSize ?? Theme.Metric.shelfCard }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             ZStack(alignment: .bottom) {
-                Artwork(coverArt: mix.coverArt, size: Theme.Metric.shelfCard, cornerRadius: 4)
+                Artwork(coverArt: mix.coverArt, size: side, cornerRadius: Theme.Metric.artworkRadius)
 
                 Text(mix.title.uppercased())
                     .font(Typography.system(13, .heavy))
@@ -370,17 +377,17 @@ struct MixCard: View {
                     .frame(height: 34)
                     .background(Color(hex: mix.tintHex))
             }
-            .frame(width: Theme.Metric.shelfCard, height: Theme.Metric.shelfCard)
-            .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
+            .frame(width: side, height: side)
+            .clipShape(RoundedRectangle(cornerRadius: Theme.Metric.artworkRadius, style: .continuous))
             .shadow(color: .black.opacity(0.4), radius: 6, y: 3)
 
             Text(t(mix.subtitle))
                 .font(Typography.subtitle)
                 .foregroundStyle(Theme.Color.textSecondary)
                 .lineLimit(2)
-                .frame(width: Theme.Metric.shelfCard, alignment: .leading)
+                .frame(width: side, alignment: .leading)
         }
-        .frame(width: Theme.Metric.shelfCard)
+        .frame(width: side)
     }
 }
 
@@ -431,24 +438,38 @@ struct HomeSkeleton: View {
                         .frame(width: 180, height: 20)
                         .padding(.horizontal, Theme.Metric.screenPadding)
 
-                    // Le tre card sono più larghe dello schermo: senza scorrimento
-                    // orizzontale allargherebbero la pagina e la sposterebbero di lato.
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: Theme.Metric.cardSpacing) {
-                            ForEach(0..<3, id: \.self) { _ in
-                                VStack(alignment: .leading, spacing: 8) {
-                                    RoundedRectangle(cornerRadius: 4)
-                                        .fill(Theme.Color.textPrimary.opacity(0.08))
-                                        .frame(width: Theme.Metric.shelfCard, height: Theme.Metric.shelfCard)
-                                    RoundedRectangle(cornerRadius: 3)
-                                        .fill(Theme.Color.textPrimary.opacity(0.08))
-                                        .frame(width: 110, height: 12)
-                                }
+                    if Theme.layout.home == .grid {
+                        LazyVGrid(
+                            columns: [GridItem(.flexible(), spacing: Theme.Metric.cardSpacing), GridItem(.flexible())],
+                            spacing: 18
+                        ) {
+                            ForEach(0..<4, id: \.self) { _ in
+                                RoundedRectangle(cornerRadius: 4)
+                                    .fill(Theme.Color.textPrimary.opacity(0.08))
+                                    .aspectRatio(1, contentMode: .fit)
                             }
                         }
                         .padding(.horizontal, Theme.Metric.screenPadding)
+                    } else {
+                        // Le tre card sono più larghe dello schermo: senza scorrimento
+                        // orizzontale allargherebbero la pagina e la sposterebbero di lato.
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: Theme.Metric.cardSpacing) {
+                                ForEach(0..<3, id: \.self) { _ in
+                                    VStack(alignment: .leading, spacing: 8) {
+                                        RoundedRectangle(cornerRadius: 4)
+                                            .fill(Theme.Color.textPrimary.opacity(0.08))
+                                            .frame(width: Theme.Metric.shelfCard, height: Theme.Metric.shelfCard)
+                                        RoundedRectangle(cornerRadius: 3)
+                                            .fill(Theme.Color.textPrimary.opacity(0.08))
+                                            .frame(width: 110, height: 12)
+                                    }
+                                }
+                            }
+                            .padding(.horizontal, Theme.Metric.screenPadding)
+                        }
+                        .scrollDisabled(true)
                     }
-                    .scrollDisabled(true)
                 }
             }
         }

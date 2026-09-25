@@ -35,15 +35,20 @@ struct SongRow: View {
     /// Posizione nella lista, per le prove d'interfaccia.
     var index: Int? = nil
 
+    /// Il tema può togliere le copertine dalle liste: la riga diventa semplice.
+    private var shownStyle: Style {
+        style == .artwork && !Theme.layout.rowArtwork ? .plain : style
+    }
+
     var body: some View {
-        HStack(spacing: style == .plain ? 0 : 12) {
+        HStack(spacing: shownStyle == .plain ? 0 : 12) {
             leading
 
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
                     // Nelle liste senza copertina l'indicatore va davanti al titolo,
                     // come nell'originale.
-                    if isCurrent, player.isPlaying, style == .plain {
+                    if isCurrent, player.isPlaying, shownStyle == .plain {
                         PlayingIndicator()
                     }
                     Text(song.title)
@@ -110,7 +115,7 @@ struct SongRow: View {
     /// Le righe con la posizione stanno più strette: nella pagina artista
     /// altrimenti le copertine risultano troppo distanziate.
     private var verticalPadding: CGFloat {
-        switch style {
+        switch shownStyle {
         case .plain: return 7
         case .ranked: return 4
         case .artwork, .queue: return Theme.Metric.rowVerticalPadding
@@ -119,7 +124,7 @@ struct SongRow: View {
 
     @ViewBuilder
     private var leading: some View {
-        switch style {
+        switch shownStyle {
         case .plain:
             EmptyView()
         case .ranked(let position):
@@ -139,7 +144,7 @@ struct SongRow: View {
     /// Sotto il titolo: l'artista, e nelle liste miste anche l'album.
     private var secondaryLine: String {
         let artist = song.artist ?? ""
-        switch style {
+        switch shownStyle {
         case .plain, .queue:
             return artist
         case .ranked, .artwork:

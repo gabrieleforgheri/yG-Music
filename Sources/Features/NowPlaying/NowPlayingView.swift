@@ -191,10 +191,40 @@ struct NowPlayingView: View {
 
     // MARK: Sfondo
 
-    /// Sfumatura dalla tinta della copertina al nero. I punti di arresto tengono
-    /// il colore vivo per gran parte dello schermo, come nell'originale, invece
-    /// di spegnersi già a metà.
+    /// Fondo scelto dal tema: sfumatura della tinta, copertina sfocata o
+    /// il colore della pagina.
+    @ViewBuilder
     private var background: some View {
+        switch Theme.layout.playerBackground {
+        case .gradient:
+            gradientBackground
+        case .solid:
+            Theme.Color.base.ignoresSafeArea()
+        case .blur:
+            ZStack {
+                // Sotto la copertina, finché arriva, e ai bordi della sfocatura.
+                Self.deepened(tint, by: 0.45)
+                // In un overlay la copertina, più grande dello schermo, non
+                // allarga il contenitore e non sposta il lettore.
+                Color.clear.overlay {
+                    if let song {
+                        Artwork(coverArt: song.coverArt, size: fullHeight * 1.2, cornerRadius: 0)
+                            .blur(radius: 70)
+                            .opacity(0.9)
+                    }
+                }
+                .clipped()
+                // Velo scuro: il testo bianco deve restare leggibile anche su copertine chiare.
+                Color.black.opacity(0.38)
+            }
+            .ignoresSafeArea()
+            .animation(.easeInOut(duration: 0.5), value: song?.coverArt)
+        }
+    }
+
+    /// Sfumatura dalla tinta della copertina al nero. I punti di arresto tengono
+    /// il colore vivo per gran parte dello schermo invece di spegnersi già a metà.
+    private var gradientBackground: some View {
         LinearGradient(
             stops: [
                 .init(color: tint, location: 0),
@@ -381,7 +411,7 @@ struct NowPlayingView: View {
             Button { onDismiss() } label: {
                 Image(systemName: "chevron.down")
                     .font(Typography.system(17, .semibold))
-                    .foregroundStyle(Theme.Color.textPrimary)
+                    .foregroundStyle(Theme.Color.playerInk)
                     .frame(width: 40, height: 40)
                     .contentShape(Rectangle())
             }
@@ -395,7 +425,7 @@ struct NowPlayingView: View {
             } label: {
                 Text(player.context.title)
                     .font(Typography.system(14, .bold))
-                    .foregroundStyle(Theme.Color.textPrimary)
+                    .foregroundStyle(Theme.Color.playerInk)
                     .lineLimit(1)
             }
             .buttonStyle(.plain)
@@ -408,7 +438,7 @@ struct NowPlayingView: View {
             Button { sheet = .menu } label: {
                 Image(systemName: "ellipsis")
                     .font(Typography.system(17))
-                    .foregroundStyle(Theme.Color.textPrimary)
+                    .foregroundStyle(Theme.Color.playerInk)
                     .frame(width: 40, height: 40)
                     .contentShape(Rectangle())
             }
@@ -428,7 +458,7 @@ struct NowPlayingView: View {
                 } label: {
                     Text(song.title)
                         .font(Typography.system(22, .bold))
-                        .foregroundStyle(Theme.Color.textPrimary)
+                        .foregroundStyle(Theme.Color.playerInk)
                         .lineLimit(1)
                 }
                 .buttonStyle(.plain)
@@ -441,7 +471,7 @@ struct NowPlayingView: View {
                     } label: {
                         Text(artistName)
                             .font(Typography.system(15))
-                            .foregroundStyle(Theme.Color.textPrimary.opacity(0.72))
+                            .foregroundStyle(Theme.Color.playerInk.opacity(0.72))
                             .lineLimit(1)
                     }
                     .buttonStyle(.plain)
@@ -478,7 +508,7 @@ struct NowPlayingView: View {
                 Text("-" + Song.formatDuration(Int(max(0, player.duration - displayedElapsed))))
             }
             .font(Typography.system(11))
-            .foregroundStyle(Theme.Color.textPrimary.opacity(0.72))
+            .foregroundStyle(Theme.Color.playerInk.opacity(0.72))
             .monospacedDigit()
         }
     }
@@ -500,7 +530,7 @@ struct NowPlayingView: View {
                 ZStack {
                     Image(systemName: "shuffle")
                         .font(Typography.system(20))
-                        .foregroundStyle(player.shuffleEnabled ? Theme.Color.accent : Theme.Color.textPrimary)
+                        .foregroundStyle(player.shuffleEnabled ? Theme.Color.accent : Theme.Color.playerInk)
                     if player.shuffleEnabled {
                         Circle()
                             .fill(Theme.Color.accent)
@@ -518,7 +548,7 @@ struct NowPlayingView: View {
             Button { player.previous() } label: {
                 Image(systemName: "backward.end.fill")
                     .font(Typography.system(26))
-                    .foregroundStyle(Theme.Color.textPrimary)
+                    .foregroundStyle(Theme.Color.playerInk)
                     .frame(width: 50, height: 50)
             }
             .buttonStyle(PressableButtonStyle())
@@ -528,12 +558,12 @@ struct NowPlayingView: View {
 
             Button { player.togglePlayPause() } label: {
                 ZStack {
-                    Circle().fill(Theme.Color.textPrimary)
+                    Circle().fill(Theme.Color.playerInk)
                     // Il simbolo cambia appena si tocca, senza rotellina:
                     // l'attesa di rete non deve farsi sentire.
                     Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
                         .font(Typography.system(26))
-                        .foregroundStyle(Theme.Color.onLight)
+                        .foregroundStyle(Theme.Color.playerOnInk)
                         .offset(x: player.isPlaying ? 0 : 2)
                 }
                 .frame(width: 62, height: 62)
@@ -546,7 +576,7 @@ struct NowPlayingView: View {
             Button { player.next() } label: {
                 Image(systemName: "forward.end.fill")
                     .font(Typography.system(26))
-                    .foregroundStyle(player.canSkipForward ? Theme.Color.textPrimary : Theme.Color.textPrimary.opacity(0.4))
+                    .foregroundStyle(player.canSkipForward ? Theme.Color.playerInk : Theme.Color.playerInk.opacity(0.4))
                     .frame(width: 50, height: 50)
             }
             .buttonStyle(PressableButtonStyle())
@@ -559,7 +589,7 @@ struct NowPlayingView: View {
                 ZStack {
                     Image(systemName: "timer")
                         .font(Typography.system(20))
-                        .foregroundStyle(player.sleepTimer == nil ? Theme.Color.textPrimary : Theme.Color.accent)
+                        .foregroundStyle(player.sleepTimer == nil ? Theme.Color.playerInk : Theme.Color.accent)
                     if player.sleepTimer != nil {
                         Circle()
                             .fill(Theme.Color.accent)
@@ -576,14 +606,14 @@ struct NowPlayingView: View {
 
     private var bottomBar: some View {
         HStack {
-            AirPlayRouteButton(tint: UIColor(Theme.Color.textPrimary), identifier: "player.route", showsDeviceName: true)
+            AirPlayRouteButton(tint: UIColor(Theme.Color.playerInk), identifier: "player.route", showsDeviceName: true)
 
             Spacer()
 
             Button { sheet = .queue } label: {
                 Image(systemName: "list.bullet")
                     .font(Typography.system(17))
-                    .foregroundStyle(Theme.Color.textPrimary)
+                    .foregroundStyle(Theme.Color.playerInk)
                     .frame(width: 44, height: 44)
             }
             .buttonStyle(PressableButtonStyle())
@@ -601,11 +631,11 @@ struct NowPlayingView: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(song.title)
                     .font(Typography.system(17, .bold))
-                    .foregroundStyle(Theme.Color.textPrimary)
+                    .foregroundStyle(Theme.Color.playerInk)
                     .lineLimit(1)
                 Text(song.artist ?? "")
                     .font(Typography.system(14))
-                    .foregroundStyle(Theme.Color.textPrimary.opacity(0.7))
+                    .foregroundStyle(Theme.Color.playerInk.opacity(0.7))
                     .lineLimit(1)
             }
 
@@ -623,7 +653,7 @@ struct NowPlayingView: View {
             } label: {
                 Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
                     .font(Typography.system(24))
-                    .foregroundStyle(Theme.Color.textPrimary)
+                    .foregroundStyle(Theme.Color.playerInk)
             }
             .buttonStyle(PressableButtonStyle())
             .accessibilityLabel(player.isPlaying ? "Metti in pausa" : "Riproduci")
@@ -773,15 +803,15 @@ struct ScrubBar: View {
 
             ZStack(alignment: .leading) {
                 Capsule()
-                    .fill(Color.white.opacity(0.32))
+                    .fill(Theme.Color.playerInk.opacity(0.32))
                     .frame(height: height)
 
                 Capsule()
-                    .fill(Theme.Color.textPrimary)
+                    .fill(Theme.Color.playerInk)
                     .frame(width: max(0, min(width, width * value)), height: height)
 
                 Circle()
-                    .fill(Theme.Color.textPrimary)
+                    .fill(Theme.Color.playerInk)
                     .frame(width: 12, height: 12)
                     .offset(x: max(0, min(width - 12, width * value - 6)))
                     .opacity(isDragging ? 1 : 0)

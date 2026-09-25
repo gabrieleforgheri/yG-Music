@@ -9,20 +9,25 @@ struct ShelfCard: View {
     var remoteURL: URL? = nil
     /// Quando è un artista, la foto viene risolta dalla cache dedicata.
     var artistId: String? = nil
-    var size: CGFloat = Theme.Metric.shelfCard
+    /// Lato della card; se manca lo decide il contenitore, altrimenti il tema.
+    var size: CGFloat? = nil
     var isCircular: Bool = false
     var placeholderSymbol: String = "music.note"
+
+    @Environment(\.shelfCardSize) private var containerSize
+
+    private var side: CGFloat { size ?? containerSize ?? Theme.Metric.shelfCard }
 
     var body: some View {
         VStack(alignment: isCircular ? .center : .leading, spacing: 8) {
             Group {
                 if let artistId {
-                    ArtistAvatar(artistId: artistId, size: size)
+                    ArtistAvatar(artistId: artistId, size: side)
                 } else {
                     Artwork(
                         coverArt: coverArt,
                         remoteURL: remoteURL,
-                        size: size,
+                        size: side,
                         cornerRadius: Theme.Metric.artworkRadius,
                         isCircular: isCircular,
                         placeholderSymbol: placeholderSymbol
@@ -45,9 +50,21 @@ struct ShelfCard: View {
                         .lineLimit(1)
                 }
             }
-            .frame(width: size, alignment: isCircular ? .center : .leading)
+            .frame(width: side, alignment: isCircular ? .center : .leading)
         }
-        .frame(width: size)
+        .frame(width: side)
+    }
+}
+
+private struct ShelfCardSizeKey: EnvironmentKey {
+    static let defaultValue: CGFloat? = nil
+}
+
+extension EnvironmentValues {
+    /// Lato delle card deciso dal contenitore, come la griglia della Home.
+    var shelfCardSize: CGFloat? {
+        get { self[ShelfCardSizeKey.self] }
+        set { self[ShelfCardSizeKey.self] = newValue }
     }
 }
 
@@ -88,9 +105,37 @@ struct Shelf<Item: Identifiable, Content: View>: View {
 
     let items: [Item]
     var spacing: CGFloat = Theme.Metric.cardSpacing
+    /// Griglia di due colonne con i primi quattro elementi, al posto della fila che scorre.
+    var asGrid: Bool = false
     @ViewBuilder var content: (Item) -> Content
 
+    /// Lato di una card nella griglia: due colonne fra i margini della pagina.
+    static var gridCardSide: CGFloat {
+        (UIScreen.main.bounds.width - Theme.Metric.screenPadding * 2 - Theme.Metric.cardSpacing) / 2
+    }
+
     var body: some View {
+        if asGrid {
+            LazyVGrid(
+                columns: [
+                    GridItem(.fixed(Self.gridCardSide), spacing: spacing, alignment: .top),
+                    GridItem(.fixed(Self.gridCardSide), alignment: .top)
+                ],
+                alignment: .leading,
+                spacing: 18
+            ) {
+                ForEach(items.prefix(4)) { item in
+                    content(item)
+                }
+            }
+            .padding(.horizontal, Theme.Metric.screenPadding)
+            .environment(\.shelfCardSize, Self.gridCardSide)
+        } else {
+            row
+        }
+    }
+
+    private var row: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             LazyHStack(alignment: .top, spacing: spacing) {
                 ForEach(items) { item in

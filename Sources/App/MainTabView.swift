@@ -92,26 +92,29 @@ struct MainTabView: View {
             }
 
             // La sfumatura è un livello a sé, ancorato in basso: sopra è trasparente
-            // e sotto è nera piena, così le icone restano leggibili su qualsiasi copertina.
-            VStack(spacing: 0) {
-                Spacer(minLength: 0)
-                // Sopra è trasparente, sotto il mini player diventa piena e chiude
-                // sullo stesso colore del fondo pagina.
-                LinearGradient(
-                    stops: [
-                        .init(color: Theme.Color.base.opacity(0), location: 0),
-                        .init(color: Theme.Color.base.opacity(0.92), location: 0.32),
-                        .init(color: Theme.Color.base, location: 0.5),
-                        .init(color: Theme.Color.base, location: 1)
-                    ],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
-                .frame(height: player.hasActiveTrack ? 210 : 130)
+            // e sotto è piena, così le icone restano leggibili su qualsiasi copertina.
+            // La barra sospesa ha un fondo suo e lascia vedere il contenuto.
+            if Theme.layout.tabBar == .classic {
+                VStack(spacing: 0) {
+                    Spacer(minLength: 0)
+                    // Sopra è trasparente, sotto il mini player diventa piena e chiude
+                    // sullo stesso colore del fondo pagina.
+                    LinearGradient(
+                        stops: [
+                            .init(color: Theme.Color.base.opacity(0), location: 0),
+                            .init(color: Theme.Color.base.opacity(0.92), location: 0.32),
+                            .init(color: Theme.Color.base, location: 0.5),
+                            .init(color: Theme.Color.base, location: 1)
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                    .frame(height: player.hasActiveTrack ? 210 : 130)
+                }
+                .ignoresSafeArea(edges: .bottom)
+                .ignoresSafeArea(.keyboard, edges: .bottom)
+                .allowsHitTesting(false)
             }
-            .ignoresSafeArea(edges: .bottom)
-            .ignoresSafeArea(.keyboard, edges: .bottom)
-            .allowsHitTesting(false)
 
             // La velatura della scheda Crea sta sotto la barra inferiore, che
             // resta leggibile e utilizzabile come nell'originale.
@@ -123,7 +126,7 @@ struct MainTabView: View {
                         onTap: { isNowPlayingPresented = true },
                         onSavedTapped: { savedInTarget = $0 }
                     )
-                        .padding(.horizontal, Theme.Metric.miniPlayerInset)
+                        .padding(.horizontal, Theme.layout.tabBar == .floating ? 16 : Theme.Metric.miniPlayerInset)
                         .padding(.bottom, 6)
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
@@ -328,9 +331,11 @@ struct NavifyTabBar: View {
                             Image(systemName: tab == selected ? tab.iconFilled : tab.iconOutline)
                                 .font(Typography.system(22, tab == selected && !tab.isAction ? .semibold : .regular))
                                 .frame(height: 24)
-                            Text(t(tab.title))
-                                .font(Typography.tabLabel)
-                                .lineLimit(1)
+                            if Theme.layout.tabLabels {
+                                Text(t(tab.title))
+                                    .font(Typography.tabLabel)
+                                    .lineLimit(1)
+                            }
                         }
                     }
                     .foregroundStyle(tab == selected && !tab.isAction ? Theme.Color.textPrimary : Theme.Color.textSecondary)
@@ -344,7 +349,29 @@ struct NavifyTabBar: View {
         }
         .frame(height: Theme.Metric.tabBarHeight)
         .padding(.top, 6)
+        .modifier(FloatingTabBar(isOn: Theme.layout.tabBar == .floating))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("tabbar")
+    }
+}
+
+/// Variante sospesa della barra inferiore: una capsula staccata dai bordi.
+private struct FloatingTabBar: ViewModifier {
+    var isOn: Bool
+
+    func body(content: Content) -> some View {
+        if isOn {
+            content
+                .padding(.bottom, 6)
+                .background(
+                    Capsule()
+                        .fill(Theme.Color.surfaceHighlight)
+                        .shadow(color: .black.opacity(0.25), radius: 12, y: 4)
+                )
+                .padding(.horizontal, 16)
+                .padding(.bottom, 4)
+        } else {
+            content
+        }
     }
 }

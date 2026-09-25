@@ -48,6 +48,16 @@ enum Theme {
         /// Traccia della barra di avanzamento.
         static var track: SwiftUI.Color { spec.color(.track) }
 
+        /// Testo e simboli del lettore: bianchi sopra la tinta della copertina,
+        /// quelli del tema quando il lettore ha il fondo della pagina.
+        static var playerInk: SwiftUI.Color {
+            layout.playerBackground == .solid ? textPrimary : .white
+        }
+        /// Simbolo dentro il pulsante pieno del lettore, che ha il colore di `playerInk`.
+        static var playerOnInk: SwiftUI.Color {
+            layout.playerBackground == .solid ? base : onLight
+        }
+
         /// Errori e azioni distruttive.
         static var error: SwiftUI.Color { spec.color(.error) }
         /// Tinta dei brani preferiti (intestazione e riquadro), dal lato scuro al chiaro.

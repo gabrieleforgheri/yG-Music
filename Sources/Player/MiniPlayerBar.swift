@@ -19,6 +19,12 @@ struct MiniPlayerBar: View {
 
     private var song: Song? { player.currentSong }
 
+    /// Con la barra sospesa anche il mini player diventa una capsula.
+    private var isCapsule: Bool { Theme.layout.tabBar == .floating }
+    private var radius: CGFloat {
+        isCapsule ? Theme.Metric.miniPlayerHeight / 2 : Theme.Metric.miniPlayerRadius
+    }
+
     var body: some View {
         Group {
             if let song {
@@ -30,24 +36,24 @@ struct MiniPlayerBar: View {
 
     private func content(for song: Song) -> some View {
         HStack(spacing: 10) {
-            Artwork(coverArt: song.coverArt, size: 40, cornerRadius: 4)
+            Artwork(coverArt: song.coverArt, size: 40, cornerRadius: isCapsule ? 20 : 4)
 
             VStack(alignment: .leading, spacing: 0) {
                 Text(song.title)
                     .font(Typography.system(14, .semibold))
-                    .foregroundStyle(Theme.Color.textPrimary)
+                    .foregroundStyle(Color.white)
                     .lineLimit(1)
                 if let artist = song.artist, !artist.isEmpty {
                     Text(artist)
                         .font(Typography.system(12))
-                        .foregroundStyle(Theme.Color.textPrimary.opacity(0.7))
+                        .foregroundStyle(Color.white.opacity(0.7))
                         .lineLimit(1)
                 }
             }
 
             Spacer(minLength: 8)
 
-            AirPlayRouteButton(tint: UIColor(Theme.Color.textPrimary), size: 16, identifier: "mini.route")
+            AirPlayRouteButton(tint: UIColor(Color.white), size: 16, identifier: "mini.route")
                 .frame(width: 30, height: 30)
 
             SaveToggleButton(
@@ -62,17 +68,17 @@ struct MiniPlayerBar: View {
             } label: {
                 Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
                     .font(Typography.system(21))
-                    .foregroundStyle(Theme.Color.textPrimary)
+                    .foregroundStyle(Color.white)
                     .frame(width: 30, height: 30)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel(player.isPlaying ? "Metti in pausa" : "Riproduci")
         }
-        .padding(.horizontal, 8)
+        .padding(.horizontal, isCapsule ? 10 : 8)
         .frame(height: Theme.Metric.miniPlayerHeight)
         .background(
-            RoundedRectangle(cornerRadius: Theme.Metric.miniPlayerRadius, style: .continuous)
+            RoundedRectangle(cornerRadius: radius, style: .continuous)
                 .fill(tint)
         )
         // Il filo di avanzamento sta sul bordo inferiore e attraversa tutta la barra.
@@ -91,7 +97,7 @@ struct MiniPlayerBar: View {
             }
             .allowsHitTesting(false)
         }
-        .clipShape(RoundedRectangle(cornerRadius: Theme.Metric.miniPlayerRadius, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
         .contentShape(Rectangle())
         .onTapGesture(perform: onTap)
         .offset(y: dragOffset)
@@ -113,7 +119,7 @@ struct MiniPlayerBar: View {
     }
 
     /// La barra si tinge del colore della copertina, scurito perché il testo
-    /// bianco resti leggibile.
+    /// bianco resti leggibile con qualsiasi tema.
     private func refreshTint(for song: Song) async {
         guard let client = session.client else { return }
         var resolved = DominantColorCache.shared.cached(for: song.coverArt)

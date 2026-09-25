@@ -102,10 +102,14 @@ struct Artwork: View {
         return nil
     }
 
+    /// Le foto degli artisti seguono la forma scelta dal tema.
     private var shape: AnyShape {
-        isCircular
+        guard isCircular else {
+            return AnyShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+        }
+        return Theme.layout.artistShape == .circle
             ? AnyShape(Circle())
-            : AnyShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+            : AnyShape(RoundedRectangle(cornerRadius: size * 0.16, style: .continuous))
     }
 
     private var placeholder: some View {
