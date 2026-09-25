@@ -67,7 +67,7 @@ struct HomeView: View {
 
     // MARK: Sfondo
 
-    /// Fondo uniforme: la velatura verde in cima non c'è più nell'originale.
+    /// Fondo uniforme, senza velature in cima.
     private var background: some View {
         Theme.Color.base.ignoresSafeArea()
     }

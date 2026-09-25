@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Segno di salvataggio di un brano: più cerchiato quando non è salvato,
-/// spunta verde piena quando lo è.
+/// spunta piena d'accento quando lo è.
 ///
 /// Il passaggio fra i due simboli è animato e accompagnato dal ritorno tattile,
 /// come ogni aggiunta alla libreria nell'originale.

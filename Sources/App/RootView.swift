@@ -68,7 +68,7 @@ struct RootView: View {
     }
 }
 
-/// Schermata di avvio: logo centrato su fondo nero, come all'apertura di Spotify.
+/// Schermata di avvio: logo centrato sul fondo più scuro del tema.
 struct LaunchView: View {
     var body: some View {
         ZStack {

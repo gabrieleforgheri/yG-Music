@@ -406,7 +406,7 @@ private struct QueueActionButton: View {
 /// Scorrimento laterale di una riga della coda.
 ///
 /// La riga scivola di lato e scopre, dietro di sé, un pannello colorato con
-/// l'icona dell'azione: rosso con il cestino a sinistra, verde con "subito
+/// l'icona dell'azione: rosso con il cestino a sinistra, d'accento con "subito
 /// dopo" a destra. Il pannello sta sotto la riga e viene rivelato dal suo
 /// movimento, come nelle liste di sistema: la versione precedente lo
 /// disegnava sopra al testo, che restava visibile attraverso il colore.

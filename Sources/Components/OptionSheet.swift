@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Foglio di scelta dal basso, con l'opzione attiva in verde e la spunta.
+/// Foglio di scelta dal basso, con l'opzione attiva nel colore d'accento e la spunta.
 /// Nell'originale ogni scelta arriva così, mai come finestra al centro dello schermo.
 struct OptionSheet<Option: Identifiable & Equatable>: View {
 

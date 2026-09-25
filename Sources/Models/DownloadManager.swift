@@ -367,7 +367,7 @@ final class DownloadManager: ObservableObject {
 }
 
 /// Pulsante di scaricamento con i tre stati dell'originale:
-/// freccia vuota, anello di avanzamento, freccia verde piena.
+/// freccia vuota, anello di avanzamento, freccia piena d'accento.
 struct DownloadButton: View {
 
     let state: DownloadState

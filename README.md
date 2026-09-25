@@ -1,15 +1,60 @@
 # Navify
 
-Client Navidrome per iPhone con l'interfaccia e i gesti di Spotify.
-
-L'unica differenza voluta rispetto all'originale è l'accesso: al posto
-dell'account Spotify si inseriscono indirizzo del server, utente e password
-Navidrome. Tutto il resto — struttura delle pagine, posizione dei comandi,
-animazioni, colori, tipografia — segue l'app di riferimento.
+Client Navidrome per iPhone, con gesti curati e una veste grafica che si
+cambia con un file JSON (vedi [Temi](#temi)). Si accede con indirizzo del
+server, utente e password Navidrome.
 
 Nessun asset proprietario è incluso: icone da SF Symbols, tipografia
-[Figtree](https://github.com/erikdkennedy/figtree) (licenza SIL OFL, in
-`Resources/Fonts`), simbolo dell'app disegnato per il progetto.
+[Plus Jakarta Sans](https://github.com/tokotype/PlusJakartaSans) (licenza SIL
+OFL, in `Resources/Fonts`), simbolo dell'app disegnato per il progetto.
+
+## Temi
+
+Colori, carattere, misure e alcune varianti di impaginazione vengono dal tema
+attivo, scelto in Impostazioni → Aspetto. Inclusi: **Navify** (predefinito,
+scuro con accento ambra), **Navify Chiaro** e **Notte**
+(`Resources/Themes/theme-<id>.json`). "Importa tema…" legge un file JSON
+dall'app File; "Esporta tema attuale" produce il file completo, da usare come
+modello.
+
+Ogni chiave è facoltativa: quelle mancanti prendono il valore predefinito,
+quelle sconosciute sono ignorate, un valore sbagliato fa rifiutare il file con
+un messaggio che nomina la chiave.
+
+```json
+{
+  "name": "Il mio tema",
+  "scheme": "dark",
+  "font": "jakarta",
+  "colors": { "accent": "#F5A524", "base": "#0F1115" },
+  "metrics": { "artworkRadius": 6, "cardRadius": 10 },
+  "layout": {
+    "tabBar": "classic",
+    "tabLabels": true,
+    "playerBackground": "gradient",
+    "home": "shelves",
+    "rowArtwork": true,
+    "artistShape": "circle"
+  }
+}
+```
+
+| Chiave | Valori |
+| --- | --- |
+| `scheme` | `dark`, `light` |
+| `font` | `jakarta` (incluso), `system`, `rounded`, `serif`, `mono` |
+| `colors.*` | `#RRGGBB` o `#RRGGBBAA`; i nomi sono quelli di `Theme.Color` (`base`, `surface`, `accent`, `textPrimary`, …) |
+| `metrics.*` | punti; i raggi fra 0 e 40, le altre misure fra metà e una volta e mezza il predefinito |
+| `layout.tabBar` | `classic` (barra a tutta larghezza), `floating` (capsula sospesa) |
+| `layout.tabLabels` | `true`, `false` |
+| `layout.playerBackground` | `gradient` (tinta della copertina), `blur` (copertina sfocata), `solid` (fondo della pagina) |
+| `layout.home` | `shelves` (file che scorrono), `grid` (due colonne) |
+| `layout.rowArtwork` | `true`, `false` (righe dei brani senza copertina) |
+| `layout.artistShape` | `circle`, `rounded` |
+
+Il codice è in `Sources/DesignSystem/ThemeSpec.swift`; `Theme.Color` e
+`Theme.Metric` leggono dal tema attivo, quindi le viste non sanno da dove
+arrivano i valori.
 
 ## Lingue
 
@@ -82,13 +127,13 @@ alzano solo la build.
 ```
 Sources/
   App/           avvio, sessione, struttura a schede, navigazione
-  DesignSystem/  colori, metriche, tipografia
+  DesignSystem/  temi, colori, metriche, tipografia
   Networking/    client Subsonic, credenziali nel portachiavi, qualità audio
   Models/        libreria, mix generati in locale, download offline
   Player/        motore audio, coda, mini player
   Components/    copertine, righe, card, menu contestuali
   Features/      una cartella per sezione dell'app
-Resources/       Info.plist, catalogo asset, font
+Resources/       Info.plist, privacy manifest, catalogo asset, font, temi inclusi
 Scripts/         build_ipa.sh
 ```
 
@@ -147,6 +192,7 @@ dall'ambiente di lancio, e aprire direttamente una pagina:
 | `NAVIFY_QUEUE` | `1` per aprire subito la coda |
 | `NAVIFY_UI` | `menu`, `create`, `search` |
 | `NAVIFY_DOWNLOAD` | `<idAlbum>` da scaricare all'avvio, per provare la modalità non in linea |
+| `NAVIFY_THEME` | `<id>` di un tema incluso, o percorso di un file `.json` del Mac, senza cambiare quello scelto |
 
 Questi agganci sono racchiusi in `#if DEBUG` e non finiscono nella build
 Release: verificabile con `strings` sul binario impacchettato.

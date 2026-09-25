@@ -195,7 +195,7 @@ struct AlbumView: View {
                 } else if allTracks.contains(where: { $0.id == player.currentSong?.id }) {
                     player.resume()
                 } else if player.shuffleEnabled {
-                    // Con la riproduzione casuale accesa il pulsante verde parte
+                    // Con la riproduzione casuale accesa il pulsante play parte
                     // mescolato: prima ignorava l'interruttore e partiva in ordine.
                     player.playShuffled(songs: allTracks, context: context)
                 } else {

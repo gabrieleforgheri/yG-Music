@@ -1,6 +1,6 @@
 import Foundation
 
-/// Qualità di streaming, esposta nelle impostazioni come su Spotify.
+/// Qualità di streaming, scelta nelle impostazioni.
 /// `lossless` chiede il file originale senza transcodifica.
 enum AudioQuality: String, CaseIterable, Codable, Identifiable {
     case low

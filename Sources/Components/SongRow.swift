@@ -23,7 +23,7 @@ struct SongRow: View {
 
     let song: Song
     var style: Style = .artwork
-    /// Vero quando la riga è il brano in riproduzione: titolo verde e indicatore.
+    /// Vero quando la riga è il brano in riproduzione: titolo d'accento e indicatore.
     var isCurrent: Bool = false
     var showsMenu: Bool = true
     /// Mostra il segno di salvataggio a destra, come nelle liste di un album.
@@ -58,7 +58,7 @@ struct SongRow: View {
                 }
 
                 HStack(spacing: 5) {
-                    // Piccoli segni verdi: brano scaricato e brano fra i preferiti,
+                    // Piccoli segni d'accento: brano scaricato e brano fra i preferiti,
                     // così si riconoscono a colpo d'occhio dentro una lista.
                     if downloads.isDownloaded(song) {
                         Image(systemName: "arrow.down.circle.fill")

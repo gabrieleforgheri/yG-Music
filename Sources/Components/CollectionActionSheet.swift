@@ -17,8 +17,8 @@ enum CollectionTarget: Identifiable, Equatable {
 
 /// Menu che compare tenendo premuta una copertina in Home o in libreria.
 ///
-/// Le voci sono quelle che il server può davvero eseguire: mancano condivisione,
-/// Jam e cartelle, che richiedono l'infrastruttura di Spotify.
+/// Le voci sono quelle che il server può davvero eseguire: niente condivisione,
+/// ascolto di gruppo o cartelle, che un server Subsonic non offre.
 struct CollectionActionSheet: View {
 
     @EnvironmentObject private var session: AppSession

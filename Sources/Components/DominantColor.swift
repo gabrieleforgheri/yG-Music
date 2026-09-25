@@ -2,9 +2,8 @@ import SwiftUI
 import UIKit
 
 /// Ricava dalla copertina il colore che tinge l'intestazione di album, playlist e artisti.
-/// Spotify sfuma dall'alto un colore estratto dall'immagine: qui si prende la media
-/// dei pixel della metà superiore, poi la si porta a saturazione e luminosità utilizzabili
-/// su fondo scuro con testo bianco.
+/// Si prende la media dei pixel della metà superiore, poi la si porta a saturazione
+/// e luminosità utilizzabili su fondo scuro con testo bianco.
 @MainActor
 final class DominantColorCache: ObservableObject {
 

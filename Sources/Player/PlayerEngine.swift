@@ -3,7 +3,7 @@ import Combine
 import MediaPlayer
 import SwiftUI
 
-/// Modalità di ripetizione, nello stesso ordine in cui ruota il pulsante di Spotify.
+/// Modalità di ripetizione, nell'ordine in cui ruota il pulsante.
 enum RepeatMode: Int, CaseIterable {
     case off, all, one
 
@@ -293,7 +293,7 @@ final class PlayerEngine: ObservableObject {
 
     // MARK: - Modifica della coda
 
-    /// Inserisce subito dopo il brano corrente ("Aggiungi alla coda" di Spotify mette in fondo,
+    /// Inserisce subito dopo il brano corrente ("Aggiungi alla coda" mette in fondo,
     /// "Riproduci dopo" subito dopo).
     /// "Riproduci dopo": in testa alla coda manuale.
     func playNext(_ songs: [Song]) {
@@ -376,7 +376,7 @@ final class PlayerEngine: ObservableObject {
             currentIndex = wrap ? queue.count - 1 : 0
         } else if target >= queue.count {
             guard wrap else {
-                // Fine della coda: si ferma sull'ultimo brano, come Spotify.
+                // Fine della coda: si ferma sull'ultimo brano.
                 pause()
                 seek(to: 0)
                 return

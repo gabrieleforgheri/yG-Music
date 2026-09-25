@@ -148,7 +148,7 @@ struct Shelf<Item: Identifiable, Content: View>: View {
     }
 }
 
-/// Pulsante circolare verde grande delle intestazioni album, playlist e artista.
+/// Pulsante circolare grande d'accento delle intestazioni album, playlist e artista.
 struct PrimaryPlayButton: View {
 
     var isPlaying: Bool
@@ -194,7 +194,7 @@ struct IconButton: View {
     }
 }
 
-/// Rimpicciolimento alla pressione, come tutti i controlli di Spotify.
+/// Rimpicciolimento alla pressione, comune a tutti i controlli.
 struct PressableButtonStyle: ButtonStyle {
     var scale: CGFloat = 0.92
 
@@ -234,7 +234,7 @@ struct PillButton: View {
     }
 }
 
-/// Chip dei filtri in cima alla libreria: pieno verde quando selezionato.
+/// Chip dei filtri in cima alla libreria: pieno d'accento quando selezionato.
 struct FilterChip: View {
 
     let title: String

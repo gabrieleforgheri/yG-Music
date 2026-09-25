@@ -2,10 +2,8 @@ import SwiftUI
 
 /// Accesso al server Navidrome.
 ///
-/// È l'unica schermata che si discosta dall'originale: al posto dell'account
-/// servono indirizzo del server, utente e password. L'impianto resta però
-/// quello del login di Spotify: logo in alto, titolo grande, campi con
-/// etichetta sopra e un unico pulsante verde pieno.
+/// Servono indirizzo del server, utente e password. Logo in alto, titolo
+/// grande, campi con etichetta sopra e un unico pulsante pieno d'accento.
 struct LoginView: View {
 
     @EnvironmentObject private var session: AppSession

@@ -326,7 +326,7 @@ struct PlaylistView: View {
                 if isPlayingThisPlaylist {
                     player.pause()
                 } else if player.shuffleEnabled {
-                    // Con la riproduzione casuale accesa il pulsante verde parte
+                    // Con la riproduzione casuale accesa il pulsante play parte
                     // mescolato, invece di ignorare l'interruttore.
                     player.playShuffled(songs: tracks, context: context)
                 } else {

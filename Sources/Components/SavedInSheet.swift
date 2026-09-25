@@ -133,7 +133,7 @@ struct SavedInSheet: View {
         .buttonStyle(.plain)
     }
 
-    /// Spunta verde se il brano è dentro, più cerchiato se va aggiunto.
+    /// Spunta d'accento se il brano è dentro, più cerchiato se va aggiunto.
     private func mark(isOn: Bool) -> some View {
         Image(systemName: isOn ? "checkmark.circle.fill" : "plus.circle")
             .font(Typography.system(22))

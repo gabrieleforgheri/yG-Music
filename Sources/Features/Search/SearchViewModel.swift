@@ -33,7 +33,7 @@ final class SearchViewModel: ObservableObject {
         !artists.isEmpty || !albums.isEmpty || !songs.isEmpty || !playlists.isEmpty
     }
 
-    /// Il risultato migliore mostrato nel riquadro grande in cima, come su Spotify.
+    /// Il risultato migliore, mostrato nel riquadro grande in cima.
     var topResult: SearchTopResult? {
         let normalized = query.trimmingCharacters(in: .whitespaces).lowercased()
         guard !normalized.isEmpty else { return nil }
