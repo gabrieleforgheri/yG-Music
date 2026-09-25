@@ -41,7 +41,7 @@ struct LoginView: View {
                         .padding(.bottom, 28)
 
                     Text("Accedi al tuo server")
-                        .font(.system(size: 28, weight: .bold))
+                        .font(Typography.system(28, .bold))
                         .foregroundStyle(Theme.Color.textPrimary)
                         .multilineTextAlignment(.center)
                         .padding(.bottom, 32)
@@ -80,7 +80,7 @@ struct LoginView: View {
                                     isPasswordVisible.toggle()
                                 } label: {
                                     Image(systemName: isPasswordVisible ? "eye.slash" : "eye")
-                                        .font(.system(size: 16))
+                                        .font(Typography.system(16))
                                         .foregroundStyle(Theme.Color.textSecondary)
                                 }
                                 .accessibilityLabel(isPasswordVisible ? "Nascondi password" : "Mostra password")
@@ -94,7 +94,7 @@ struct LoginView: View {
                     if let errorMessage {
                         HStack(alignment: .top, spacing: 8) {
                             Image(systemName: "exclamationmark.circle.fill")
-                                .font(.system(size: 14))
+                                .font(Typography.system(14))
                             Text(errorMessage)
                                 .font(Typography.subtitle)
                                 .fixedSize(horizontal: false, vertical: true)
@@ -112,11 +112,11 @@ struct LoginView: View {
                             if isSubmitting {
                                 ProgressView()
                                     .progressViewStyle(.circular)
-                                    .tint(.black)
+                                    .tint(Theme.Color.onAccent)
                             } else {
                                 Text("Accedi")
-                                    .font(.system(size: 16, weight: .bold))
-                                    .foregroundStyle(.black)
+                                    .font(Typography.system(16, .bold))
+                                    .foregroundStyle(Theme.Color.onAccent)
                             }
                         }
                         .frame(height: 50)
@@ -204,7 +204,7 @@ private struct LoginField<Trailing: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 7) {
             Text(label)
-                .font(.system(size: 13, weight: .bold))
+                .font(Typography.system(13, .bold))
                 .foregroundStyle(Theme.Color.textPrimary)
 
             HStack(spacing: 10) {
@@ -215,7 +215,7 @@ private struct LoginField<Trailing: View>: View {
                         TextField("", text: $text, prompt: promptText)
                     }
                 }
-                .font(.system(size: 15))
+                .font(Typography.system(15))
                 .foregroundStyle(Theme.Color.textPrimary)
                 .tint(Theme.Color.accent)
                 .textInputAutocapitalization(.never)
@@ -235,7 +235,7 @@ private struct LoginField<Trailing: View>: View {
                     .overlay(
                         RoundedRectangle(cornerRadius: 4)
                             .strokeBorder(
-                                isFocused ? Theme.Color.textPrimary : Color.white.opacity(0.15),
+                                isFocused ? Theme.Color.textPrimary : Theme.Color.textPrimary.opacity(0.15),
                                 lineWidth: 1
                             )
                     )

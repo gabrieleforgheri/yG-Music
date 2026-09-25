@@ -52,7 +52,7 @@ struct SettingsView: View {
                                     Spacer(minLength: 0)
                                     if session.audioQuality == quality {
                                         Image(systemName: "checkmark")
-                                            .font(.system(size: 15, weight: .semibold))
+                                            .font(Typography.system(15, .semibold))
                                             .foregroundStyle(Theme.Color.accent)
                                     }
                                 }
@@ -132,7 +132,7 @@ struct SettingsView: View {
                             .foregroundStyle(Theme.Color.textPrimary)
                             .frame(maxWidth: .infinity)
                             .frame(height: 48)
-                            .background(Capsule().strokeBorder(Color.white.opacity(0.6), lineWidth: 1))
+                            .background(Capsule().strokeBorder(Theme.Color.textPrimary.opacity(0.6), lineWidth: 1))
                     }
                     .buttonStyle(PressableButtonStyle(scale: 0.97))
                     .padding(.horizontal, Theme.Metric.screenPadding)
@@ -167,7 +167,7 @@ struct SettingsView: View {
             ProfileAvatar(name: session.username, size: 64)
             VStack(alignment: .leading, spacing: 3) {
                 Text(session.username)
-                    .font(.system(size: 20, weight: .bold))
+                    .font(Typography.system(20, .bold))
                     .foregroundStyle(Theme.Color.textPrimary)
                 Text(session.client?.server.baseURL.host ?? "")
                     .font(Typography.subtitle)
@@ -183,7 +183,7 @@ struct SettingsView: View {
     private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(t(title))
-                .font(.system(size: 13, weight: .bold))
+                .font(Typography.system(13, .bold))
                 .foregroundStyle(Theme.Color.textSecondary)
                 .padding(.horizontal, Theme.Metric.screenPadding)
                 .padding(.top, 20)

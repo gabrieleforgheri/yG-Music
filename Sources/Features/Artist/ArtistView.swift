@@ -89,7 +89,7 @@ struct ArtistView: View {
                 .frame(height: headerHeight + stretch)
 
                 Text(name)
-                    .font(.system(size: 42, weight: .black))
+                    .font(Typography.system(42, .black))
                     .accessibilityIdentifier("artist.title")
                     .foregroundStyle(Theme.Color.textPrimary)
                     .lineLimit(2)
@@ -127,7 +127,7 @@ struct ArtistView: View {
                 navigator.contextTarget = .artist(artist)
             } label: {
                 Image(systemName: "ellipsis")
-                    .font(.system(size: 20))
+                    .font(Typography.system(20))
                     .foregroundStyle(Theme.Color.textSecondary)
                     .frame(width: 32, height: 44)
                     .contentShape(Rectangle())
@@ -139,7 +139,7 @@ struct ArtistView: View {
                 player.toggleShuffle()
             } label: {
                 Image(systemName: "shuffle")
-                    .font(.system(size: 22))
+                    .font(Typography.system(22))
                     .foregroundStyle(player.shuffleEnabled ? Theme.Color.accent : Theme.Color.textSecondary)
             }
             .buttonStyle(PressableButtonStyle())
@@ -342,13 +342,13 @@ struct ArtistPhoto: View {
                         image.resizable().aspectRatio(contentMode: .fill)
                     } else {
                         Image(systemName: "person.fill")
-                            .font(.system(size: 64))
+                            .font(Typography.system(64))
                             .foregroundStyle(Theme.Color.textTertiary)
                     }
                 }
             } else {
                 Image(systemName: "person.fill")
-                    .font(.system(size: 64))
+                    .font(Typography.system(64))
                     .foregroundStyle(Theme.Color.textTertiary)
             }
         }

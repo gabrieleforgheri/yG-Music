@@ -60,7 +60,7 @@ struct MixView: View {
         return ZStack(alignment: .bottom) {
             Artwork(coverArt: mix.coverArt, size: size)
             Text(mix.title.uppercased())
-                .font(.system(size: 17, weight: .heavy))
+                .font(Typography.system(17, .heavy))
                 .foregroundStyle(.white)
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
@@ -113,7 +113,7 @@ struct MixView: View {
                         ProgressView().tint(Theme.Color.textSecondary).scaleEffect(0.8)
                     } else {
                         Image(systemName: "plus.circle")
-                            .font(.system(size: 24))
+                            .font(Typography.system(24))
                             .foregroundStyle(Theme.Color.textSecondary)
                     }
                 }
@@ -127,7 +127,7 @@ struct MixView: View {
                 Task { await load(forceRefresh: true) }
             } label: {
                 Image(systemName: "arrow.clockwise")
-                    .font(.system(size: 20))
+                    .font(Typography.system(20))
                     .foregroundStyle(Theme.Color.textSecondary)
             }
             .buttonStyle(PressableButtonStyle())
@@ -139,7 +139,7 @@ struct MixView: View {
                 player.toggleShuffle()
             } label: {
                 Image(systemName: "shuffle")
-                    .font(.system(size: 22))
+                    .font(Typography.system(22))
                     .foregroundStyle(player.shuffleEnabled ? Theme.Color.accent : Theme.Color.textSecondary)
             }
             .buttonStyle(PressableButtonStyle())

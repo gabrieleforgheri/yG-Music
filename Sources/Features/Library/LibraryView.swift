@@ -171,7 +171,7 @@ struct LibraryView: View {
             } label: {
                 HStack(spacing: 6) {
                     Image(systemName: isDescending ? "arrow.down" : "arrow.up")
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(Typography.system(13, .semibold))
                     Text(t(sort.rawValue))
                         .font(Typography.subtitle)
                 }
@@ -187,7 +187,7 @@ struct LibraryView: View {
                 }
             } label: {
                 Image(systemName: layout == .list ? "square.grid.2x2" : "list.bullet")
-                    .font(.system(size: 17))
+                    .font(Typography.system(17))
                     .foregroundStyle(Theme.Color.textPrimary)
             }
             .buttonStyle(PressableButtonStyle(scale: 0.9))
@@ -486,7 +486,7 @@ struct LikedSongsRow: View {
                     .foregroundStyle(Theme.Color.textPrimary)
                 HStack(spacing: 5) {
                     Image(systemName: "pin.fill")
-                        .font(.system(size: 10))
+                        .font(Typography.system(10))
                         .foregroundStyle(Theme.Color.accent)
                         .rotationEffect(.degrees(45))
                     Text(tCount(count, one: "Playlist • 1 brano", many: "Playlist • %lld brani"))
@@ -515,7 +515,7 @@ struct LikedSongsTile: View {
                 endPoint: .topTrailing
             )
             Image(systemName: "heart.fill")
-                .font(.system(size: size * 0.4))
+                .font(Typography.system(size * 0.4))
                 .foregroundStyle(.white)
         }
         .frame(width: size, height: size)

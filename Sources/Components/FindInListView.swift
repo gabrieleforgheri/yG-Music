@@ -110,7 +110,7 @@ struct FindInListView: View {
         HStack(spacing: 12) {
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass")
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(Typography.system(15, .semibold))
                     .foregroundStyle(Theme.Color.textSecondary)
 
                 TextField(
@@ -118,7 +118,7 @@ struct FindInListView: View {
                     text: $query,
                     prompt: Text(t(title)).foregroundStyle(Theme.Color.textSecondary)
                 )
-                .font(.system(size: 15))
+                .font(Typography.system(15))
                 .foregroundStyle(Theme.Color.textPrimary)
                 .tint(Theme.Color.accent)
                 .textInputAutocapitalization(.never)
@@ -132,7 +132,7 @@ struct FindInListView: View {
                         isFocused = true
                     } label: {
                         Image(systemName: "xmark")
-                            .font(.system(size: 13, weight: .semibold))
+                            .font(Typography.system(13, .semibold))
                             .foregroundStyle(Theme.Color.textSecondary)
                     }
                     .accessibilityLabel("Cancella la ricerca")
@@ -143,7 +143,7 @@ struct FindInListView: View {
             .background(Capsule().fill(Theme.Color.surfaceHighlight))
 
             Button("Annulla") { close() }
-                .font(.system(size: 16))
+                .font(Typography.system(16))
                 .foregroundStyle(Theme.Color.textPrimary)
         }
         .padding(.horizontal, Theme.Metric.screenPadding)

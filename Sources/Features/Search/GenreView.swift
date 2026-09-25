@@ -32,7 +32,7 @@ struct GenreView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(genre)
-                        .font(.system(size: 36, weight: .black))
+                        .font(Typography.system(36, .black))
                         .foregroundStyle(Theme.Color.textPrimary)
                         .lineLimit(2)
                         .padding(.horizontal, Theme.Metric.screenPadding)

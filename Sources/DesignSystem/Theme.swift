@@ -34,6 +34,8 @@ enum Theme {
         static var accent: SwiftUI.Color { spec.color(.accent) }
         /// Accento più luminoso usato sui pulsanti pieni grandi.
         static var accentBright: SwiftUI.Color { spec.color(.accentBright) }
+        /// Testo sopra un fondo d'accento (chip scelti, pulsanti pieni).
+        static var onAccent: SwiftUI.Color { spec.color(.onAccent) }
 
         static var textPrimary: SwiftUI.Color { spec.color(.textPrimary) }
         static var textSecondary: SwiftUI.Color { spec.color(.textSecondary) }

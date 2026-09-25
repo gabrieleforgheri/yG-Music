@@ -89,7 +89,7 @@ struct CollectionActionSheet: View {
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
-                    .font(.system(size: 16, weight: .bold))
+                    .font(Typography.system(16, .bold))
                     .foregroundStyle(Theme.Color.textPrimary)
                     .lineLimit(2)
                 Text(t(subtitle))

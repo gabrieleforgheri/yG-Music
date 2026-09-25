@@ -19,13 +19,13 @@ enum AppAppearance {
         navigation.backgroundColor = .clear
         navigation.shadowColor = .clear
         navigation.titleTextAttributes = [
-            .foregroundColor: UIColor.white,
-            .font: UIFont(name: "PlusJakartaSans-Bold", size: 16) ?? .systemFont(ofSize: 16, weight: .bold)
+            .foregroundColor: UIColor(Theme.Color.textPrimary),
+            .font: Typography.uiBoldFont(16)
         ]
         UINavigationBar.appearance().standardAppearance = navigation
         UINavigationBar.appearance().scrollEdgeAppearance = navigation
         UINavigationBar.appearance().compactAppearance = navigation
-        UINavigationBar.appearance().tintColor = .white
+        UINavigationBar.appearance().tintColor = UIColor(Theme.Color.textPrimary)
 
         UITableView.appearance().backgroundColor = .clear
         UICollectionView.appearance().backgroundColor = .clear

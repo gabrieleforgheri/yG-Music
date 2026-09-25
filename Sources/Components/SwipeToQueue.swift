@@ -71,7 +71,7 @@ struct SwipeToQueue: ViewModifier {
     private var leadingHint: some View {
         if offset > 4 {
             Image(systemName: "text.line.last.and.arrowtriangle.forward")
-                .font(.system(size: 18, weight: .semibold))
+                .font(Typography.system(18, .semibold))
                 .foregroundStyle(Theme.Color.accent)
                 .padding(.leading, 8)
                 .opacity(min(1, offset / threshold))
@@ -82,7 +82,7 @@ struct SwipeToQueue: ViewModifier {
     private var trailingHint: some View {
         if offset < -4 {
             Image(systemName: "text.line.first.and.arrowtriangle.forward")
-                .font(.system(size: 18, weight: .semibold))
+                .font(Typography.system(18, .semibold))
                 .foregroundStyle(Theme.Color.accent)
                 .padding(.trailing, 8)
                 .opacity(min(1, -offset / threshold))

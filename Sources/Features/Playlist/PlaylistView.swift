@@ -214,15 +214,15 @@ struct PlaylistView: View {
         } label: {
             HStack(spacing: 10) {
                 Image(systemName: "magnifyingglass")
-                    .font(.system(size: 16, weight: .semibold))
+                    .font(Typography.system(16, .semibold))
                 Text("Cerca in questa pagina")
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(Typography.system(15, .semibold))
                 Spacer(minLength: 0)
             }
             .foregroundStyle(Theme.Color.textPrimary)
             .padding(.horizontal, 14)
             .frame(height: 46)
-            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.white.opacity(0.18)))
+            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.Color.textPrimary.opacity(0.18)))
         }
         .buttonStyle(.plain)
         .padding(.horizontal, Theme.Metric.screenPadding)
@@ -270,7 +270,7 @@ struct PlaylistView: View {
             HStack(spacing: 8) {
                 ProfileAvatar(name: playlist?.owner ?? session.username, size: 22)
                 Text(playlist?.owner ?? session.username)
-                    .font(.system(size: 14, weight: .bold))
+                    .font(Typography.system(14, .bold))
                     .foregroundStyle(Theme.Color.textPrimary)
             }
 
@@ -304,7 +304,7 @@ struct PlaylistView: View {
                 isMenuPresented = true
             } label: {
                 Image(systemName: "ellipsis")
-                    .font(.system(size: 20))
+                    .font(Typography.system(20))
                     .foregroundStyle(Theme.Color.textSecondary)
             }
             .buttonStyle(PressableButtonStyle())
@@ -316,7 +316,7 @@ struct PlaylistView: View {
                 player.toggleShuffle()
             } label: {
                 Image(systemName: "shuffle")
-                    .font(.system(size: 22))
+                    .font(Typography.system(22))
                     .foregroundStyle(player.shuffleEnabled ? Theme.Color.accent : Theme.Color.textSecondary)
             }
             .buttonStyle(PressableButtonStyle())
@@ -463,7 +463,7 @@ struct CommandChip: View {
         Button(action: action) {
             HStack(spacing: 6) {
                 Image(systemName: symbol)
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(Typography.system(13, .semibold))
                 Text(t(title))
                     .font(Typography.button)
             }
@@ -491,7 +491,7 @@ struct PlaylistMosaic: View {
                 ZStack {
                     Theme.Color.artworkPlaceholder
                     Image(systemName: "music.note.list")
-                        .font(.system(size: size * 0.3))
+                        .font(Typography.system(size * 0.3))
                         .foregroundStyle(Theme.Color.textTertiary)
                 }
             } else if covers.count < 4 {
@@ -549,7 +549,7 @@ struct PlaylistActionSheet: View {
                         Artwork(coverArt: coverArt, size: 52, placeholderSymbol: "music.note.list")
                         VStack(alignment: .leading, spacing: 2) {
                             Text(name)
-                                .font(.system(size: 16, weight: .bold))
+                                .font(Typography.system(16, .bold))
                                 .foregroundStyle(Theme.Color.textPrimary)
                                 .lineLimit(2)
                             Text(owner)

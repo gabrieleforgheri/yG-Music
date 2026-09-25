@@ -122,7 +122,7 @@ struct AlbumView: View {
                     HStack(spacing: 8) {
                         ArtistAvatar(artistId: album?.artistId, size: 24)
                         Text(artist)
-                            .font(.system(size: 14, weight: .bold))
+                            .font(Typography.system(14, .bold))
                             .foregroundStyle(Theme.Color.textPrimary)
                             .lineLimit(1)
                     }
@@ -157,7 +157,7 @@ struct AlbumView: View {
                 library.toggleSave(album: album)
             } label: {
                 Image(systemName: isSaved ? "checkmark.circle.fill" : "plus.circle")
-                    .font(.system(size: 24))
+                    .font(Typography.system(24))
                     .foregroundStyle(isSaved ? Theme.Color.accent : Theme.Color.textSecondary)
             }
             .buttonStyle(PressableButtonStyle())
@@ -171,7 +171,7 @@ struct AlbumView: View {
                 isSheetPresented = true
             } label: {
                 Image(systemName: "ellipsis")
-                    .font(.system(size: 20))
+                    .font(Typography.system(20))
                     .foregroundStyle(Theme.Color.textSecondary)
             }
             .buttonStyle(PressableButtonStyle())
@@ -183,7 +183,7 @@ struct AlbumView: View {
                 player.toggleShuffle()
             } label: {
                 Image(systemName: "shuffle")
-                    .font(.system(size: 22))
+                    .font(Typography.system(22))
                     .foregroundStyle(player.shuffleEnabled ? Theme.Color.accent : Theme.Color.textSecondary)
             }
             .buttonStyle(PressableButtonStyle())
@@ -399,7 +399,7 @@ struct CollapsingNavBar<Trailing: View>: View {
         HStack(spacing: 4) {
             Button(action: onBack) {
                 Image(systemName: "chevron.left")
-                    .font(.system(size: 19, weight: .semibold))
+                    .font(Typography.system(19, .semibold))
                     .foregroundStyle(Theme.Color.textPrimary)
                     .frame(width: 44, height: 44)
                     .background(
@@ -413,7 +413,7 @@ struct CollapsingNavBar<Trailing: View>: View {
             .accessibilityLabel("Indietro")
 
             Text(title)
-                .font(.system(size: 16, weight: .bold))
+                .font(Typography.system(16, .bold))
                 .foregroundStyle(Theme.Color.textPrimary)
                 .lineLimit(1)
                 .opacity(progress)
@@ -454,7 +454,7 @@ struct AlbumActionSheet: View {
                         Artwork(coverArt: album.coverArt, size: 52)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(album.name)
-                                .font(.system(size: 16, weight: .bold))
+                                .font(Typography.system(16, .bold))
                                 .foregroundStyle(Theme.Color.textPrimary)
                                 .lineLimit(2)
                             Text(album.artist ?? "")

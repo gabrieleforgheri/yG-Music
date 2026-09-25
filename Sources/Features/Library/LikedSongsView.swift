@@ -143,16 +143,16 @@ struct LikedSongsView: View {
             } label: {
                 HStack(spacing: 8) {
                     Image(systemName: "magnifyingglass")
-                        .font(.system(size: 15, weight: .semibold))
+                        .font(Typography.system(15, .semibold))
                     Text("Cerca nei brani che ti piacciono")
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(Typography.system(14, .semibold))
                         .lineLimit(1)
                     Spacer(minLength: 0)
                 }
                 .foregroundStyle(Theme.Color.textPrimary)
                 .padding(.horizontal, 12)
                 .frame(height: 40)
-                .background(RoundedRectangle(cornerRadius: 4).fill(Color.white.opacity(0.14)))
+                .background(RoundedRectangle(cornerRadius: 4).fill(Theme.Color.textPrimary.opacity(0.14)))
             }
             .buttonStyle(.plain)
 
@@ -160,11 +160,11 @@ struct LikedSongsView: View {
                 isSortPresented = true
             } label: {
                 Text("Ordina")
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(Typography.system(14, .semibold))
                     .foregroundStyle(Theme.Color.textPrimary)
                     .padding(.horizontal, 14)
                     .frame(height: 40)
-                    .background(RoundedRectangle(cornerRadius: 4).fill(Color.white.opacity(0.14)))
+                    .background(RoundedRectangle(cornerRadius: 4).fill(Theme.Color.textPrimary.opacity(0.14)))
             }
             .buttonStyle(.plain)
         }
@@ -220,7 +220,7 @@ struct LikedSongsView: View {
                 player.toggleShuffle()
             } label: {
                 Image(systemName: "shuffle")
-                    .font(.system(size: 22))
+                    .font(Typography.system(22))
                     .foregroundStyle(player.shuffleEnabled ? Theme.Color.accent : Theme.Color.textSecondary)
             }
             .buttonStyle(PressableButtonStyle())

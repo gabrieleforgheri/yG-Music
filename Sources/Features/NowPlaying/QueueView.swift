@@ -137,7 +137,7 @@ struct QueueView: View {
         HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Coda")
-                    .font(.system(size: 24, weight: .bold))
+                    .font(Typography.system(24, .bold))
                     .foregroundStyle(Theme.Color.textPrimary)
                     .accessibilityIdentifier("queue.title")
                 Text(t("In riproduzione da %@", player.context.title))
@@ -152,7 +152,7 @@ struct QueueView: View {
                 withAnimation(Theme.Motion.control) { isEditing.toggle() }
             } label: {
                 Text(isEditing ? "Fine" : "Modifica")
-                    .font(.system(size: 14, weight: .bold))
+                    .font(Typography.system(14, .bold))
                     .foregroundStyle(Theme.Color.textPrimary)
                     .padding(.horizontal, 16)
                     .frame(height: 34)
@@ -172,9 +172,9 @@ struct QueueView: View {
     private func sectionLabel(_ text: String) -> some View {
         HStack(spacing: 6) {
             if player.shuffleEnabled, text == sourceLabel {
-                Image(systemName: "shuffle").font(.system(size: 12, weight: .semibold))
+                Image(systemName: "shuffle").font(Typography.system(12, .semibold))
             }
-            Text(text).font(.system(size: 13, weight: .semibold))
+            Text(text).font(Typography.system(13, .semibold))
         }
         .foregroundStyle(Theme.Color.textSecondary)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -212,7 +212,7 @@ struct QueueView: View {
                 ZStack {
                     Circle().fill(Theme.Color.textPrimary)
                     Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
-                        .font(.system(size: 15))
+                        .font(Typography.system(15))
                         .foregroundStyle(Theme.Color.onLight)
                         .offset(x: player.isPlaying ? 0 : 1)
                 }
@@ -269,7 +269,7 @@ struct QueueView: View {
                     }
                 } label: {
                     Image(systemName: "minus.circle.fill")
-                        .font(.system(size: 22))
+                        .font(Typography.system(22))
                         .foregroundStyle(Theme.Color.error)
                 }
                 .buttonStyle(.plain)
@@ -293,7 +293,7 @@ struct QueueView: View {
 
             // Maniglia: si trascina per riordinare.
             Image(systemName: "line.3.horizontal")
-                .font(.system(size: 18))
+                .font(Typography.system(18))
                 .foregroundStyle(Theme.Color.textSecondary)
                 .frame(width: 40, height: 44)
                 .contentShape(Rectangle())
@@ -391,8 +391,8 @@ private struct QueueActionButton: View {
     var body: some View {
         Button(action: action) {
             VStack(spacing: 4) {
-                Image(systemName: symbol).font(.system(size: 19))
-                Text(t(title)).font(.system(size: 12, weight: .medium)).lineLimit(1)
+                Image(systemName: symbol).font(Typography.system(19))
+                Text(t(title)).font(Typography.system(12, .medium)).lineLimit(1)
             }
             .foregroundStyle(isActive ? Theme.Color.accent : Theme.Color.textPrimary)
             .frame(maxWidth: .infinity)
@@ -489,7 +489,7 @@ private struct QueueSwipe: ViewModifier {
             .frame(width: max(visibleWidth, 0))
             .overlay(alignment: alignment) {
                 Image(systemName: symbol)
-                    .font(.system(size: 18, weight: .semibold))
+                    .font(Typography.system(18, .semibold))
                     .foregroundStyle(.white)
                     .frame(width: threshold)
                     .opacity(min(1, visibleWidth / 40))

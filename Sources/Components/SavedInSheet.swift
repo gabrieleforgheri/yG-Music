@@ -64,13 +64,13 @@ struct SavedInSheet: View {
     private var header: some View {
         HStack {
             Text("Salvato in")
-                .font(.system(size: 22, weight: .bold))
+                .font(Typography.system(22, .bold))
                 .foregroundStyle(Theme.Color.textPrimary)
 
             Spacer(minLength: 8)
 
             Button("Nuova playlist") { isCreating = true }
-                .font(.system(size: 15, weight: .bold))
+                .font(Typography.system(15, .bold))
                 .foregroundStyle(Theme.Color.accent)
         }
         .padding(.horizontal, Theme.Metric.screenPadding)
@@ -136,7 +136,7 @@ struct SavedInSheet: View {
     /// Spunta verde se il brano è dentro, più cerchiato se va aggiunto.
     private func mark(isOn: Bool) -> some View {
         Image(systemName: isOn ? "checkmark.circle.fill" : "plus.circle")
-            .font(.system(size: 22))
+            .font(Typography.system(22))
             .foregroundStyle(isOn ? Theme.Color.accent : Theme.Color.textSecondary)
     }
 

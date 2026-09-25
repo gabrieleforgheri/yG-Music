@@ -120,16 +120,16 @@ struct CreateOptionRow: View {
         Button(action: action) {
             HStack(spacing: 16) {
                 ZStack {
-                    Circle().fill(Color.white.opacity(0.12))
+                    Circle().fill(Theme.Color.textPrimary.opacity(0.12))
                     Image(systemName: option.symbol)
-                        .font(.system(size: 20))
+                        .font(Typography.system(20))
                         .foregroundStyle(Theme.Color.textPrimary)
                 }
                 .frame(width: 50, height: 50)
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(t(option.title))
-                        .font(.system(size: 17, weight: .bold))
+                        .font(Typography.system(17, .bold))
                         .foregroundStyle(Theme.Color.textPrimary)
                     Text(t(option.detail))
                         .font(Typography.subtitle)

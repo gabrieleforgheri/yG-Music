@@ -57,13 +57,13 @@ struct SongRow: View {
                     // così si riconoscono a colpo d'occhio dentro una lista.
                     if downloads.isDownloaded(song) {
                         Image(systemName: "arrow.down.circle.fill")
-                            .font(.system(size: 12))
+                            .font(Typography.system(12))
                             .foregroundStyle(Theme.Color.accent)
                             .accessibilityLabel("Scaricato")
                     }
                     if library.isLiked(song), !showsSaveButton {
                         Image(systemName: "heart.fill")
-                            .font(.system(size: 11))
+                            .font(Typography.system(11))
                             .foregroundStyle(Theme.Color.accent)
                             .accessibilityLabel("Fra i tuoi preferiti")
                     }
@@ -91,7 +91,7 @@ struct SongRow: View {
                     onMenu?()
                 } label: {
                     Image(systemName: "ellipsis")
-                        .font(.system(size: 15))
+                        .font(Typography.system(15))
                         .foregroundStyle(Theme.Color.textSecondary)
                         .frame(width: 32, height: 44)
                         .contentShape(Rectangle())

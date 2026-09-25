@@ -70,7 +70,7 @@ struct SlideUpSheet<SheetContent: View>: View {
 
                 VStack(spacing: 0) {
                     Capsule()
-                        .fill(Color.white.opacity(0.35))
+                        .fill(Theme.Color.textPrimary.opacity(0.35))
                         .frame(width: 36, height: 4)
                         .padding(.top, 8)
                         .padding(.bottom, 4)

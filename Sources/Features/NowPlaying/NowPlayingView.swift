@@ -380,7 +380,7 @@ struct NowPlayingView: View {
         HStack {
             Button { onDismiss() } label: {
                 Image(systemName: "chevron.down")
-                    .font(.system(size: 17, weight: .semibold))
+                    .font(Typography.system(17, .semibold))
                     .foregroundStyle(Theme.Color.textPrimary)
                     .frame(width: 40, height: 40)
                     .contentShape(Rectangle())
@@ -394,7 +394,7 @@ struct NowPlayingView: View {
                 openContextSource()
             } label: {
                 Text(player.context.title)
-                    .font(.system(size: 14, weight: .bold))
+                    .font(Typography.system(14, .bold))
                     .foregroundStyle(Theme.Color.textPrimary)
                     .lineLimit(1)
             }
@@ -407,7 +407,7 @@ struct NowPlayingView: View {
 
             Button { sheet = .menu } label: {
                 Image(systemName: "ellipsis")
-                    .font(.system(size: 17))
+                    .font(Typography.system(17))
                     .foregroundStyle(Theme.Color.textPrimary)
                     .frame(width: 40, height: 40)
                     .contentShape(Rectangle())
@@ -427,7 +427,7 @@ struct NowPlayingView: View {
                     navigator.open(.album(id: albumId, title: song.album ?? song.title))
                 } label: {
                     Text(song.title)
-                        .font(.system(size: 22, weight: .bold))
+                        .font(Typography.system(22, .bold))
                         .foregroundStyle(Theme.Color.textPrimary)
                         .lineLimit(1)
                 }
@@ -440,7 +440,7 @@ struct NowPlayingView: View {
                         navigator.open(.artist(id: artistId, name: artistName))
                     } label: {
                         Text(artistName)
-                            .font(.system(size: 15))
+                            .font(Typography.system(15))
                             .foregroundStyle(Theme.Color.textPrimary.opacity(0.72))
                             .lineLimit(1)
                     }
@@ -477,7 +477,7 @@ struct NowPlayingView: View {
                 Spacer()
                 Text("-" + Song.formatDuration(Int(max(0, player.duration - displayedElapsed))))
             }
-            .font(.system(size: 11))
+            .font(Typography.system(11))
             .foregroundStyle(Theme.Color.textPrimary.opacity(0.72))
             .monospacedDigit()
         }
@@ -499,7 +499,7 @@ struct NowPlayingView: View {
             } label: {
                 ZStack {
                     Image(systemName: "shuffle")
-                        .font(.system(size: 20))
+                        .font(Typography.system(20))
                         .foregroundStyle(player.shuffleEnabled ? Theme.Color.accent : Theme.Color.textPrimary)
                     if player.shuffleEnabled {
                         Circle()
@@ -517,7 +517,7 @@ struct NowPlayingView: View {
 
             Button { player.previous() } label: {
                 Image(systemName: "backward.end.fill")
-                    .font(.system(size: 26))
+                    .font(Typography.system(26))
                     .foregroundStyle(Theme.Color.textPrimary)
                     .frame(width: 50, height: 50)
             }
@@ -532,7 +532,7 @@ struct NowPlayingView: View {
                     // Il simbolo cambia appena si tocca, senza rotellina:
                     // l'attesa di rete non deve farsi sentire.
                     Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
-                        .font(.system(size: 26))
+                        .font(Typography.system(26))
                         .foregroundStyle(Theme.Color.onLight)
                         .offset(x: player.isPlaying ? 0 : 2)
                 }
@@ -545,7 +545,7 @@ struct NowPlayingView: View {
 
             Button { player.next() } label: {
                 Image(systemName: "forward.end.fill")
-                    .font(.system(size: 26))
+                    .font(Typography.system(26))
                     .foregroundStyle(player.canSkipForward ? Theme.Color.textPrimary : Theme.Color.textPrimary.opacity(0.4))
                     .frame(width: 50, height: 50)
             }
@@ -558,7 +558,7 @@ struct NowPlayingView: View {
             Button { sheet = .timer } label: {
                 ZStack {
                     Image(systemName: "timer")
-                        .font(.system(size: 20))
+                        .font(Typography.system(20))
                         .foregroundStyle(player.sleepTimer == nil ? Theme.Color.textPrimary : Theme.Color.accent)
                     if player.sleepTimer != nil {
                         Circle()
@@ -582,7 +582,7 @@ struct NowPlayingView: View {
 
             Button { sheet = .queue } label: {
                 Image(systemName: "list.bullet")
-                    .font(.system(size: 17))
+                    .font(Typography.system(17))
                     .foregroundStyle(Theme.Color.textPrimary)
                     .frame(width: 44, height: 44)
             }
@@ -600,11 +600,11 @@ struct NowPlayingView: View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 1) {
                 Text(song.title)
-                    .font(.system(size: 17, weight: .bold))
+                    .font(Typography.system(17, .bold))
                     .foregroundStyle(Theme.Color.textPrimary)
                     .lineLimit(1)
                 Text(song.artist ?? "")
-                    .font(.system(size: 14))
+                    .font(Typography.system(14))
                     .foregroundStyle(Theme.Color.textPrimary.opacity(0.7))
                     .lineLimit(1)
             }
@@ -622,7 +622,7 @@ struct NowPlayingView: View {
                 player.togglePlayPause()
             } label: {
                 Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
-                    .font(.system(size: 24))
+                    .font(Typography.system(24))
                     .foregroundStyle(Theme.Color.textPrimary)
             }
             .buttonStyle(PressableButtonStyle())
@@ -654,7 +654,7 @@ struct NowPlayingView: View {
                             .clipped()
 
                         Text("Informazioni sull'artista")
-                            .font(.system(size: 17, weight: .bold))
+                            .font(Typography.system(17, .bold))
                             .foregroundStyle(.white)
                             .shadow(color: .black.opacity(0.5), radius: 4, y: 1)
                             .padding(14)
@@ -663,7 +663,7 @@ struct NowPlayingView: View {
                     VStack(alignment: .leading, spacing: 8) {
                         HStack(alignment: .center) {
                             Text(artist.name)
-                                .font(.system(size: 19, weight: .bold))
+                                .font(Typography.system(19, .bold))
                                 .foregroundStyle(Theme.Color.textPrimary)
                                 .lineLimit(1)
 
@@ -840,7 +840,7 @@ struct SleepTimerSheet: View {
 
             VStack(alignment: .leading, spacing: 0) {
                 Text("Timer di spegnimento")
-                    .font(.system(size: 13, weight: .bold))
+                    .font(Typography.system(13, .bold))
                     .foregroundStyle(Theme.Color.textSecondary)
                     .padding(.horizontal, Theme.Metric.screenPadding)
                     .padding(.top, 18)
@@ -853,12 +853,12 @@ struct SleepTimerSheet: View {
                     } label: {
                         HStack {
                             Text(t(option.title))
-                                .font(.system(size: 17))
+                                .font(Typography.system(17))
                                 .foregroundStyle(player.sleepTimer == option ? Theme.Color.accent : Theme.Color.textPrimary)
                             Spacer(minLength: 8)
                             if player.sleepTimer == option {
                                 Image(systemName: "checkmark")
-                                    .font(.system(size: 15, weight: .semibold))
+                                    .font(Typography.system(15, .semibold))
                                     .foregroundStyle(Theme.Color.accent)
                             }
                         }
@@ -875,7 +875,7 @@ struct SleepTimerSheet: View {
                         dismiss()
                     } label: {
                         Text("Disattiva il timer")
-                            .font(.system(size: 17))
+                            .font(Typography.system(17))
                             .foregroundStyle(Theme.Color.error)
                             .padding(.horizontal, Theme.Metric.screenPadding)
                             .frame(height: 48)

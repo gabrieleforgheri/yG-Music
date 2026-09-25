@@ -110,7 +110,7 @@ struct Artwork: View {
 
     private var placeholder: some View {
         Image(systemName: placeholderSymbol)
-            .font(.system(size: size * 0.32, weight: .regular))
+            .font(Typography.system(size * 0.32, .regular))
             .foregroundStyle(Theme.Color.textTertiary)
     }
 }

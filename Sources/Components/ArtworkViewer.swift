@@ -63,7 +63,7 @@ struct ArtworkViewer: View {
                 HStack {
                     Button { close() } label: {
                         Image(systemName: "xmark")
-                            .font(.system(size: 17, weight: .semibold))
+                            .font(Typography.system(17, .semibold))
                             .foregroundStyle(.white)
                             .frame(width: 44, height: 44)
                             .background(Circle().fill(Color.black.opacity(0.35)))
@@ -128,7 +128,7 @@ struct StreamInfoSheet: View {
 
             VStack(alignment: .leading, spacing: 0) {
                 Text("Informazioni sul flusso")
-                    .font(.system(size: 20, weight: .bold))
+                    .font(Typography.system(20, .bold))
                     .foregroundStyle(Theme.Color.textPrimary)
                     .padding(.horizontal, Theme.Metric.screenPadding)
                     .padding(.top, 12)

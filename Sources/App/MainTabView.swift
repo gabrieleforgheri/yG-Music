@@ -143,7 +143,7 @@ struct MainTabView: View {
 
                 if connectivity.isOffline {
                     Text("Non sei in linea")
-                        .font(.system(size: 12, weight: .medium))
+                        .font(Typography.system(12, .medium))
                         .foregroundStyle(Theme.Color.textSecondary)
                         .frame(maxWidth: .infinity)
                         .padding(.top, 6)
@@ -317,16 +317,16 @@ struct NavifyTabBar: View {
                     VStack(spacing: 4) {
                         if tab.isAction, isCreateOpen {
                             ZStack {
-                                Circle().fill(Color.white)
+                                Circle().fill(Theme.Color.textPrimary)
                                 Image(systemName: "xmark")
-                                    .font(.system(size: 18, weight: .semibold))
-                                    .foregroundStyle(.black)
+                                    .font(Typography.system(18, .semibold))
+                                    .foregroundStyle(Theme.Color.base)
                             }
                             .frame(width: 46, height: 46)
                             .frame(height: 24)
                         } else {
                             Image(systemName: tab == selected ? tab.iconFilled : tab.iconOutline)
-                                .font(.system(size: 22, weight: tab == selected && !tab.isAction ? .semibold : .regular))
+                                .font(Typography.system(22, tab == selected && !tab.isAction ? .semibold : .regular))
                                 .frame(height: 24)
                             Text(t(tab.title))
                                 .font(Typography.tabLabel)

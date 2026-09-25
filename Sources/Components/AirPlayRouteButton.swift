@@ -26,12 +26,12 @@ struct AirPlayRouteButton: View {
         } label: {
             HStack(spacing: 5) {
                 Image(systemName: route.isExternal ? "airplayaudio.badge.exclamationmark" : "airplayaudio")
-                    .font(.system(size: size))
+                    .font(Typography.system(size))
                     .symbolVariant(.none)
 
                 if showsDeviceName, route.isExternal, let name = route.name {
                     Text(name)
-                        .font(.system(size: 12, weight: .semibold))
+                        .font(Typography.system(12, .semibold))
                         .lineLimit(1)
                         .fixedSize()
                 }

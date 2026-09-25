@@ -96,7 +96,7 @@ struct SongActionSheet: View {
             Artwork(coverArt: song.coverArt, size: 52)
             VStack(alignment: .leading, spacing: 2) {
                 Text(song.title)
-                    .font(.system(size: 16, weight: .bold))
+                    .font(Typography.system(16, .bold))
                     .foregroundStyle(Theme.Color.textPrimary)
                     .lineLimit(2)
                 if let artist = song.artist {
@@ -159,7 +159,7 @@ struct ActionRowLabel: View {
     var body: some View {
         HStack(spacing: 16) {
             Image(systemName: symbol)
-                .font(.system(size: 19))
+                .font(Typography.system(19))
                 .frame(width: 24)
             Text(t(title))
                 .font(Typography.rowTitle)
@@ -193,11 +193,11 @@ struct PlaylistPickerSheet: View {
             VStack(alignment: .leading, spacing: 0) {
                 HStack {
                     Text("Aggiungi a una playlist")
-                        .font(.system(size: 20, weight: .bold))
+                        .font(Typography.system(20, .bold))
                         .foregroundStyle(Theme.Color.textPrimary)
                     Spacer(minLength: 8)
                     Button("Nuova playlist") { isCreating = true }
-                        .font(.system(size: 15, weight: .bold))
+                        .font(Typography.system(15, .bold))
                         .foregroundStyle(Theme.Color.accent)
                 }
                 .padding(.horizontal, Theme.Metric.screenPadding)
@@ -228,7 +228,7 @@ struct PlaylistPickerSheet: View {
                                     Spacer(minLength: 8)
 
                                     Image(systemName: added.contains(playlist.id) ? "checkmark.circle.fill" : "plus.circle")
-                                        .font(.system(size: 22))
+                                        .font(Typography.system(22))
                                         .foregroundStyle(added.contains(playlist.id) ? Theme.Color.accent : Theme.Color.textSecondary)
                                         .contentTransition(.symbolEffect(.replace.offUp))
                                 }

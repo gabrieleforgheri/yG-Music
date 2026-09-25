@@ -96,7 +96,8 @@ enum DebugAutoLogin {
         ProcessInfo.processInfo.environment["NAVIFY_FIND"] == "1"
     }
 
-    /// Tema incluso da usare all'avvio, senza cambiare quello scelto: `NAVIFY_THEME=<id>`.
+    /// Tema da usare all'avvio, senza cambiare quello scelto: `NAVIFY_THEME=<id>`
+    /// di un tema incluso, oppure il percorso di un file `.json`.
     static var theme: String? {
         ProcessInfo.processInfo.environment["NAVIFY_THEME"]
     }

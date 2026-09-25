@@ -50,7 +50,7 @@ struct ListeningStatsView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 22) {
                         Text("Dalla tua libreria")
-                            .font(.system(size: 26, weight: .bold))
+                            .font(Typography.system(26, .bold))
                             .foregroundStyle(Theme.Color.textPrimary)
                             .padding(.top, 6)
 
@@ -88,7 +88,7 @@ struct ListeningStatsView: View {
                                     NavigationLink(value: Route.album(id: album.id, title: album.name)) {
                                         HStack(spacing: 12) {
                                             Text("\(index + 1)")
-                                                .font(.system(size: 15, weight: .bold))
+                                                .font(Typography.system(15, .bold))
                                                 .foregroundStyle(Theme.Color.textSecondary)
                                                 .frame(width: 18)
                                                 .monospacedDigit()
@@ -166,12 +166,12 @@ struct StatTile: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(t(label))
-                .font(.system(size: 13))
+                .font(Typography.system(13))
                 .foregroundStyle(Theme.Color.textSecondary)
                 .lineLimit(1)
 
             Text(t(value))
-                .font(.system(size: isCompact ? 24 : 22, weight: .bold))
+                .font(Typography.system(isCompact ? 24 : 22, .bold))
                 .foregroundStyle(Theme.Color.textPrimary)
                 .lineLimit(2)
                 .minimumScaleFactor(0.7)

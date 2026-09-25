@@ -27,7 +27,7 @@ struct SaveToggleButton: View {
             }
         } label: {
             Image(systemName: isSaved ? "checkmark.circle.fill" : "plus.circle")
-                .font(.system(size: size))
+                .font(Typography.system(size))
                 .foregroundStyle(isSaved ? Theme.Color.accent : Theme.Color.textSecondary)
                 .contentTransition(.symbolEffect(.replace.offUp))
                 .scaleEffect(pulse ? 1.25 : 1)

@@ -111,10 +111,10 @@ struct HomeView: View {
             // non appeso in alto.
             VStack(spacing: 14) {
                 Image(systemName: "wifi.slash")
-                    .font(.system(size: 40))
+                    .font(Typography.system(40))
                     .foregroundStyle(Theme.Color.textTertiary)
                 Text("Non riesco a raggiungere il server")
-                    .font(.system(size: 19, weight: .bold))
+                    .font(Typography.system(19, .bold))
                     .foregroundStyle(Theme.Color.textPrimary)
                     .multilineTextAlignment(.center)
                 Text("Controlla la connessione. Gli album e le playlist che scarichi restano ascoltabili anche senza rete.")
@@ -127,7 +127,7 @@ struct HomeView: View {
                 } label: {
                     Text(connectivity.isChecking ? "Riprovo…" : "Riprova")
                         .font(Typography.button)
-                        .foregroundStyle(.black)
+                        .foregroundStyle(Theme.Color.onAccent)
                         .padding(.horizontal, 26)
                         .frame(height: 44)
                         .background(Capsule().fill(Theme.Color.accentBright))
@@ -165,7 +165,7 @@ struct HomeView: View {
                                     placeholderSymbol: collection.kind == .album ? "music.note" : "music.note.list"
                                 )
                                 Text(collection.title)
-                                    .font(.system(size: 13, weight: .bold))
+                                    .font(Typography.system(13, .bold))
                                     .foregroundStyle(Theme.Color.textPrimary)
                                     .lineLimit(2)
                                     .multilineTextAlignment(.leading)
@@ -175,7 +175,7 @@ struct HomeView: View {
                             .frame(height: Theme.Metric.quickPickArtwork)
                             .background(
                                 RoundedRectangle(cornerRadius: 4, style: .continuous)
-                                    .fill(Color.white.opacity(0.1))
+                                    .fill(Theme.Color.textPrimary.opacity(0.1))
                             )
                         }
                         .buttonStyle(PressableButtonStyle(scale: 0.97))
@@ -335,7 +335,7 @@ struct QuickPickTile: View {
         HStack(spacing: 8) {
             Artwork(coverArt: album.coverArt, size: Theme.Metric.quickPickArtwork, cornerRadius: 4)
             Text(album.name)
-                .font(.system(size: 13, weight: .bold))
+                .font(Typography.system(13, .bold))
                 .foregroundStyle(Theme.Color.textPrimary)
                 .lineLimit(2)
                 .multilineTextAlignment(.leading)
@@ -345,7 +345,7 @@ struct QuickPickTile: View {
         .frame(height: Theme.Metric.quickPickArtwork)
         .background(
             RoundedRectangle(cornerRadius: 4, style: .continuous)
-                .fill(Color.white.opacity(0.1))
+                .fill(Theme.Color.textPrimary.opacity(0.1))
         )
     }
 }
@@ -361,7 +361,7 @@ struct MixCard: View {
                 Artwork(coverArt: mix.coverArt, size: Theme.Metric.shelfCard, cornerRadius: 4)
 
                 Text(mix.title.uppercased())
-                    .font(.system(size: 13, weight: .heavy))
+                    .font(Typography.system(13, .heavy))
                     .foregroundStyle(.white)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
@@ -394,7 +394,7 @@ struct ProfileAvatar: View {
         ZStack {
             Circle().fill(Color(hex: 0x535353))
             Text(initial)
-                .font(.system(size: size * 0.45, weight: .semibold))
+                .font(Typography.system(size * 0.45, .semibold))
                 .foregroundStyle(Theme.Color.textPrimary)
         }
         .frame(width: size, height: size)
@@ -418,7 +418,7 @@ struct HomeSkeleton: View {
             ) {
                 ForEach(0..<6, id: \.self) { _ in
                     RoundedRectangle(cornerRadius: 4)
-                        .fill(Color.white.opacity(0.08))
+                        .fill(Theme.Color.textPrimary.opacity(0.08))
                         .frame(height: Theme.Metric.quickPickArtwork)
                 }
             }
@@ -427,7 +427,7 @@ struct HomeSkeleton: View {
             ForEach(0..<2, id: \.self) { _ in
                 VStack(alignment: .leading, spacing: 14) {
                     RoundedRectangle(cornerRadius: 4)
-                        .fill(Color.white.opacity(0.08))
+                        .fill(Theme.Color.textPrimary.opacity(0.08))
                         .frame(width: 180, height: 20)
                         .padding(.horizontal, Theme.Metric.screenPadding)
 
@@ -438,10 +438,10 @@ struct HomeSkeleton: View {
                             ForEach(0..<3, id: \.self) { _ in
                                 VStack(alignment: .leading, spacing: 8) {
                                     RoundedRectangle(cornerRadius: 4)
-                                        .fill(Color.white.opacity(0.08))
+                                        .fill(Theme.Color.textPrimary.opacity(0.08))
                                         .frame(width: Theme.Metric.shelfCard, height: Theme.Metric.shelfCard)
                                     RoundedRectangle(cornerRadius: 3)
-                                        .fill(Color.white.opacity(0.08))
+                                        .fill(Theme.Color.textPrimary.opacity(0.08))
                                         .frame(width: 110, height: 12)
                                 }
                             }

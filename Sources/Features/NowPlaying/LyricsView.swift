@@ -50,13 +50,13 @@ struct LyricsCard: View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: 14) {
                 Text("Anteprima del testo")
-                    .font(.system(size: 16, weight: .bold))
+                    .font(Typography.system(16, .bold))
                     .foregroundStyle(LyricsPalette.sung)
 
                 VStack(alignment: .leading, spacing: 12) {
                     ForEach(Array(lines.enumerated()), id: \.offset) { index, line in
                         Text(line)
-                            .font(.system(size: 21, weight: .bold))
+                            .font(Typography.system(21, .bold))
                             .foregroundStyle(index == lines.count - 1 ? LyricsPalette.upcoming : LyricsPalette.sung)
                             .fixedSize(horizontal: false, vertical: true)
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -64,7 +64,7 @@ struct LyricsCard: View {
                 }
 
                 Text("Mostra il testo")
-                    .font(.system(size: 14, weight: .bold))
+                    .font(Typography.system(14, .bold))
                     .foregroundStyle(.black)
                     .padding(.horizontal, 18)
                     .frame(height: 36)
@@ -124,7 +124,7 @@ struct LyricsView: View {
                             VStack(alignment: .leading, spacing: 20) {
                                 ForEach(Array(lines.enumerated()), id: \.offset) { index, line in
                                     Text(line.value.isEmpty ? "♪" : line.value)
-                                        .font(.system(size: 25, weight: .bold))
+                                        .font(Typography.system(25, .bold))
                                         .foregroundStyle(colour(for: index))
                                         .fixedSize(horizontal: false, vertical: true)
                                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -205,7 +205,7 @@ struct LyricsView: View {
         HStack {
             Button { close() } label: {
                 Image(systemName: "chevron.down")
-                    .font(.system(size: 17, weight: .semibold))
+                    .font(Typography.system(17, .semibold))
                     .foregroundStyle(LyricsPalette.sung)
                     .frame(width: 40, height: 40)
                     .contentShape(Rectangle())
@@ -217,11 +217,11 @@ struct LyricsView: View {
 
             VStack(spacing: 1) {
                 Text(song.title)
-                    .font(.system(size: 15, weight: .bold))
+                    .font(Typography.system(15, .bold))
                     .foregroundStyle(LyricsPalette.sung)
                     .lineLimit(1)
                 Text(song.artist ?? "")
-                    .font(.system(size: 14))
+                    .font(Typography.system(14))
                     .foregroundStyle(LyricsPalette.sung.opacity(0.72))
                     .lineLimit(1)
             }
@@ -240,11 +240,11 @@ struct LyricsView: View {
         VStack(spacing: 10) {
             HStack {
                 Image(systemName: "square.and.arrow.up")
-                    .font(.system(size: 19))
+                    .font(Typography.system(19))
                     .foregroundStyle(LyricsPalette.sung.opacity(0.9))
                 Spacer()
                 Image(systemName: "ellipsis")
-                    .font(.system(size: 19))
+                    .font(Typography.system(19))
                     .foregroundStyle(LyricsPalette.sung.opacity(0.9))
             }
             .padding(.bottom, 4)
@@ -266,7 +266,7 @@ struct LyricsView: View {
                 Spacer()
                 Text("-" + Song.formatDuration(Int(max(0, player.duration - player.elapsed))))
             }
-            .font(.system(size: 11))
+            .font(Typography.system(11))
             .foregroundStyle(LyricsPalette.sung.opacity(0.75))
             .monospacedDigit()
 
@@ -276,7 +276,7 @@ struct LyricsView: View {
                 ZStack {
                     Circle().fill(Color.white)
                     Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
-                        .font(.system(size: 24))
+                        .font(Typography.system(24))
                         .foregroundStyle(Theme.Color.onLight)
                         .offset(x: player.isPlaying ? 0 : 2)
                 }

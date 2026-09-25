@@ -109,15 +109,15 @@ struct SearchView: View {
             } label: {
                 HStack(spacing: 8) {
                     Image(systemName: "magnifyingglass")
-                        .font(.system(size: 18, weight: .semibold))
+                        .font(Typography.system(18, .semibold))
                     Text("Cosa vuoi ascoltare?")
-                        .font(.system(size: 15, weight: .medium))
+                        .font(Typography.system(15, .medium))
                     Spacer(minLength: 0)
                 }
-                .foregroundStyle(.black)
+                .foregroundStyle(Theme.Color.base)
                 .padding(.horizontal, 12)
                 .frame(height: 40)
-                .background(RoundedRectangle(cornerRadius: 4, style: .continuous).fill(Color.white))
+                .background(RoundedRectangle(cornerRadius: 4, style: .continuous).fill(Theme.Color.textPrimary))
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("search.open")
@@ -171,7 +171,7 @@ struct SearchView: View {
             HStack(spacing: 12) {
                 HStack(spacing: 8) {
                     Image(systemName: "magnifyingglass")
-                        .font(.system(size: 16, weight: .semibold))
+                        .font(Typography.system(16, .semibold))
                         .foregroundStyle(Theme.Color.textSecondary)
 
                     TextField(
@@ -179,7 +179,7 @@ struct SearchView: View {
                         text: $model.query,
                         prompt: Text("Cosa vuoi ascoltare?").foregroundStyle(Theme.Color.textSecondary)
                     )
-                    .font(.system(size: 15))
+                    .font(Typography.system(15))
                     .foregroundStyle(Theme.Color.textPrimary)
                     .tint(Theme.Color.accent)
                     .textInputAutocapitalization(.never)
@@ -194,7 +194,7 @@ struct SearchView: View {
                             isFieldFocused = true
                         } label: {
                             Image(systemName: "xmark")
-                                .font(.system(size: 13, weight: .semibold))
+                                .font(Typography.system(13, .semibold))
                                 .foregroundStyle(Theme.Color.textSecondary)
                         }
                         .accessibilityLabel("Cancella la ricerca")
@@ -216,7 +216,7 @@ struct SearchView: View {
                         if !isSearching { model.query = "" }
                     }
                 }
-                .font(.system(size: 16))
+                .font(Typography.system(16))
                 .foregroundStyle(Theme.Color.textPrimary)
             }
 
@@ -253,7 +253,7 @@ struct SearchView: View {
                 } else {
                     HStack {
                         Text("Ricerche recenti")
-                            .font(.system(size: 22, weight: .bold))
+                            .font(Typography.system(22, .bold))
                             .foregroundStyle(Theme.Color.textPrimary)
                         Spacer()
                         Button("Cancella") { model.clearRecents() }
@@ -491,7 +491,7 @@ struct RecentSearchRow: View {
                 onRemove()
             } label: {
                 Image(systemName: "xmark")
-                    .font(.system(size: 14))
+                    .font(Typography.system(14))
                     .foregroundStyle(Theme.Color.textSecondary)
                     .frame(width: 34, height: 44)
                     .contentShape(Rectangle())
@@ -556,7 +556,7 @@ struct BrowseTile: View {
             tint
 
             Text(title)
-                .font(.system(size: 15, weight: .bold))
+                .font(Typography.system(15, .bold))
                 .foregroundStyle(.white)
                 .lineLimit(2)
                 .multilineTextAlignment(.leading)
@@ -615,7 +615,7 @@ struct TopResultCard: View {
                 }
 
                 Text(title)
-                    .font(.system(size: 22, weight: .bold))
+                    .font(Typography.system(22, .bold))
                     .foregroundStyle(Theme.Color.textPrimary)
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
@@ -727,10 +727,10 @@ struct EmptyStateView: View {
     var body: some View {
         VStack(spacing: 10) {
             Image(systemName: symbol)
-                .font(.system(size: 34))
+                .font(Typography.system(34))
                 .foregroundStyle(Theme.Color.textTertiary)
             Text(t(title))
-                .font(.system(size: 17, weight: .bold))
+                .font(Typography.system(17, .bold))
                 .foregroundStyle(Theme.Color.textPrimary)
                 .multilineTextAlignment(.center)
             if let message {

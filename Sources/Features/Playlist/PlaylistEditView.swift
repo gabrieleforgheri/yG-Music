@@ -189,7 +189,7 @@ struct PlaylistDetailsSheet: View {
                                 ProgressView().tint(.white)
                             } else {
                                 Image(systemName: "pencil")
-                                    .font(.system(size: 24))
+                                    .font(Typography.system(24))
                                     .foregroundStyle(.white)
                             }
                         }
@@ -256,19 +256,19 @@ struct PlaylistDetailsSheet: View {
     private var header: some View {
         HStack {
             Button("Annulla") { dismiss() }
-                .font(.system(size: 15))
+                .font(Typography.system(15))
                 .foregroundStyle(Theme.Color.textPrimary)
 
             Spacer()
 
             Text("Nome e dettagli")
-                .font(.system(size: 16, weight: .bold))
+                .font(Typography.system(16, .bold))
                 .foregroundStyle(Theme.Color.textPrimary)
 
             Spacer()
 
             Button("Salva") { save() }
-                .font(.system(size: 15, weight: .bold))
+                .font(Typography.system(15, .bold))
                 .foregroundStyle(Theme.Color.accent)
                 .disabled(isSaving || draftName.trimmingCharacters(in: .whitespaces).isEmpty)
         }
@@ -415,7 +415,7 @@ struct AddSongsSheet: View {
     private var searchField: some View {
         HStack(spacing: 8) {
             Image(systemName: "magnifyingglass")
-                .font(.system(size: 16, weight: .semibold))
+                .font(Typography.system(16, .semibold))
                 .foregroundStyle(Theme.Color.textSecondary)
             TextField(
                 "",
@@ -453,7 +453,7 @@ struct AddSongsSheet: View {
                 add(song)
             } label: {
                 Image(systemName: added.contains(song.id) ? "checkmark.circle.fill" : "plus.circle")
-                    .font(.system(size: 24))
+                    .font(Typography.system(24))
                     .foregroundStyle(added.contains(song.id) ? Theme.Color.accent : Theme.Color.textSecondary)
             }
             .buttonStyle(PressableButtonStyle())
@@ -508,7 +508,7 @@ private func sheetHeader(
     HStack {
         if let leading {
             Button(t(leading), action: onLeading)
-                .font(.system(size: 15))
+                .font(Typography.system(15))
                 .foregroundStyle(Theme.Color.textPrimary)
         } else {
             Color.clear.frame(width: 60, height: 1)
@@ -517,14 +517,14 @@ private func sheetHeader(
         Spacer()
 
         Text(title)
-            .font(.system(size: 16, weight: .bold))
+            .font(Typography.system(16, .bold))
             .foregroundStyle(Theme.Color.textPrimary)
             .lineLimit(1)
 
         Spacer()
 
         Button(t(trailing), action: onTrailing)
-            .font(.system(size: 15, weight: .bold))
+            .font(Typography.system(15, .bold))
             .foregroundStyle(Theme.Color.accent)
             .disabled(!trailingEnabled)
     }

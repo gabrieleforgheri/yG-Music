@@ -120,7 +120,7 @@ struct SideMenuPanel: View {
                 ProfileAvatar(name: session.username, size: 56)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(session.username)
-                        .font(.system(size: 22, weight: .bold))
+                        .font(Typography.system(22, .bold))
                         .foregroundStyle(Theme.Color.textPrimary)
                         .lineLimit(1)
                     Text(session.client?.server.baseURL.host ?? "")
@@ -173,7 +173,7 @@ struct SideMenuPanel: View {
     private func summary(value: String, label: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 4) {
             Text(value)
-                .font(.system(size: 16, weight: .bold))
+                .font(Typography.system(16, .bold))
                 .foregroundStyle(Theme.Color.textPrimary)
                 .monospacedDigit()
             Text(t(label))
@@ -200,10 +200,10 @@ private struct SideMenuRow: View {
         Button(action: action) {
             HStack(spacing: 18) {
                 Image(systemName: symbol)
-                    .font(.system(size: 21))
+                    .font(Typography.system(21))
                     .frame(width: 26)
                 Text(t(title))
-                    .font(.system(size: 17))
+                    .font(Typography.system(17))
                     .lineLimit(1)
                 Spacer(minLength: 0)
             }

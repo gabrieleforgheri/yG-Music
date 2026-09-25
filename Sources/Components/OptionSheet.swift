@@ -17,7 +17,7 @@ struct OptionSheet<Option: Identifiable & Equatable>: View {
 
             VStack(alignment: .leading, spacing: 0) {
                 Text(t(title))
-                    .font(.system(size: 13, weight: .bold))
+                    .font(Typography.system(13, .bold))
                     .foregroundStyle(Theme.Color.textSecondary)
                     .padding(.horizontal, Theme.Metric.screenPadding)
                     .padding(.top, 18)
@@ -31,12 +31,12 @@ struct OptionSheet<Option: Identifiable & Equatable>: View {
                     } label: {
                         HStack {
                             Text(t(label(option)))
-                                .font(.system(size: 17))
+                                .font(Typography.system(17))
                                 .foregroundStyle(option == selection ? Theme.Color.accent : Theme.Color.textPrimary)
                             Spacer(minLength: 8)
                             if option == selection {
                                 Image(systemName: "checkmark")
-                                    .font(.system(size: 15, weight: .semibold))
+                                    .font(Typography.system(15, .semibold))
                                     .foregroundStyle(Theme.Color.accent)
                             }
                         }
@@ -53,7 +53,7 @@ struct OptionSheet<Option: Identifiable & Equatable>: View {
                     dismiss()
                 } label: {
                     Text("Annulla")
-                        .font(.system(size: 16, weight: .bold))
+                        .font(Typography.system(16, .bold))
                         .foregroundStyle(Theme.Color.textPrimary)
                         .frame(maxWidth: .infinity)
                         .frame(height: 50)
@@ -82,7 +82,7 @@ struct SortSheet<Option: Identifiable & Equatable>: View {
 
             VStack(alignment: .leading, spacing: 0) {
                 Text("Ordina per")
-                    .font(.system(size: 13, weight: .bold))
+                    .font(Typography.system(13, .bold))
                     .foregroundStyle(Theme.Color.textSecondary)
                     .padding(.horizontal, Theme.Metric.screenPadding)
                     .padding(.top, 18)
@@ -101,12 +101,12 @@ struct SortSheet<Option: Identifiable & Equatable>: View {
                     } label: {
                         HStack {
                             Text(t(label(option)))
-                                .font(.system(size: 17))
+                                .font(Typography.system(17))
                                 .foregroundStyle(option == selection ? Theme.Color.accent : Theme.Color.textPrimary)
                             Spacer(minLength: 8)
                             if option == selection {
                                 Image(systemName: isDescending ? "arrow.down" : "arrow.up")
-                                    .font(.system(size: 14, weight: .semibold))
+                                    .font(Typography.system(14, .semibold))
                                     .foregroundStyle(Theme.Color.accent)
                             }
                         }

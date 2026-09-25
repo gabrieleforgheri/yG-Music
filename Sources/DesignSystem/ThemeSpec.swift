@@ -13,7 +13,7 @@ struct ThemeSpec: Equatable {
 
     enum ColorKey: String, CaseIterable {
         case base, surface, surfaceHighlight, field, black, libraryContent, onLight, sheet
-        case accent, accentBright
+        case accent, accentBright, onAccent
         case textPrimary, textSecondary, textTertiary
         case artworkPlaceholder, divider, track
         case error, likedTint, likedTintLight
@@ -100,6 +100,7 @@ struct ThemeSpec: Equatable {
         .sheet: 0x1F1F1FFF,
         .accent: 0x1DB954FF,
         .accentBright: 0x1ED760FF,
+        .onAccent: 0x000000FF,
         .textPrimary: 0xFFFFFFFF,
         .textSecondary: 0xB3B3B3FF,
         .textTertiary: 0x6A6A6AFF,
@@ -290,7 +291,15 @@ final class ThemeStore: ObservableObject {
 
     private static func loadInitial() -> ThemeSpec {
         #if DEBUG
-        if let id = DebugAutoLogin.theme { return preset(id) }
+        if let id = DebugAutoLogin.theme {
+            // Un percorso a un file .json del Mac prova un tema senza importarlo.
+            if id.hasSuffix(".json"),
+               let data = try? Data(contentsOf: URL(fileURLWithPath: id)),
+               let spec = try? ThemeSpec.decode(data) {
+                return spec
+            }
+            return preset(id)
+        }
         #endif
         if selection == customID,
            let data = try? Data(contentsOf: customURL),

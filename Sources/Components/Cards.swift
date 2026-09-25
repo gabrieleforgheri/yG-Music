@@ -115,7 +115,7 @@ struct PrimaryPlayButton: View {
             ZStack {
                 Circle().fill(Theme.Color.accentBright)
                 Image(systemName: isPlaying ? "pause.fill" : "play.fill")
-                    .font(.system(size: size * 0.42))
+                    .font(Typography.system(size * 0.42))
                     .foregroundStyle(Theme.Color.onLight)
                     // Il triangolo del play è otticamente più a destra: si compensa.
                     .offset(x: isPlaying ? 0 : size * 0.03)
@@ -139,7 +139,7 @@ struct IconButton: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: systemName)
-                .font(.system(size: size))
+                .font(Typography.system(size))
                 .foregroundStyle(tint)
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
@@ -171,7 +171,7 @@ struct PillButton: View {
         Button(action: action) {
             Text(t(title))
                 .font(Typography.button)
-                .foregroundStyle(isActive ? .black : Theme.Color.textPrimary)
+                .foregroundStyle(isActive ? Theme.Color.onAccent : Theme.Color.textPrimary)
                 .padding(.horizontal, 14)
                 .padding(.vertical, 7)
                 .background(
@@ -179,7 +179,7 @@ struct PillButton: View {
                         .fill(isActive ? Theme.Color.accent : Color.clear)
                         .overlay(
                             Capsule().strokeBorder(
-                                isActive ? Color.clear : Color.white.opacity(0.6),
+                                isActive ? Color.clear : Theme.Color.textPrimary.opacity(0.6),
                                 lineWidth: 1
                             )
                         )
@@ -200,7 +200,7 @@ struct FilterChip: View {
         Button(action: action) {
             Text(t(title))
                 .font(Typography.subtitle)
-                .foregroundStyle(isSelected ? .black : Theme.Color.textPrimary)
+                .foregroundStyle(isSelected ? Theme.Color.onAccent : Theme.Color.textPrimary)
                 .padding(.horizontal, 13)
                 .padding(.vertical, 8)
                 .background(

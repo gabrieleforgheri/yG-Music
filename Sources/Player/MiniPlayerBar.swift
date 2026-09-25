@@ -34,12 +34,12 @@ struct MiniPlayerBar: View {
 
             VStack(alignment: .leading, spacing: 0) {
                 Text(song.title)
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(Typography.system(14, .semibold))
                     .foregroundStyle(Theme.Color.textPrimary)
                     .lineLimit(1)
                 if let artist = song.artist, !artist.isEmpty {
                     Text(artist)
-                        .font(.system(size: 12))
+                        .font(Typography.system(12))
                         .foregroundStyle(Theme.Color.textPrimary.opacity(0.7))
                         .lineLimit(1)
                 }
@@ -61,7 +61,7 @@ struct MiniPlayerBar: View {
                 player.togglePlayPause()
             } label: {
                 Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
-                    .font(.system(size: 21))
+                    .font(Typography.system(21))
                     .foregroundStyle(Theme.Color.textPrimary)
                     .frame(width: 30, height: 30)
                 .contentShape(Rectangle())

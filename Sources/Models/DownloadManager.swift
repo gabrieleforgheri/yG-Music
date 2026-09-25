@@ -383,7 +383,7 @@ struct DownloadButton: View {
                 switch state {
                 case .none:
                     Image(systemName: "arrow.down.circle")
-                        .font(.system(size: size))
+                        .font(Typography.system(size))
                         .foregroundStyle(Theme.Color.textSecondary)
                 case .inProgress(let fraction):
                     ZStack {
@@ -401,7 +401,7 @@ struct DownloadButton: View {
                     .animation(.easeOut(duration: 0.25), value: fraction)
                 case .completed:
                     Image(systemName: "arrow.down.circle.fill")
-                        .font(.system(size: size))
+                        .font(Typography.system(size))
                         .foregroundStyle(Theme.Color.accent)
                 }
             }
