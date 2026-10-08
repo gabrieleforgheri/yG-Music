@@ -45,7 +45,12 @@ struct RootView: View {
             if client != nil { player.restoreState() }
             Task { await session.refreshMe() }
         }
+        // Connect: acceso per l'utente (impostazioni sul server), solo con Ruscello
+        .onReceive(session.$me) { me in
+            ConnectService.shared.configure(ruscello: session.ruscello, enabled: me?.connect ?? false, player: player)
+        }
         .onChange(of: scenePhase) { _, phase in
+            if phase == .active { ConnectService.shared.start() }
             // Uscendo si registra subito il punto raggiunto: se il sistema
             // chiude l'app in seguito, il salvataggio è già a posto.
             if phase != .active { player.saveState(force: true) }

@@ -133,6 +133,16 @@ final class PlayerEngine: ObservableObject {
     /// Nell'originale vengono sempre prima del resto della sorgente, anche
     /// quando la riproduzione casuale rimescola tutto il resto.
     @Published private(set) var manualQueue: [Song] = []
+    /// Cresce a ogni salto nel brano: Connect lo dice agli altri dispositivi.
+    @Published private(set) var seeks = 0
+    /// Cresce ogni volta che l'audio parte qui: per Connect la musica è di questo dispositivo.
+    @Published private(set) var starts = 0
+    /// La sorgente nell'ordine originale, per la sessione di Connect.
+    var sourceOrder: [Song] { unshuffledQueue }
+    var volume: Float {
+        get { player.volume }
+        set { player.volume = max(0, min(1, newValue)) }
+    }
     /// Evita di inviare due volte lo scrobble per lo stesso brano.
     private var scrobbledSongId: String?
     private var sleepTask: Task<Void, Never>?
@@ -206,6 +216,7 @@ final class PlayerEngine: ObservableObject {
         guard hasActiveTrack else { return }
         player.play()
         isPlaying = true
+        starts += 1
         updateNowPlayingPlaybackState()
     }
 
@@ -241,6 +252,7 @@ final class PlayerEngine: ObservableObject {
         // tornava indietro per un istante a ogni spostamento.
         elapsed = target
         isSeeking = true
+        seeks += 1
 
         let time = CMTime(seconds: target, preferredTimescale: 600)
         player.seek(to: time, toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] finished in
@@ -439,6 +451,7 @@ final class PlayerEngine: ObservableObject {
         if autoplay {
             player.play()
             isPlaying = true
+            starts += 1
         }
         elapsed = seconds
         updateNowPlayingInfo()
