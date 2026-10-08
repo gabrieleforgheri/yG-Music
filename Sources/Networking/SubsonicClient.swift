@@ -8,6 +8,11 @@ struct Credentials: Codable, Equatable {
     var baseURL: URL
     var username: String
     var password: String
+    /// Tipo del server dichiarato da `ping` (OpenSubsonic), ricordato per
+    /// sapere anche senza rete se le funzioni di yG Music ci sono.
+    var serverType: String? = nil
+
+    var isRuscello: Bool { serverType == "ruscello" }
 
     /// Normalizza quello che l'utente digita: aggiunge lo schema se manca,
     /// rimuove spazi e slash finali, accetta anche un `/rest` già incollato.
@@ -205,8 +210,10 @@ final class SubsonicClient: @unchecked Sendable {
 
     // MARK: - Endpoint
 
-    func ping() async throws {
-        _ = try await request("ping", as: SubsonicStatus.self)
+    /// Verifica le credenziali e restituisce il tipo di server, se lo dichiara.
+    @discardableResult
+    func ping() async throws -> String? {
+        try await request("ping", as: SubsonicStatus.self).type
     }
 
     // Artisti

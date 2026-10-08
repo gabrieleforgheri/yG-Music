@@ -18,6 +18,8 @@ final class AppSession: ObservableObject {
     /// copertina di una playlist.
     @Published private(set) var navidrome: NavidromeClient?
     @Published private(set) var username: String = ""
+    /// Il server è Ruscello: si accendono le funzioni di yG Music.
+    @Published private(set) var isRuscello = false
 
     /// Impostazioni utente persistite fuori dal portachiavi.
     @AppStorage("audioQuality") var audioQuality: AudioQuality = .lossless
@@ -32,6 +34,7 @@ final class AppSession: ObservableObject {
         // In sviluppo le credenziali possono arrivare dall'ambiente di lancio.
         if let injected = DebugAutoLogin.credentials {
             let candidate = SubsonicClient(credentials: injected)
+            isRuscello = (try? await candidate.ping()) == "ruscello"
             client = candidate
             navidrome = NavidromeClient(credentials: injected)
             username = injected.username
@@ -40,13 +43,19 @@ final class AppSession: ObservableObject {
         }
         #endif
 
-        guard let credentials = CredentialStore.load() else {
+        guard var credentials = CredentialStore.load() else {
             phase = .signedOut
             return
         }
+        isRuscello = credentials.isRuscello
         let candidate = SubsonicClient(credentials: credentials)
         do {
-            try await candidate.ping()
+            let type = try await candidate.ping()
+            if type != credentials.serverType {
+                credentials.serverType = type
+                CredentialStore.save(credentials)
+                isRuscello = credentials.isRuscello
+            }
             client = candidate
             navidrome = NavidromeClient(credentials: credentials)
             username = credentials.username
@@ -70,14 +79,20 @@ final class AppSession: ObservableObject {
         guard let baseURL = Credentials.normalize(server: server) else {
             throw SubsonicError.invalidServer
         }
-        let credentials = Credentials(baseURL: baseURL, username: username, password: password)
+        try await signIn(Credentials(baseURL: baseURL, username: username, password: password))
+    }
+
+    /// Apre la sessione con credenziali già pronte (anche quelle del login yrb4g.com).
+    func signIn(_ given: Credentials) async throws {
+        var credentials = given
         let candidate = SubsonicClient(credentials: credentials)
-        try await candidate.ping()
+        credentials.serverType = try await candidate.ping()
 
         CredentialStore.save(credentials)
+        isRuscello = credentials.isRuscello
         client = candidate
         navidrome = NavidromeClient(credentials: credentials)
-        self.username = username
+        self.username = credentials.username
         phase = .signedIn
     }
 
@@ -90,6 +105,7 @@ final class AppSession: ObservableObject {
         client = nil
         navidrome = nil
         username = ""
+        isRuscello = false
         phase = .signedOut
     }
 }

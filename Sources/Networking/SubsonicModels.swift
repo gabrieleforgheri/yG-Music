@@ -16,6 +16,8 @@ struct SubsonicStatus: Decodable {
     let status: String
     let version: String?
     let error: SubsonicErrorBody?
+    /// OpenSubsonic: nome del server (`ruscello`, `navidrome`, …).
+    let type: String?
 
     var isFailure: Bool { status == "failed" }
 }
@@ -48,8 +50,12 @@ struct Song: Codable, Identifiable, Hashable {
     let userRating: Int?
     let playCount: Int?
     let bpm: Int?
+    /// OpenSubsonic: `explicit`, `clean` o assente.
+    var explicitStatus: String? = nil
+    var replayGain: ReplayGain? = nil
 
     var isStarred: Bool { starred != nil }
+    var isExplicit: Bool { explicitStatus == "explicit" }
     /// Durata formattata `m:ss`, come nelle liste tracce.
     var durationText: String { Self.formatDuration(duration) }
 
@@ -57,6 +63,26 @@ struct Song: Codable, Identifiable, Hashable {
         guard let seconds, seconds > 0 else { return "0:00" }
         return String(format: "%d:%02d", seconds / 60, seconds % 60)
     }
+}
+
+struct ReplayGain: Codable, Hashable {
+    let trackGain: Double?
+}
+
+/// Data OpenSubsonic, con le parti che il server conosce.
+struct ItemDate: Codable, Hashable {
+    let year: Int?
+    let month: Int?
+    let day: Int?
+
+    var date: Date? {
+        guard let year, let month, let day else { return nil }
+        return Calendar(identifier: .gregorian).date(from: DateComponents(year: year, month: month, day: day))
+    }
+}
+
+struct RecordLabel: Codable, Hashable {
+    let name: String
 }
 
 struct Album: Codable, Identifiable, Hashable {
@@ -72,6 +98,10 @@ struct Album: Codable, Identifiable, Hashable {
     let created: String?
     let starred: String?
     let playCount: Int?
+    /// OpenSubsonic, da Ruscello: data d'uscita, etichette e tipo (`album`, `single`, `ep`, `compilation`).
+    var releaseDate: ItemDate? = nil
+    var recordLabels: [RecordLabel]? = nil
+    var releaseTypes: [String]? = nil
     /// Presente solo nella risposta di `getAlbum`.
     let song: [Song]?
 
@@ -123,6 +153,8 @@ struct Playlist: Codable, Identifiable, Hashable {
     /// Visibile agli altri utenti del server.
     let `public`: Bool?
     let entry: [Song]?
+    /// Ruscello: chiave di condivisione delle proprie playlist private.
+    var chiave: String? = nil
 
     var tracks: [Song] { entry ?? [] }
     var isPublic: Bool { self.public ?? false }
