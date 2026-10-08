@@ -1,6 +1,6 @@
 name: Navify
 options:
-  bundleIdPrefix: com.federico
+  bundleIdPrefix: com.gabrieleforghieri
   developmentLanguage: it
   deploymentTarget:
     iOS: "17.0"
@@ -25,7 +25,7 @@ targets:
       - path: Resources
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.federico.navify
+        PRODUCT_BUNDLE_IDENTIFIER: com.gabrieleforghieri.ygmusic
         SWIFT_EMIT_LOC_STRINGS: YES
         PRODUCT_NAME: Navify
         INFOPLIST_FILE: Resources/Info.plist
@@ -50,7 +50,7 @@ targets:
       - target: Navify
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.federico.navify.uitests
+        PRODUCT_BUNDLE_IDENTIFIER: com.gabrieleforghieri.ygmusic.uitests
         TEST_TARGET_NAME: Navify
         CODE_SIGNING_ALLOWED: NO
 
@@ -64,5 +64,5 @@ targets:
       - target: Navify
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.federico.navify.tests
+        PRODUCT_BUNDLE_IDENTIFIER: com.gabrieleforghieri.ygmusic.tests
         CODE_SIGNING_ALLOWED: NO

@@ -38,7 +38,7 @@ final class Connectivity: ObservableObject {
                 }
             }
         }
-        monitor.start(queue: DispatchQueue(label: "com.federico.navify.connectivity"))
+        monitor.start(queue: DispatchQueue(label: "com.gabrieleforghieri.ygmusic.connectivity"))
     }
 
     deinit {

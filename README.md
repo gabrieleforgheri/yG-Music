@@ -1,12 +1,15 @@
-# Navify
+# yG Music per iPhone
 
-Client Navidrome per iPhone, con gesti curati e una veste grafica che si
-cambia con un file JSON (vedi [Temi](#temi)). Si accede con indirizzo del
-server, utente e password Navidrome.
+Versione nativa di [yG Music](https://music.yrb4g.com/app/), il player di
+[Ruscello](https://music.yrb4g.com), costruita sul fork di
+[Navify](https://github.com/fredric27/navify) di Federico Buffagni
+("Powered by Navify"). Con un server Ruscello l'app ha tutte le funzioni di
+yG Music e si accede con l'account yrb4g.com; con un server Navidrome resta il
+client Navify di sempre (indirizzo, utente e password).
 
 Nessun asset proprietario è incluso: icone da SF Symbols, tipografia
 [Plus Jakarta Sans](https://github.com/tokotype/PlusJakartaSans) (licenza SIL
-OFL, in `Resources/Fonts`), simbolo dell'app disegnato per il progetto.
+OFL, in `Resources/Fonts`), icona e logo di yG (`ruscello/brand/`).
 
 ## Temi
 

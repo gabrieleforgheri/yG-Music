@@ -68,7 +68,7 @@ final class SubsonicClient: @unchecked Sendable {
     private let stableSalt = SubsonicClient.randomSalt()
 
     /// Nome client inviato a ogni richiesta; compare nei log di Navidrome.
-    private static let clientName = "Navify"
+    private static let clientName = "yG Music iOS"
     private static let apiVersion = "1.16.1"
 
     init(credentials: Credentials, session: URLSession? = nil) {

@@ -151,6 +151,9 @@ struct SettingsView: View {
                     section("Informazioni") {
                         row(title: "Versione", value: appVersion)
                         row(title: "Protocollo", value: "Subsonic 1.16.1")
+                        Link(destination: URL(string: "https://github.com/fredric27/navify")!) {
+                            row(title: "Powered by Navify", value: "GitHub")
+                        }
                     }
 
                     Button(role: .destructive) {

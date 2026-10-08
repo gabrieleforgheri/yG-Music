@@ -5,7 +5,7 @@ import Security
 /// La password non viene mai scritta in `UserDefaults` né nei log.
 enum CredentialStore {
 
-    private static let service = "com.federico.navify.credentials"
+    private static let service = "com.gabrieleforghieri.ygmusic.credentials"
     private static let account = "primary"
 
     static func save(_ credentials: Credentials) {
