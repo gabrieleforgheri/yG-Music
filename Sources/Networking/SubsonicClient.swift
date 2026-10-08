@@ -235,8 +235,11 @@ final class SubsonicClient: @unchecked Sendable {
         try await request("getArtistInfo2", parameters: ["id": id, "count": "12"], as: ArtistInfoPayload.self).artistInfo2
     }
 
-    func topSongs(artist name: String, limit: Int = 10) async throws -> [Song] {
-        try await request("getTopSongs", parameters: ["artist": name, "count": "\(limit)"], as: TopSongsPayload.self).songs
+    /// `id` fa trovare l'artista giusto a Ruscello anche con un omonimo più famoso.
+    func topSongs(artist name: String, id: String? = nil, limit: Int = 10) async throws -> [Song] {
+        var parameters = ["artist": name, "count": "\(limit)"]
+        if let id { parameters["id"] = id }
+        return try await request("getTopSongs", parameters: parameters, as: TopSongsPayload.self).songs
     }
 
     // Album

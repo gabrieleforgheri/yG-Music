@@ -34,6 +34,8 @@ struct SongRow: View {
     var onSavedTapped: ((Song) -> Void)? = nil
     /// Posizione nella lista, per le prove d'interfaccia.
     var index: Int? = nil
+    /// Testo al posto di "artista • album", come gli ascolti nei Popolari.
+    var secondaryOverride: String? = nil
 
     /// Il tema può togliere le copertine dalle liste: la riga diventa semplice.
     private var shownStyle: Style {
@@ -143,6 +145,7 @@ struct SongRow: View {
 
     /// Sotto il titolo: l'artista, e nelle liste miste anche l'album.
     private var secondaryLine: String {
+        if let secondaryOverride { return secondaryOverride }
         let artist = song.artist ?? ""
         switch shownStyle {
         case .plain, .queue:

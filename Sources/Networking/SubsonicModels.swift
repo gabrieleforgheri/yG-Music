@@ -107,6 +107,18 @@ struct Album: Codable, Identifiable, Hashable {
 
     var isStarred: Bool { starred != nil }
     var tracks: [Song] { song ?? [] }
+
+    enum ReleaseGroup { case album, single, compilation }
+
+    /// Album, singolo/EP o compilation, come `releaseGroup` della webapp.
+    var releaseGroup: ReleaseGroup {
+        switch releaseTypes?.first {
+        case "compilation": return .compilation
+        case "single", "ep": return .single
+        case "album": return .album
+        default: return (songCount ?? 0) <= 3 ? .single : .album
+        }
+    }
 }
 
 struct Artist: Codable, Identifiable, Hashable {

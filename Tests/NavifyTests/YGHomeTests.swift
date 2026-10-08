@@ -30,3 +30,27 @@ final class YGHomeTests: XCTestCase {
         XCTAssertEqual(RuscelloMix(id: "mx-a", kind: .artist, name: "Mina", artists: ["Mina", "Battisti"], coverArt: nil).subtitle, t("%@ e altri", "Mina, Battisti"))
     }
 }
+
+final class ArtistGroupsTests: XCTestCase {
+
+    private func album(_ types: [String]?, songs: Int) -> Album {
+        Album(id: "al-1", name: "A", artist: nil, artistId: nil, coverArt: nil, songCount: songs, duration: nil,
+              year: nil, genre: nil, created: nil, starred: nil, playCount: nil, releaseTypes: types, song: nil)
+    }
+
+    /// Come `releaseGroup` della webapp: prima il tipo OpenSubsonic, poi i brani.
+    func testReleaseGroup() {
+        XCTAssertEqual(album(["compilation"], songs: 20).releaseGroup, .compilation)
+        XCTAssertEqual(album(["ep"], songs: 6).releaseGroup, .single)
+        XCTAssertEqual(album(["album"], songs: 2).releaseGroup, .album)
+        XCTAssertEqual(album(nil, songs: 3).releaseGroup, .single)
+        XCTAssertEqual(album(nil, songs: 4).releaseGroup, .album)
+    }
+
+    func testArtistStatsPhotos() throws {
+        let stats = try JSONDecoder().decode(ArtistStats.self, from: Data(#"{"avatar":"https://a/x.jpg","plays":{"tr-1":12}}"#.utf8))
+        XCTAssertEqual(stats.photos.map(\.absoluteString), ["https://a/x.jpg"])
+        XCTAssertEqual(stats.plays["tr-1"], 12)
+        XCTAssertEqual(try JSONDecoder().decode(ArtistStats.self, from: Data("{}".utf8)).plays, [:])
+    }
+}

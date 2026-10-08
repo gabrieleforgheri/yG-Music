@@ -4,6 +4,8 @@ import SwiftUI
 enum Route: Hashable {
     case album(id: String, title: String)
     case artist(id: String, name: String)
+    /// Discografia completa di un artista, con i filtri Album / Singoli / Compilation.
+    case artistDiscography(id: String, name: String)
     case playlist(id: String, name: String)
     case genre(name: String)
     case likedSongs
@@ -28,6 +30,8 @@ extension View {
                 AlbumView(albumId: id, placeholderTitle: title)
             case .artist(let id, let name):
                 ArtistView(artistId: id, placeholderName: name)
+            case .artistDiscography(let id, let name):
+                ArtistDiscographyView(artistId: id, artistName: name)
             case .playlist(let id, let name):
                 PlaylistView(playlistId: id, placeholderName: name)
             case .genre(let name):

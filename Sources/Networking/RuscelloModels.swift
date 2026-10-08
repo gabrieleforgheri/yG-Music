@@ -108,7 +108,35 @@ struct RuscelloHome: Codable, Equatable {
     }
 }
 
+/// Ascoltatori, foto, galleria, biografia e ascolti dei brani di un artista, da Spotify.
+struct ArtistStats: Codable, Equatable {
+    var listeners: Int?
+    var avatar: String?
+    var header: String?
+    var gallery: [String]?
+    var bio: String?
+    var plays: [String: Int] = [:]
+
+    init() {}
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        listeners = try c.decodeIfPresent(Int.self, forKey: .listeners)
+        avatar = try c.decodeIfPresent(String.self, forKey: .avatar)
+        header = try c.decodeIfPresent(String.self, forKey: .header)
+        gallery = try c.decodeIfPresent([String].self, forKey: .gallery)
+        bio = try c.decodeIfPresent(String.self, forKey: .bio)
+        plays = try c.decodeIfPresent([String: Int].self, forKey: .plays) ?? [:]
+    }
+
+    var photos: [URL] {
+        let list = gallery?.isEmpty == false ? gallery! : avatar.map { [$0] } ?? []
+        return list.compactMap(URL.init(string:))
+    }
+}
+
 extension RuscelloClient {
+    func artistStats(_ id: String) async throws -> ArtistStats { try await get("artista/\(id)/ascolti") }
+
     func home(seeds: [String]) async throws -> RuscelloHome {
         try await get("home", query: seeds.prefix(10).map { URLQueryItem(name: "seme", value: $0) })
     }

@@ -21,6 +21,14 @@ struct ArtistView: View {
     @State private var isShowingAllTopSongs = false
     @State private var songMenuTarget: Song?
     @State private var isBiographyExpanded = false
+    /// Da Spotify, tramite Ruscello: ascoltatori, foto, galleria, biografia, ascolti dei brani.
+    @State private var stats = ArtistStats()
+    /// I 50 brani più noti: i primi 10 sono i Popolari, gli altri danno "Appare in".
+    @State private var featured: [Song] = []
+    /// Con Ruscello il corpo aspetta popolari e ascolti (questi al massimo 1,5 s),
+    /// così la pagina non cambia forma un attimo dopo.
+    @State private var isReady = false
+    @State private var isAboutOpen = false
 
     /// Altezza dell'immagine di testa a riposo.
     private let headerHeight: CGFloat = 340
@@ -29,8 +37,22 @@ struct ArtistView: View {
     private var albums: [Album] {
         (artist?.albums ?? []).sorted { ($0.year ?? 0) > ($1.year ?? 0) }
     }
-    private var singles: [Album] { albums.filter { ($0.songCount ?? 0) <= 3 } }
-    private var fullAlbums: [Album] { albums.filter { ($0.songCount ?? 0) > 3 } }
+    private var singles: [Album] { albums.filter { $0.releaseGroup == .single } }
+    private var fullAlbums: [Album] { albums.filter { $0.releaseGroup == .album } }
+    private var compilations: [Album] { albums.filter { $0.releaseGroup == .compilation } }
+
+    /// "Appare in", come Spotify: album di altri dove l'artista è su un brano noto.
+    private var appearsOn: [Album] {
+        let own = Set(albums.map(\.id))
+        var seen = Set<String>()
+        return featured.compactMap { song in
+            guard let albumId = song.albumId, song.artistId != artistId, !own.contains(albumId),
+                  seen.insert(albumId).inserted else { return nil }
+            return Album(id: albumId, name: song.album ?? "", artist: song.artist, artistId: song.artistId,
+                         coverArt: song.coverArt, songCount: nil, duration: nil, year: nil, genre: nil,
+                         created: nil, starred: nil, playCount: nil, song: nil)
+        }
+    }
 
     var body: some View {
         ZStack(alignment: .top) {
@@ -40,10 +62,12 @@ struct ArtistView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     photoHeader
                     actionRow
-                    popularSongs
-                    discography
-                    about
-                    similarArtists
+                    if isReady || !session.isRuscello {
+                        popularSongs
+                        discography
+                        similarArtists
+                        about
+                    }
                 }
                 .padding(.bottom, MainTabView.bottomContentInset)
                 .background(ScrollOffsetReader(offset: $scrollOffset))
@@ -66,6 +90,9 @@ struct ArtistView: View {
         .toolbar(.hidden, for: .navigationBar)
         .task { await load() }
         .slideUpSheet(item: $songMenuTarget, heightRatio: 0.62) { SongActionSheet(song: $0) }
+        .slideUpSheet(isPresented: $isAboutOpen, heightRatio: 0.85) {
+            ArtistAboutSheet(name: name, stats: stats)
+        }
     }
 
     // MARK: Testata
@@ -88,15 +115,22 @@ struct ArtistView: View {
                 )
                 .frame(height: headerHeight + stretch)
 
-                Text(name)
-                    .font(Typography.system(42, .black))
-                    .accessibilityIdentifier("artist.title")
-                    .foregroundStyle(Theme.Color.textPrimary)
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.6)
-                    .shadow(color: .black.opacity(0.5), radius: 8, y: 2)
-                    .padding(.horizontal, Theme.Metric.screenPadding)
-                    .padding(.bottom, 14)
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(name)
+                        .font(Typography.system(42, .black))
+                        .accessibilityIdentifier("artist.title")
+                        .foregroundStyle(Theme.Color.textPrimary)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.6)
+                    if let listeners = stats.listeners {
+                        Text(t("%@ ascoltatori mensili", listeners.formatted(.number.notation(.compactName))))
+                            .font(Typography.system(14, .medium))
+                            .foregroundStyle(Theme.Color.textPrimary)
+                    }
+                }
+                .shadow(color: .black.opacity(0.5), radius: 8, y: 2)
+                .padding(.horizontal, Theme.Metric.screenPadding)
+                .padding(.bottom, 14)
             }
             .frame(width: proxy.size.width, height: headerHeight + stretch)
             .offset(y: -stretch)
@@ -106,7 +140,14 @@ struct ArtistView: View {
 
     /// Solo l'immagine grande di `getArtistInfo2` è affidabile su Navidrome:
     /// `artistImageUrl` e le varianti ridotte possono rispondere con un errore.
+    /// Con Ruscello la testata larga di Spotify, poi la sua foto, poi quella di Deezer;
+    /// dopo la risposta di Spotify, perché la foto di Deezer non lampeggi prima.
     private var photoURL: URL? {
+        if session.isRuscello {
+            guard isReady else { return nil }
+            let raw = stats.header ?? stats.avatar ?? info?.largeImageUrl ?? artist?.artistImageUrl
+            return raw.flatMap(URL.init(string:))
+        }
         guard let raw = info?.largeImageUrl ?? info?.mediumImageUrl else { return nil }
         return URL(string: raw)
     }
@@ -188,7 +229,8 @@ struct ArtistView: View {
                         style: .ranked(index + 1),
                         isCurrent: player.currentSong?.id == song.id,
                         onTap: { player.play(songs: topSongs, startAt: index, context: context) },
-                        onMenu: { songMenuTarget = song }
+                        onMenu: { songMenuTarget = song },
+                        secondaryOverride: stats.plays[song.id].map { $0.formatted(.number) }
                     )
                     .padding(.horizontal, Theme.Metric.screenPadding)
                     .swipeToQueue(song)
@@ -221,17 +263,31 @@ struct ArtistView: View {
         if !singles.isEmpty {
             albumShelf(t("Singoli e EP"), albums: singles)
         }
+        if !compilations.isEmpty {
+            albumShelf(t("Compilation"), albums: compilations)
+        }
+        if !appearsOn.isEmpty {
+            albumShelf(t("Appare in"), albums: appearsOn, showsArtist: true)
+        }
     }
 
-    private func albumShelf(_ title: String, albums: [Album]) -> some View {
+    private func albumShelf(_ title: String, albums: [Album], showsArtist: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: 14) {
-            SectionHeader(title)
-            Shelf(items: albums) { album in
+            SectionHeader(title) {
+                if !showsArtist, albums.count > 6 {
+                    NavigationLink(value: Route.artistDiscography(id: artistId, name: name)) {
+                        Text("Mostra tutto")
+                            .font(Typography.caption)
+                            .foregroundStyle(Theme.Color.textSecondary)
+                    }
+                }
+            }
+            Shelf(items: Array(albums.prefix(12))) { album in
                 NavigationLink(value: Route.album(id: album.id, title: album.name)) {
                     ShelfCard(
                         coverArt: album.coverArt,
                         title: album.name,
-                        subtitle: album.year.map(String.init)
+                        subtitle: showsArtist ? album.artist : album.year.map(String.init)
                     )
                 }
                 .buttonStyle(PressableButtonStyle(scale: 0.97))
@@ -245,7 +301,10 @@ struct ArtistView: View {
 
     @ViewBuilder
     private var about: some View {
-        if let biography = info?.biography?.strippingHTML, !biography.isEmpty {
+        if !stats.photos.isEmpty || stats.bio?.isEmpty == false {
+            ArtistAboutCard(stats: stats) { isAboutOpen = true }
+                .padding(.bottom, Theme.Metric.sectionSpacing)
+        } else if let biography = info?.biography?.strippingHTML, !biography.isEmpty {
             VStack(alignment: .leading, spacing: 12) {
                 SectionHeader("Informazioni")
 
@@ -270,14 +329,15 @@ struct ArtistView: View {
         let similar = info?.similar ?? []
         if !similar.isEmpty {
             VStack(alignment: .leading, spacing: 14) {
-                SectionHeader("Ti potrebbero piacere")
+                SectionHeader(session.isRuscello ? "Ai fan piace anche" : "Ti potrebbero piacere")
                 Shelf(items: similar) { other in
                     NavigationLink(value: Route.artist(id: other.id, name: other.name)) {
                         ShelfCard(
                             coverArt: other.coverArt,
                             title: other.name,
                             subtitle: t("Artista"),
-                            artistId: other.id,
+                            remoteURL: session.isRuscello ? other.imageURL : nil,
+                            artistId: session.isRuscello && other.imageURL != nil ? nil : other.id,
                             isCircular: true,
                             placeholderSymbol: "person.fill"
                         )
@@ -286,6 +346,7 @@ struct ArtistView: View {
                     .collectionContextMenu(.artist(other), in: navigator)
                 }
             }
+            .padding(.bottom, Theme.Metric.sectionSpacing)
         }
     }
 
@@ -298,10 +359,35 @@ struct ArtistView: View {
         artist = loaded
 
         async let infoTask = try? client.artistInfo(id: artistId)
-        async let topTask = try? client.topSongs(artist: loaded?.name ?? placeholderName, limit: 20)
+        async let topTask = try? client.topSongs(
+            artist: loaded?.name ?? placeholderName,
+            id: session.isRuscello ? artistId : nil,
+            limit: session.isRuscello ? 50 : 20
+        )
+        if let ruscello = session.ruscello {
+            // gli ascolti di Spotify al massimo 1,5 s: dopo la pagina si mostra senza
+            let id = artistId
+            let statsTask = Task { try? await ruscello.artistStats(id) }
+            let first = await withTaskGroup(of: ArtistStats?.self) { group in
+                group.addTask { await statsTask.value }
+                group.addTask { try? await Task.sleep(for: .seconds(1.5)); return nil }
+                let winner = await group.next() ?? nil
+                group.cancelAll()
+                return winner
+            }
+            if let first {
+                stats = first
+            } else {
+                Task { if let late = await statsTask.value { stats = late } }
+            }
+        }
 
         info = await infoTask ?? nil
         var top = await topTask ?? []
+        if session.isRuscello {
+            featured = top
+            top = Array(top.prefix(10))
+        }
 
         // Se il server non conosce i brani più ascoltati, si ripiega sulle tracce
         // dei suoi album, così la sezione non resta vuota.
@@ -310,6 +396,7 @@ struct ArtistView: View {
             top = album.tracks
         }
         topSongs = top
+        isReady = true
 
         if let cached = DominantColorCache.shared.cached(for: loaded?.coverArt) {
             tint = cached
