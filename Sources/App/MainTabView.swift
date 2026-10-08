@@ -167,6 +167,11 @@ struct MainTabView: View {
         .overlay {
             NowPlayingOverlay(isPresented: $isNowPlayingPresented)
         }
+        // Gli avvisi stanno sopra a tutto, lettore compreso, appena sopra il mini player.
+        .overlay(alignment: .bottom) {
+            ToastView()
+                .padding(.bottom, Theme.Metric.miniPlayerHeight + Theme.Metric.tabBarHeight + 14)
+        }
         .onChange(of: navigator.pendingRoute) { _, route in
             guard route != nil else { return }
             let closesPlayer = navigator.shouldCloseNowPlaying
