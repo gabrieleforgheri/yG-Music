@@ -342,7 +342,7 @@
 "Importato da file" = "Imported from a file";
 "Importa tema…" = "Import theme…";
 "Esporta tema attuale" = "Export current theme";
-"Tema di Navify" = "Navify theme";
+"Tema di yG Music" = "yG Music theme";
 "Un tema è un file JSON con colori, carattere, misure e disposizione. Esporta quello attuale per avere un modello da modificare. Cambiando tema l'interfaccia riparte dalla Home; la musica non si ferma." = "A theme is a JSON file with colors, font, sizes and layout. Export the current one to get a template to edit. Changing theme restarts the interface from Home; the music keeps playing.";
 "Tema non valido" = "Invalid theme";
 "OK" = "OK";

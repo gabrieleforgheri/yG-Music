@@ -68,6 +68,12 @@ final class ThemeSpecTests: XCTestCase {
         XCTAssertEqual(try ThemeSpec.decode(spec.encoded()), spec)
     }
 
+    func testDefaultThemeIsYGMusic() {
+        XCTAssertEqual(ThemeStore.presets.first?.id, "yg")
+        XCTAssertEqual(ThemeSpec().colors[.accent], 0x1DB954FF)
+        XCTAssertEqual(ThemeSpec().colors[.base], 0x121212FF)
+    }
+
     func testBundledPresetsAreValid() throws {
         let bundle = Bundle(for: ThemeStore.self)
         for preset in ThemeStore.presets.dropFirst() {

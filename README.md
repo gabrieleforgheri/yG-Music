@@ -14,8 +14,9 @@ OFL, in `Resources/Fonts`), icona e logo di yG (`ruscello/brand/`).
 ## Temi
 
 Colori, carattere, misure e alcune varianti di impaginazione vengono dal tema
-attivo, scelto in Impostazioni → Aspetto. Inclusi: **Navify** (predefinito,
-scuro con accento ambra), **Navify Chiaro** e **Notte**
+attivo, scelto in Impostazioni → Aspetto. Inclusi: **yG Music** (predefinito,
+fondo `#121212` e verde `#1DB954`, come la webapp), **Navify** (accento
+ambra), **Navify Chiaro** e **Notte**
 (`Resources/Themes/theme-<id>.json`). "Importa tema…" legge un file JSON
 dall'app File; "Esporta tema attuale" produce il file completo, da usare come
 modello.
@@ -99,6 +100,11 @@ finché il computer con AltServer è acceso sulla stessa rete, altrimenti si
 reinstalla a mano.
 
 ## Prove
+
+Le prove si eseguono sull'iPhone collegato al Mac, mai sul simulatore:
+`./Scripts/test_device.sh` (tutte le prove unitarie) o
+`./Scripts/test_device.sh NavifyTests/QueueOrderingTests`. Firma con l'Apple ID
+gratuito solo per la prova (`NAVIFY_TEAM`, `NAVIFY_DEVICE` per cambiarli).
 
 Due prove d'interfaccia coprono i comandi in fondo al lettore, nate da un
 difetto per cui il selettore dell'uscita audio apriva la pagina dell'artista:

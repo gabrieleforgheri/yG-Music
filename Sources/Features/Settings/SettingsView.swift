@@ -96,7 +96,7 @@ struct SettingsView: View {
 
                         actionRow("Importa tema…") { isImportingTheme = true }
 
-                        ShareLink(item: ThemeFile(), preview: SharePreview(t("Tema di Navify"))) {
+                        ShareLink(item: ThemeFile(), preview: SharePreview(t("Tema di yG Music"))) {
                             actionLabel("Esporta tema attuale")
                         }
                         .buttonStyle(.plain)

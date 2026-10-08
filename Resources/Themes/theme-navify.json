@@ -1,0 +1,29 @@
+{
+  "name": "Navify",
+  "scheme": "dark",
+  "font": "jakarta",
+  "colors": {
+    "base": "#0F1115",
+    "surface": "#161A20",
+    "surfaceHighlight": "#222832",
+    "field": "#262C36",
+    "black": "#0A0C10",
+    "libraryContent": "#0B0D11",
+    "onLight": "#0F1115",
+    "sheet": "#1B2028",
+    "accent": "#F5A524",
+    "accentBright": "#FFB938",
+    "onAccent": "#1A1204",
+    "textSecondary": "#A7AFBC",
+    "textTertiary": "#6B7280",
+    "artworkPlaceholder": "#262C36",
+    "error": "#F87171",
+    "likedTint": "#9F1239",
+    "likedTintLight": "#FB7185"
+  },
+  "metrics": {
+    "artworkRadius": 6,
+    "cardRadius": 10,
+    "miniPlayerRadius": 10
+  }
+}

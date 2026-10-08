@@ -1,0 +1,15 @@
+#!/bin/sh
+# Prove unitarie sull'iPhone collegato al Mac, mai sul simulatore.
+# La firma (Apple ID gratuito) si accende solo qui: il progetto resta senza firma.
+#   ./Scripts/test_device.sh                 tutte le prove unitarie
+#   ./Scripts/test_device.sh NavifyTests/QueueOrderingTests
+set -e
+cd "$(dirname "$0")/.."
+DEVICE=${NAVIFY_DEVICE:-$(xcrun devicectl list devices 2>/dev/null | grep 'available (paired)' | grep 'iPhone' | grep -oE '[0-9A-F]{8}-[0-9A-F]{16}' | head -1)}
+[ -n "$DEVICE" ] || { echo "Nessun iPhone collegato"; exit 1; }
+xcodegen generate -q
+xcodebuild test -project Navify.xcodeproj -scheme Navify -destination "id=$DEVICE" \
+  -derivedDataPath build/dd-device -only-testing:"${1:-NavifyTests}" -allowProvisioningUpdates \
+  DEVELOPMENT_TEAM=${NAVIFY_TEAM:-HKR6AKCLPA} CODE_SIGN_STYLE=Automatic CODE_SIGNING_ALLOWED=YES \
+  CODE_SIGNING_REQUIRED=YES CODE_SIGN_IDENTITY="Apple Development" GENERATE_INFOPLIST_FILE=YES \
+  2>&1 | grep -E "error:|Test Case .* failed|Executed .* tests|\*\* TEST"
