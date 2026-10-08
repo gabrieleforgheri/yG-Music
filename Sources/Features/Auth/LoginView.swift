@@ -1,12 +1,14 @@
+import AuthenticationServices
 import SwiftUI
 
-/// Accesso al server Navidrome.
-///
-/// Servono indirizzo del server, utente e password. Logo in alto, titolo
+/// Accesso: con l'account yrb4g.com (Ruscello, yG Music) oppure a un server
+/// Navidrome con indirizzo, utente e password. Logo in alto, titolo
 /// grande, campi con etichetta sopra e un unico pulsante pieno d'accento.
 struct LoginView: View {
 
     @EnvironmentObject private var session: AppSession
+    @Environment(\.webAuthenticationSession) private var webAuthentication
+    @State private var isSigningInWithYrb = false
 
     @State private var server = ""
     @State private var username = ""
@@ -38,11 +40,35 @@ struct LoginView: View {
                         .padding(.top, 44)
                         .padding(.bottom, 28)
 
-                    Text("Accedi al tuo server")
+                    Text("Accedi a yG Music")
                         .font(Typography.system(28, .bold))
                         .foregroundStyle(Theme.Color.textPrimary)
                         .multilineTextAlignment(.center)
                         .padding(.bottom, 32)
+
+                    Button(action: signInWithYrb) {
+                        ZStack {
+                            Capsule().fill(Theme.Color.accentBright)
+                            if isSigningInWithYrb {
+                                ProgressView()
+                                    .progressViewStyle(.circular)
+                                    .tint(Theme.Color.onAccent)
+                            } else {
+                                Text("Accedi con yrb4g.com")
+                                    .font(Typography.system(16, .bold))
+                                    .foregroundStyle(Theme.Color.onAccent)
+                            }
+                        }
+                        .frame(height: 50)
+                    }
+                    .disabled(isSigningInWithYrb || isSubmitting)
+                    .padding(.horizontal, 32)
+
+                    Text("Oppure accedi a un server Navidrome")
+                        .font(Typography.subtitle)
+                        .foregroundStyle(Theme.Color.textSecondary)
+                        .padding(.top, 36)
+                        .padding(.bottom, 18)
 
                     VStack(spacing: 18) {
                         LoginField(
@@ -58,7 +84,7 @@ struct LoginView: View {
 
                         LoginField(
                             label: "Nome utente",
-                            placeholder: "Il tuo utente Navidrome",
+                            placeholder: "Il tuo utente",
                             text: $username,
                             contentType: .username,
                             submitLabel: .next
@@ -106,15 +132,15 @@ struct LoginView: View {
 
                     Button(action: submit) {
                         ZStack {
-                            Capsule().fill(Theme.Color.accentBright)
+                            Capsule().strokeBorder(Theme.Color.textPrimary.opacity(0.6), lineWidth: 1)
                             if isSubmitting {
                                 ProgressView()
                                     .progressViewStyle(.circular)
-                                    .tint(Theme.Color.onAccent)
+                                    .tint(Theme.Color.textPrimary)
                             } else {
                                 Text("Accedi")
                                     .font(Typography.system(16, .bold))
-                                    .foregroundStyle(Theme.Color.onAccent)
+                                    .foregroundStyle(Theme.Color.textPrimary)
                             }
                         }
                         .frame(height: 50)
@@ -141,6 +167,30 @@ struct LoginView: View {
         .tint(Theme.Color.accent)
         .animation(Theme.Motion.control, value: errorMessage)
 
+    }
+
+    /// Login di yrb4g.com nella finestra di sistema: chiede conferma, poi il
+    /// server dà a questo iPhone una sua password (vedi `YrbLogin`).
+    private func signInWithYrb() {
+        focusedField = nil
+        isSigningInWithYrb = true
+        errorMessage = nil
+        let start = YrbLogin.start()
+        Task {
+            defer { isSigningInWithYrb = false }
+            do {
+                let callback = try await webAuthentication.authenticate(
+                    using: start.url,
+                    callbackURLScheme: YrbLogin.callbackScheme
+                )
+                guard let code = YrbLogin.code(from: callback) else { return }
+                try await session.signIn(YrbLogin.credentials(code: code, verifier: start.verifier))
+            } catch let error as ASWebAuthenticationSessionError where error.code == .canceledLogin {
+                // chiuso dall'utente: nessun messaggio
+            } catch {
+                errorMessage = (error as? SubsonicError)?.errorDescription ?? error.localizedDescription
+            }
+        }
     }
 
     private func submit() {
