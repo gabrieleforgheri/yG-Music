@@ -101,6 +101,9 @@ reinstalla a mano.
 
 ## Prove
 
+Per provare l'app sull'iPhone collegato: `./Scripts/install_device.sh` (Debug,
+firmata con l'Apple ID gratuito, poi aperta).
+
 Le prove si eseguono sull'iPhone collegato al Mac, mai sul simulatore:
 `./Scripts/test_device.sh` (tutte le prove unitarie) o
 `./Scripts/test_device.sh NavifyTests/QueueOrderingTests`. Firma con l'Apple ID
