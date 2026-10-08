@@ -54,7 +54,7 @@ struct LoginView: View {
                                     .progressViewStyle(.circular)
                                     .tint(Theme.Color.onAccent)
                             } else {
-                                Text("Accedi con yrb4g.com")
+                                Text("Accedi con yG")
                                     .font(Typography.system(16, .bold))
                                     .foregroundStyle(Theme.Color.onAccent)
                             }
