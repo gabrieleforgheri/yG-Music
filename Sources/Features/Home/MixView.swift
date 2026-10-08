@@ -16,6 +16,9 @@ struct MixView: View {
     @State private var scrollOffset: CGFloat = 0
     @State private var songMenuTarget: Song?
     @State private var isSaving = false
+    /// Il mix di Ruscello com'è sul server (titolo, artisti), dopo il caricamento.
+    @State private var card: RuscelloMix?
+    @EnvironmentObject private var navigator: Navigator
 
     private let artworkSize: CGFloat = 200
     private var tint: Color { Color(hex: mix.tintHex) }
@@ -57,20 +60,7 @@ struct MixView: View {
         let shrink = min(1, max(0, scrollOffset / (artworkSize * 1.2)))
         let size = artworkSize * (1 - shrink * 0.35)
 
-        return ZStack(alignment: .bottom) {
-            Artwork(coverArt: mix.coverArt, size: size)
-            Text(mix.title.uppercased())
-                .font(Typography.system(17, .heavy))
-                .foregroundStyle(.white)
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
-                .padding(.horizontal, 10)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .frame(height: size * 0.22)
-                .background(tint)
-        }
-        .frame(width: size, height: size)
-        .clipShape(RoundedRectangle(cornerRadius: Theme.Metric.artworkRadius, style: .continuous))
+        return MixArtwork(mix: mix, size: size)
         .shadow(color: .black.opacity(0.5), radius: 18, y: 10)
         .opacity(1 - shrink)
         .frame(maxWidth: .infinity)
@@ -92,8 +82,14 @@ struct MixView: View {
                 .foregroundStyle(Theme.Color.textSecondary)
                 .lineLimit(2)
 
+            if isRuscelloMix {
+                Text("yG Music")
+                    .font(Typography.system(13, .bold))
+                    .foregroundStyle(Theme.Color.textPrimary)
+            }
+
             if !songs.isEmpty {
-                Text("\(songs.count) brani")
+                Text(summary)
                     .font(Typography.subtitle)
                     .foregroundStyle(Theme.Color.textSecondary)
             }
@@ -102,8 +98,52 @@ struct MixView: View {
         .padding(.bottom, 14)
     }
 
+    private var isRuscelloMix: Bool {
+        if case .ruscello = mix.source { return true }
+        return false
+    }
+
+    /// "N brani • 1 h 2 min", come le playlist.
+    private var summary: String {
+        let seconds = songs.reduce(0) { $0 + ($1.duration ?? 0) }
+        return tCount(songs.count, one: "1 brano", many: "%lld brani") + " • " + AlbumView.formatTotalDuration(seconds)
+    }
+
+    /// Per i mix di Ruscello: salva nella libreria e menu, come le playlist della webapp.
+    private var ruscelloActions: some View {
+        HStack(spacing: 20) {
+            if let card {
+                let saved = library.isSaved(mix: card.id)
+                Button {
+                    library.toggleSave(mix: card)
+                } label: {
+                    Image(systemName: saved ? "checkmark.circle.fill" : "plus.circle")
+                        .font(Typography.system(24))
+                        .foregroundStyle(saved ? Theme.Color.accent : Theme.Color.textSecondary)
+                        .frame(width: 28, height: 28)
+                }
+                .buttonStyle(PressableButtonStyle())
+                .accessibilityLabel(saved ? "Rimuovi dalla libreria" : "Aggiungi alla libreria")
+
+                Button {
+                    navigator.contextTarget = .mix(card)
+                } label: {
+                    Image(systemName: "ellipsis")
+                        .font(Typography.system(20, .bold))
+                        .foregroundStyle(Theme.Color.textSecondary)
+                        .frame(width: 28, height: 28)
+                }
+                .buttonStyle(PressableButtonStyle())
+                .accessibilityLabel("Altre opzioni")
+            }
+        }
+    }
+
     private var actionRow: some View {
         HStack(spacing: 20) {
+          if isRuscelloMix {
+            ruscelloActions
+          } else {
             // Un mix è ricalcolato ogni volta: salvarlo lo congela in una playlist vera.
             Button {
                 saveAsPlaylist()
@@ -132,6 +172,7 @@ struct MixView: View {
             }
             .buttonStyle(PressableButtonStyle())
             .accessibilityLabel("Rigenera il mix")
+          }
 
             Spacer()
 
@@ -220,7 +261,10 @@ struct MixView: View {
             songs = (try? await client.similarSongs(to: songId, limit: 50)) ?? []
 
         case .ruscello(let id):
-            songs = (try? await session.ruscello?.mix(id).songs) ?? []
+            if let detail = try? await session.ruscello?.mix(id) {
+                songs = detail.songs
+                card = detail.card
+            }
 
         case .artist(let id, let name):
             // Si parte dai brani più noti dell'artista e si allarga ai suoi simili,

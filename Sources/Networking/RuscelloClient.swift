@@ -35,7 +35,7 @@ struct RuscelloClient: Sendable {
         _ path: String,
         query: [URLQueryItem] = [],
         json body: (any Encodable)? = nil,
-        as type: T.Type = EmptyPayload.self
+        as type: T.Type
     ) async throws -> T {
         guard let url = url(path, query: query) else { throw SubsonicError.invalidServer }
         var request = URLRequest(url: url)
@@ -45,6 +45,11 @@ struct RuscelloClient: Sendable {
             request.httpBody = try JSONEncoder().encode(body)
         }
         return try await perform(request, as: type)
+    }
+
+    /// Come `send`, quando la risposta non serve (204).
+    func send(_ method: String, _ path: String, query: [URLQueryItem] = [], json body: (any Encodable)? = nil) async throws {
+        _ = try await send(method, path, query: query, json: body, as: EmptyPayload.self)
     }
 
     /// Un corpo binario, come la copertina di una playlist.

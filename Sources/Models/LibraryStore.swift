@@ -10,6 +10,8 @@ final class LibraryStore: ObservableObject {
     @Published private(set) var savedAlbums: [Album] = []
     @Published private(set) var followedArtists: [Artist] = []
     @Published private(set) var playlists: [Playlist] = []
+    /// Mix di yG Music salvati nella libreria (solo con Ruscello).
+    @Published private(set) var savedMixes: [RuscelloMix] = []
     @Published private(set) var isLoading = false
     @Published var errorMessage: String?
 
@@ -19,6 +21,8 @@ final class LibraryStore: ObservableObject {
     private var followedArtistIds: Set<String> = []
 
     private(set) var storedClient: SubsonicClient?
+    /// L'API di yG Music: va impostata prima di `client`, che fa partire il caricamento.
+    var ruscello: RuscelloClient?
 
     var client: SubsonicClient? {
         get { storedClient }
@@ -43,6 +47,7 @@ final class LibraryStore: ObservableObject {
     func isLiked(_ song: Song) -> Bool { likedSongIds.contains(song.id) }
     func isSaved(_ album: Album) -> Bool { savedAlbumIds.contains(album.id) }
     func isFollowed(_ artist: Artist) -> Bool { followedArtistIds.contains(artist.id) }
+    func isSaved(mix id: String) -> Bool { savedMixes.contains { $0.id == id } }
 
     // MARK: Caricamento
 
@@ -53,6 +58,7 @@ final class LibraryStore: ObservableObject {
 
         async let starredTask = try? client.starred()
         async let playlistsTask = try? client.playlists()
+        async let mixesTask = try? ruscello?.mixes()
 
         if let starred = await starredTask {
             likedSongs = starred.songs
@@ -66,6 +72,10 @@ final class LibraryStore: ObservableObject {
             await LibraryCache.shared.save(starred.songs, in: .likedSongs)
             await LibraryCache.shared.save(starred.albums, in: .savedAlbums)
             await LibraryCache.shared.save(starred.artists, in: .followedArtists)
+        }
+        if let mixes = await mixesTask {
+            savedMixes = mixes.saved
+            await LibraryCache.shared.save(mixes.saved, in: .savedMixes)
         }
         // Una risposta mancata non svuota quello che è già a schermo.
         if let items = await playlistsTask {
@@ -92,9 +102,29 @@ final class LibraryStore: ObservableObject {
         if let items = await LibraryCache.shared.load([Playlist].self, from: .playlists) {
             playlists = items
         }
+        if ruscello != nil, let mixes = await LibraryCache.shared.load([RuscelloMix].self, from: .savedMixes) {
+            savedMixes = mixes
+        }
     }
 
     // MARK: Modifiche
+
+    /// Salva o toglie un mix dalla libreria, subito; se il server rifiuta si torna indietro.
+    func toggleSave(mix: RuscelloMix) {
+        guard let ruscello else { return }
+        let saving = !isSaved(mix: mix.id)
+        let before = savedMixes
+        savedMixes = saving ? [mix] + savedMixes : savedMixes.filter { $0.id != mix.id }
+        Task {
+            do {
+                try await ruscello.send(saving ? "POST" : "DELETE", "mix/\(mix.id)/salva")
+                toast(saving ? t("Aggiunto alla tua libreria") : t("Rimosso dalla tua libreria"))
+            } catch {
+                savedMixes = before
+                toast(t("Non è stato possibile salvare"))
+            }
+        }
+    }
 
     /// Il cuore cambia subito stato; se il server rifiuta si torna indietro.
     func toggleLike(song: Song) {

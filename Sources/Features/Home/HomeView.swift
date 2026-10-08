@@ -378,22 +378,8 @@ struct MixCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            ZStack(alignment: .bottom) {
-                Artwork(coverArt: mix.coverArt, size: side, cornerRadius: Theme.Metric.artworkRadius)
-
-                Text(mix.title.uppercased())
-                    .font(Typography.system(13, .heavy))
-                    .foregroundStyle(Color.readable(onHex: mix.tintHex))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                    .padding(.horizontal, 8)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .frame(height: 34)
-                    .background(Color(hex: mix.tintHex))
-            }
-            .frame(width: side, height: side)
-            .clipShape(RoundedRectangle(cornerRadius: Theme.Metric.artworkRadius, style: .continuous))
-            .shadow(color: .black.opacity(0.4), radius: 6, y: 3)
+            MixArtwork(mix: mix, size: side)
+                .shadow(color: .black.opacity(0.4), radius: 6, y: 3)
 
             Text(t(mix.subtitle))
                 .font(Typography.subtitle)
@@ -402,6 +388,31 @@ struct MixCard: View {
                 .frame(width: side, alignment: .leading)
         }
         .frame(width: side)
+    }
+}
+
+/// Copertina di un mix con la fascia colorata e il nome in basso.
+struct MixArtwork: View {
+
+    let mix: Mix
+    let size: CGFloat
+
+    var body: some View {
+        ZStack(alignment: .bottom) {
+            Artwork(coverArt: mix.coverArt, size: size, cornerRadius: Theme.Metric.artworkRadius)
+
+            Text(mix.title.uppercased())
+                .font(Typography.system(max(6, size * 0.09), .heavy))
+                .foregroundStyle(Color.readable(onHex: mix.tintHex))
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .padding(.horizontal, size * 0.055)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(height: size * 0.23)
+                .background(Color(hex: mix.tintHex))
+        }
+        .frame(width: size, height: size)
+        .clipShape(RoundedRectangle(cornerRadius: Theme.Metric.artworkRadius, style: .continuous))
     }
 }
 

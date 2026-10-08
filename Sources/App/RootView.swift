@@ -37,6 +37,7 @@ struct RootView: View {
         // Motore audio e libreria seguono le credenziali della sessione.
         .onReceive(session.$client) { client in
             player.client = client
+            library.ruscello = session.ruscello
             library.client = client
             downloads.client = client
             connectivity.client = client

@@ -14,7 +14,7 @@ actor LibraryCache {
     enum Slot: String {
         case likedSongs, savedAlbums, followedArtists, playlists
         case homeRecent, homeFrequent, homeNewest, homeGenreShelves, homeMixes
-        case ygHome
+        case ygHome, savedMixes
     }
 
     private let directory: URL
