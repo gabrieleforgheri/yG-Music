@@ -457,7 +457,7 @@ final class PlayerEngine: ObservableObject {
         updateNowPlayingInfo()
         if !isRestoring {
             notifyServerPlaybackStarted(song)
-            if autoplay { RecentsStore.shared.record(song, context: context) }
+            if autoplay, !Self.isTesting { RecentsStore.shared.record(song, context: context) }
         }
         saveState()
     }
@@ -559,7 +559,12 @@ final class PlayerEngine: ObservableObject {
 
     /// Registra lo stato corrente. Chiamata a ogni cambio di brano, in pausa,
     /// e mentre si ascolta a intervalli radi.
+    /// Vero dentro le prove: sull'iPhone girano nell'app vera, e una coda di prova
+    /// finiva nella sessione salvata e nei recenti dell'utente.
+    static let isTesting = NSClassFromString("XCTestCase") != nil
+
     func saveState(force: Bool = false) {
+        guard !Self.isTesting else { return }
         guard !queue.isEmpty, queue.indices.contains(currentIndex) else { return }
         if !force, Date().timeIntervalSince(lastSaved) < 4 { return }
         lastSaved = Date()

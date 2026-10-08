@@ -255,14 +255,20 @@ struct ConnectSession: Codable {
 
     @MainActor
     init(player: PlayerEngine) {
-        let manual = Set(player.manualQueue.map(\.id))
-        let list = player.queue.enumerated().map { index, song in
-            Entry(key: index + 1, song: song, manual: index > player.currentIndex && manual.contains(song.id) ? true : nil)
+        self.init(queue: player.queue, index: player.currentIndex, source: player.sourceOrder,
+                  manual: player.manualQueue, shuffle: player.shuffleEnabled,
+                  context: player.context, repeatMode: player.repeatMode)
+    }
+
+    init(queue: [Song], index: Int, source: [Song], manual: [Song], shuffle: Bool,
+         context: PlaybackContext, repeatMode: RepeatMode) {
+        let manualIds = Set(manual.map(\.id))
+        let list = queue.enumerated().map { i, song in
+            Entry(key: i + 1, song: song, manual: i > index && manualIds.contains(song.id) ? true : nil)
         }
-        let source = player.sourceOrder.enumerated().map { Entry(key: 100_000 + $0.offset, song: $0.element) }
-        q = Queue(list: list, index: player.currentIndex, source: source, shuffle: player.shuffleEnabled)
-        context = Self.context(player.context)
-        switch player.repeatMode {
+        q = Queue(list: list, index: index, source: source.enumerated().map { Entry(key: 100_000 + $0.offset, song: $0.element) }, shuffle: shuffle)
+        self.context = Self.context(context)
+        switch repeatMode {
         case .off: self.repeat = "off"
         case .all: self.repeat = "all"
         case .one: self.repeat = "one"

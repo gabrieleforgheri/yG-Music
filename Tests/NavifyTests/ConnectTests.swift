@@ -4,19 +4,22 @@ import XCTest
 final class ConnectTests: XCTestCase {
 
     /// La sessione ha la forma della webapp (`lib/queue.ts`): un browser deve poterla prendere.
-    @MainActor
+    /// Senza un `PlayerEngine` vero: sull'iPhone le prove girano dentro l'app, e un lettore
+    /// che suona scriverebbe la sessione salvata e i recenti dell'utente.
     func testSessionHasWebShape() throws {
-        let player = PlayerEngine()
-        let songs = (1...3).map { i in
-            try! JSONDecoder().decode(Song.self, from: Data(#"{"id":"tr-\#(i)","title":"T\#(i)"}"#.utf8))
+        let songs = try (1...3).map { i in
+            try JSONDecoder().decode(Song.self, from: Data(#"{"id":"tr-\#(i)","title":"T\#(i)"}"#.utf8))
         }
-        player.play(songs: songs, startAt: 1, context: PlaybackContext(kind: .album, title: "A", id: "al-1"))
-        player.pause()
-        let json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(ConnectSession(player: player))) as! [String: Any]
+        let session = ConnectSession(queue: songs, index: 1, source: songs, manual: [songs[2]], shuffle: false,
+                                     context: PlaybackContext(kind: .album, title: "A", id: "al-1"), repeatMode: .off)
+        let json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(session)) as! [String: Any]
         let q = json["q"] as! [String: Any]
+        let list = q["list"] as! [[String: Any]]
         XCTAssertEqual(q["index"] as? Int, 1)
-        XCTAssertEqual((q["list"] as! [[String: Any]]).count, 3)
-        XCTAssertEqual(((q["list"] as! [[String: Any]])[0]["song"] as! [String: Any])["id"] as? String, "tr-1")
+        XCTAssertEqual(list.count, 3)
+        XCTAssertEqual((list[0]["song"] as! [String: Any])["id"] as? String, "tr-1")
+        XCTAssertEqual(list[2]["manual"] as? Bool, true)
+        XCTAssertNil(list[0]["manual"])
         XCTAssertNotNil(q["source"] as? [Any])
         XCTAssertEqual(q["shuffle"] as? Bool, false)
         XCTAssertEqual((json["context"] as! [String: Any])["kind"] as? String, "album")
