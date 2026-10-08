@@ -42,6 +42,7 @@ struct RootView: View {
             connectivity.client = client
             // Con il client pronto si può riprendere la sessione precedente.
             if client != nil { player.restoreState() }
+            Task { await session.refreshMe() }
         }
         .onChange(of: scenePhase) { _, phase in
             // Uscendo si registra subito il punto raggiunto: se il sistema

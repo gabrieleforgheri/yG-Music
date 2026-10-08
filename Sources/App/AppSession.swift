@@ -20,6 +20,20 @@ final class AppSession: ObservableObject {
     @Published private(set) var username: String = ""
     /// Il server è Ruscello: si accendono le funzioni di yG Music.
     @Published private(set) var isRuscello = false
+    /// Utente e opzioni di Ruscello (`/app/api/io`), quando il server è Ruscello.
+    @Published private(set) var me: RuscelloClient.Me?
+
+    /// L'API di yG Music, solo con Ruscello.
+    var ruscello: RuscelloClient? {
+        guard isRuscello, let client else { return nil }
+        return RuscelloClient(subsonic: client)
+    }
+
+    /// Ricarica `me`; senza rete tiene quello di prima.
+    func refreshMe() async {
+        guard let ruscello else { me = nil; return }
+        if let fresh = try? await ruscello.me() { me = fresh }
+    }
 
     /// Impostazioni utente persistite fuori dal portachiavi.
     @AppStorage("audioQuality") var audioQuality: AudioQuality = .lossless
@@ -106,6 +120,7 @@ final class AppSession: ObservableObject {
         navidrome = nil
         username = ""
         isRuscello = false
+        me = nil
         phase = .signedOut
     }
 }

@@ -127,6 +127,9 @@ final class SubsonicClient: @unchecked Sendable {
         ]
     }
 
+    /// Credenziali Subsonic con un salt nuovo, per l'API di yG Music su Ruscello.
+    func freshAuthQuery() -> [URLQueryItem] { authParameters() }
+
     private static func randomSalt() -> String {
         (0..<16).map { _ in String("0123456789abcdef".randomElement()!) }.joined()
     }
