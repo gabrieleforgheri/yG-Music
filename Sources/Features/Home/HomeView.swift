@@ -12,6 +12,7 @@ struct HomeView: View {
 
     @StateObject private var model = HomeViewModel()
     @State private var filter: HomeFilter = .all
+    @State private var ygFilter: YGHomeFilter = .all
     /// Quanto è stata scorsa la pagina: la barra in alto si opacizza salendo.
     @State private var scrollOffset: CGFloat = 0
 
@@ -34,6 +35,8 @@ struct HomeView: View {
 
                     if connectivity.isOffline {
                         offlineContent
+                    } else if session.isRuscello {
+                        YGHomeContent(filter: ygFilter)
                     } else if model.isLoading && model.quickPicks.isEmpty {
                         HomeSkeleton()
                     } else {
@@ -47,7 +50,7 @@ struct HomeView: View {
             // Senza collegamento il gesto di aggiornamento lascerebbe solo una
             // rotellina che gira a vuoto: si disattiva.
             .refreshable {
-                guard !connectivity.isOffline else { return }
+                guard !connectivity.isOffline, !session.isRuscello else { return }
                 await model.load(client: session.client)
             }
             .scrollDisabled(connectivity.isOffline && downloads.collections.isEmpty)
@@ -55,7 +58,10 @@ struct HomeView: View {
             topBar
         }
         .toolbar(.hidden, for: .navigationBar)
-        .task { await model.loadIfNeeded(client: session.client) }
+        .task {
+            guard !session.isRuscello else { return }
+            await model.loadIfNeeded(client: session.client)
+        }
         #if DEBUG
         .onChange(of: model.quickPicks.count) { _, count in
             if DebugAutoLogin.opensCollectionMenu, count > 0, navigator.contextTarget == nil {
@@ -84,9 +90,17 @@ struct HomeView: View {
             .buttonStyle(.plain)
             .accessibilityLabel("Profilo e impostazioni")
 
-            ForEach(HomeFilter.allCases) { option in
-                FilterChip(title: t(option.rawValue), isSelected: filter == option) {
-                    withAnimation(Theme.Motion.control) { filter = option }
+            if session.isRuscello {
+                ForEach(YGHomeFilter.allCases) { option in
+                    FilterChip(title: t(option.rawValue), isSelected: ygFilter == option) {
+                        withAnimation(Theme.Motion.control) { ygFilter = option }
+                    }
+                }
+            } else {
+                ForEach(HomeFilter.allCases) { option in
+                    FilterChip(title: t(option.rawValue), isSelected: filter == option) {
+                        withAnimation(Theme.Motion.control) { filter = option }
+                    }
                 }
             }
 
@@ -369,7 +383,7 @@ struct MixCard: View {
 
                 Text(mix.title.uppercased())
                     .font(Typography.system(13, .heavy))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Color.readable(onHex: mix.tintHex))
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
                     .padding(.horizontal, 8)

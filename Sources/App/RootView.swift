@@ -53,6 +53,7 @@ struct RootView: View {
             connectivity.startPolling()
             session.onSignOut = { [weak player] in
                 player?.clearSavedState()
+                RecentsStore.shared.clear()
                 Task { await LibraryCache.shared.clear() }
             }
             player.quality = session.audioQuality

@@ -117,6 +117,12 @@ enum Theme {
 }
 
 extension Color {
+    /// Nero o bianco, quello che si legge meglio sopra un colore (`0xRRGGBB`).
+    static func readable(onHex hex: UInt32) -> Color {
+        let r = Double((hex >> 16) & 0xFF), g = Double((hex >> 8) & 0xFF), b = Double(hex & 0xFF)
+        return (0.299 * r + 0.587 * g + 0.114 * b) > 150 ? .black : .white
+    }
+
     init(hex: UInt32, opacity: Double = 1) {
         self.init(
             .sRGB,

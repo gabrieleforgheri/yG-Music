@@ -12,6 +12,8 @@ enum MixSource: Hashable, Codable {
     case artist(id: String, name: String)
     /// Pescata libera dall'intera libreria.
     case discovery
+    /// Un mix fatto da Ruscello (`mx-…`), letto da `/app/api/mix/:id`.
+    case ruscello(id: String)
 }
 
 /// Descrizione di un mix pronto per essere mostrato in una card.

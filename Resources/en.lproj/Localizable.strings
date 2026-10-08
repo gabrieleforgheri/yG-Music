@@ -269,7 +269,7 @@
 "Scaricato, tocca per rimuovere" = "Downloaded, tap to remove";
 "Scegli dispositivo di riproduzione" = "Choose playback device";
 "Scoperta" = "Discovery";
-"Scoperta settimanale" = "Discover weekly";
+"Scoperta settimanale" = "Discover Weekly";
 "Scrivi il titolo di un brano o il nome di un artista." = "Type a song title or an artist name.";
 "Segui" = "Follow";
 "Segui già" = "Following";
@@ -354,3 +354,14 @@
 "Il collegamento è scaduto: riprova." = "The link expired: try again.";
 "Il tuo utente" = "Your username";
 "Annulla|undo" = "Undo";
+"Daily Mix %@" = "Daily Mix %@";
+"Mix di %@" = "%@ Mix";
+"Radar delle novità" = "Release Radar";
+"%@ e altri" = "%@ and more";
+"Consigliati per te" = "Recommended for you";
+"Mix dei tuoi artisti" = "Your artist mixes";
+"Mix per genere" = "Genre mixes";
+"Se ti piace %@" = "More like %@";
+"Di tendenza" = "Trending";
+"Ancora niente qui" = "Nothing here yet";
+"Ascolta qualcosa e lo ritroverai qui." = "Play something and you'll find it here.";

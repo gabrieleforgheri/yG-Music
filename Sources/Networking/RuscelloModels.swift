@@ -1,0 +1,119 @@
+import Foundation
+
+// Le risposte dell'API di yG Music (`/app/api/*`) che l'app usa.
+
+/// Un mix fatto dal server (Daily Mix, per artista, per genere, radio,
+/// Scoperta settimanale, Radar delle novità). Id `mx-…`.
+struct RuscelloMix: Codable, Hashable, Identifiable {
+    enum Kind: String, Codable { case daily, artist, genre, radio, discover, radar }
+    let id: String
+    let kind: Kind
+    let name: String
+    let artists: [String]
+    let coverArt: String?
+
+    /// Il titolo nella lingua del telefono, come `mixTitle` della webapp.
+    var title: String {
+        switch kind {
+        case .daily: return t("Daily Mix %@", name)
+        case .artist: return t("Mix di %@", name)
+        case .radio: return t("Radio di %@", name)
+        case .discover: return t("Scoperta settimanale")
+        case .radar: return t("Radar delle novità")
+        case .genre: return t("Mix %@", name)
+        }
+    }
+
+    var subtitle: String { artists.isEmpty ? "" : t("%@ e altri", artists.joined(separator: ", ")) }
+
+    /// Il colore della fascia, sempre lo stesso per lo stesso mix (`mixColor`).
+    var tintHex: UInt32 {
+        let colors: [UInt32] = [0x1ED760, 0xFF6437, 0xF573A0, 0x4B9CFF, 0xFFC864, 0xB49BC8, 0x509BF5, 0xE8115B]
+        var h: Int32 = 0
+        for c in id.unicodeScalars { h = h &* 31 &+ Int32(truncatingIfNeeded: c.value) }
+        return colors[Int(abs(Int64(h)) % Int64(colors.count))]
+    }
+
+    var asMix: Mix {
+        Mix(id: id, title: title, subtitle: subtitle, source: .ruscello(id: id), coverArt: coverArt, tintHex: tintHex)
+    }
+}
+
+struct Mixes: Codable, Equatable {
+    var forYou: [RuscelloMix] = []
+    var daily: [RuscelloMix] = []
+    var artist: [RuscelloMix] = []
+    var genre: [RuscelloMix] = []
+    var saved: [RuscelloMix] = []
+
+    init() {}
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        forYou = try c.decodeIfPresent([RuscelloMix].self, forKey: .forYou) ?? []
+        daily = try c.decodeIfPresent([RuscelloMix].self, forKey: .daily) ?? []
+        artist = try c.decodeIfPresent([RuscelloMix].self, forKey: .artist) ?? []
+        genre = try c.decodeIfPresent([RuscelloMix].self, forKey: .genre) ?? []
+        saved = try c.decodeIfPresent([RuscelloMix].self, forKey: .saved) ?? []
+    }
+}
+
+/// Un mix aperto: la card e i suoi brani.
+struct MixDetail: Decodable {
+    let id: String
+    let kind: RuscelloMix.Kind
+    let name: String
+    let artists: [String]
+    let coverArt: String?
+    let songs: [Song]
+    let saved: Bool
+
+    var card: RuscelloMix { RuscelloMix(id: id, kind: kind, name: name, artists: artists, coverArt: coverArt) }
+}
+
+/// La Home composta dal server (`src/home.ts`).
+struct RuscelloHome: Codable, Equatable {
+    struct Lately: Codable, Equatable {
+        var playlists: [String] = []
+        var albums: [Album] = []
+    }
+    struct Pick: Codable, Equatable, Identifiable {
+        let id: String
+        let name: String
+        let artist: String?
+        let coverArt: String?
+    }
+    struct Because: Codable, Equatable, Identifiable {
+        struct Seed: Codable, Equatable { let id: String; let name: String }
+        let artist: Seed
+        let artists: [Artist]
+        var id: String { artist.id }
+    }
+
+    var recent: [Album] = []
+    var frequent: [Album] = []
+    var lately = Lately()
+    var forYou: [Pick] = []
+    var because: [Because] = []
+    var charts: [Album] = []
+
+    init() {}
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        recent = try c.decodeIfPresent([Album].self, forKey: .recent) ?? []
+        frequent = try c.decodeIfPresent([Album].self, forKey: .frequent) ?? []
+        lately = try c.decodeIfPresent(Lately.self, forKey: .lately) ?? Lately()
+        forYou = try c.decodeIfPresent([Pick].self, forKey: .forYou) ?? []
+        because = try c.decodeIfPresent([Because].self, forKey: .because) ?? []
+        charts = try c.decodeIfPresent([Album].self, forKey: .charts) ?? []
+    }
+}
+
+extension RuscelloClient {
+    func home(seeds: [String]) async throws -> RuscelloHome {
+        try await get("home", query: seeds.prefix(10).map { URLQueryItem(name: "seme", value: $0) })
+    }
+
+    func mixes() async throws -> Mixes { try await get("mix") }
+
+    func mix(_ id: String) async throws -> MixDetail { try await get("mix/\(id)") }
+}

@@ -219,6 +219,9 @@ struct MixView: View {
         case .similarTo(let songId):
             songs = (try? await client.similarSongs(to: songId, limit: 50)) ?? []
 
+        case .ruscello(let id):
+            songs = (try? await session.ruscello?.mix(id).songs) ?? []
+
         case .artist(let id, let name):
             // Si parte dai brani più noti dell'artista e si allarga ai suoi simili,
             // così il mix non è la semplice discografia.

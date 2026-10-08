@@ -444,6 +444,7 @@ final class PlayerEngine: ObservableObject {
         updateNowPlayingInfo()
         if !isRestoring {
             notifyServerPlaybackStarted(song)
+            if autoplay { RecentsStore.shared.record(song, context: context) }
         }
         saveState()
     }
