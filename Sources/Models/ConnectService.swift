@@ -58,7 +58,7 @@ final class ConnectService: ObservableObject {
     }
 
     private var ruscello: RuscelloClient?
-    private weak var player: PlayerEngine?
+    private(set) weak var player: PlayerEngine?
     /// Connect acceso per l'utente (le impostazioni, sul server).
     @Published private(set) var enabled = false
     private var streamTask: Task<Void, Never>?
@@ -70,6 +70,7 @@ final class ConnectService: ObservableObject {
     /// Un "sto suonando io" è in viaggio verso il server.
     private var claiming = false
     private var recheck: Task<Void, Never>?
+    private var sending: Task<Void, Never>?
     /// La sessione già copiata dal dispositivo che suona.
     private var mirrored = (device: "", session: -1)
 
@@ -182,7 +183,11 @@ final class ConnectService: ObservableObject {
             }
             return
         }
-        if let active, active != deviceId, let other = devices.first(where: { $0.id == active }), other.status?.song != nil {
+        // Si diventa telecomando solo di chi sta suonando; lo si resta anche se poi va in
+        // pausa (da qui la si fa ripartire). Un dispositivo rimasto in pausa non cattura
+        // un'app appena aperta: lì play suona sul telefono, non su un browser che dorme.
+        if let active, active != deviceId, let other = devices.first(where: { $0.id == active }), other.status?.song != nil,
+           other.status?.playing == true || player.remote?.id == other.id {
             Task { await mirror(other) }
         } else {
             // la prossima volta la coda di chi suona si richiede da capo
@@ -275,9 +280,10 @@ final class ConnectService: ObservableObject {
     private func observe(_ player: PlayerEngine) {
         guard observers.isEmpty else { return }
         // coda, sorgente o ripetizione cambiate: la sessione nuova, insieme allo stato
-        Publishers.CombineLatest3(player.$q.map(\.list).removeDuplicates(), player.$context, player.$repeatMode)
+        // anche quando si smette di fare da telecomando: la coda presa dall'altro ora è di qui
+        Publishers.CombineLatest4(player.$q.map(\.list).removeDuplicates(), player.$context, player.$repeatMode, player.$remote.map { $0 == nil }.removeDuplicates())
             .debounce(for: .milliseconds(300), scheduler: RunLoop.main)
-            .sink { [weak self] _, _, _ in
+            .sink { [weak self] _, _, _, _ in
                 // in copia la coda è quella di chi suona, non una sessione nuova di qui
                 guard let self, self.player?.remote == nil else { return }
                 self.session += 1
@@ -324,7 +330,12 @@ final class ConnectService: ObservableObject {
             session: withSession ? ConnectSession(player: player) : nil
         )
         if claim { claiming = true }
-        Task {
+        // Uno alla volta, nell'ordine: il server scarta ciò che arriva dopo una notizia più
+        // nuova, e un "sto suonando io" superato dallo stato mandato subito dopo andava perso
+        // (la musica restava dell'altro dispositivo, che poi fermava questo).
+        let previous = sending
+        sending = Task {
+            await previous?.value
             try? await ruscello.send("POST", "connect/stato", json: body)
             if claim { claiming = false }
         }

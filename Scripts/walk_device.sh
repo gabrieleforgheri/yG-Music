@@ -12,12 +12,14 @@ xcodegen generate -q
 OUT=build/walk
 rm -rf "$OUT" build/walk.xcresult
 for v in $(env | grep -oE '^NAVIFY_[A-Z]+' | grep -vE 'NAVIFY_(DEVICE|TEAM)'); do eval "export TEST_RUNNER_$v=\"\$$v\""; done
-TEST_RUNNER_WALK="$1" xcodebuild test -project Navify.xcodeproj -scheme Navify -destination "id=$DEVICE" \
-  -derivedDataPath build/dd-device -only-testing:NavifyTests/DeviceWalkTests -allowProvisioningUpdates \
+# CONNECT=1: al posto del giro, la prova di Connect (`DeviceConnectTests`)
+ONLY=NavifyTests/DeviceWalkTests; [ -n "$CONNECT" ] && ONLY=NavifyTests/DeviceConnectTests
+TEST_RUNNER_CONNECT="$CONNECT" TEST_RUNNER_WALK="$1" xcodebuild test -project Navify.xcodeproj -scheme Navify -destination "id=$DEVICE" \
+  -derivedDataPath build/dd-device -only-testing:$ONLY -allowProvisioningUpdates \
   -resultBundlePath build/walk.xcresult \
   DEVELOPMENT_TEAM=${NAVIFY_TEAM:-HKR6AKCLPA} CODE_SIGN_STYLE=Automatic CODE_SIGNING_ALLOWED=YES \
   CODE_SIGNING_REQUIRED=YES CODE_SIGN_IDENTITY="Apple Development" GENERATE_INFOPLIST_FILE=YES \
-  2>&1 | grep -E "error:|XCTAssert|Executed .* tests|\*\* TEST" | tail -4 || true
+  2>&1 | grep -E "error:|XCTAssert|^CONNECT|Executed .* tests|\*\* TEST" | tail -30 || true
 xcrun xcresulttool export attachments --path build/walk.xcresult --output-path "$OUT" >/dev/null
 python3 - "$OUT" <<'PY'
 import json, os, re, sys
