@@ -1,8 +1,8 @@
 #!/bin/bash
-# Compila Navify per iPhone e impacchetta un .ipa non firmato,
+# Compila yG Music per iPhone e impacchetta un .ipa non firmato,
 # pronto per essere installato con Sideloadly o AltStore.
 #
-#   ./Scripts/build_ipa.sh            → build/Navify.ipa
+#   ./Scripts/build_ipa.sh            → build/yGMusic.ipa
 #   ./Scripts/build_ipa.sh Debug      → build con simboli di debug
 set -euo pipefail
 
@@ -12,7 +12,7 @@ CONFIGURATION="${1:-Release}"
 BUILD_DIR="build"
 DERIVED="$BUILD_DIR/dd"
 PAYLOAD="$BUILD_DIR/Payload"
-IPA="$BUILD_DIR/Navify.ipa"
+IPA="$BUILD_DIR/yGMusic.ipa"
 
 echo "▸ Rigenerazione del progetto Xcode"
 xcodegen generate >/dev/null
@@ -42,7 +42,7 @@ mkdir -p "$PAYLOAD"
 cp -R "$APP" "$PAYLOAD/"
 
 # L'archivio deve avere Payload/ alla radice: è quello che si aspetta l'installer.
-(cd "$BUILD_DIR" && zip -qr "Navify.ipa" "Payload")
+(cd "$BUILD_DIR" && zip -qr "yGMusic.ipa" "Payload")
 rm -rf "$PAYLOAD"
 
 SIZE=$(du -h "$IPA" | cut -f1)

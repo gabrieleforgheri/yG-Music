@@ -79,7 +79,7 @@ SwiftUI traduce da sé, altrove si usa `t("…")` (vedi `Sources/DesignSystem/Lo
 ## Compilare ed esportare l'IPA
 
 ```sh
-./Scripts/build_ipa.sh          # build/Navify.ipa (Release, non firmato)
+./Scripts/build_ipa.sh          # build/yGMusic.ipa (Release, non firmato)
 ./Scripts/build_ipa.sh Debug    # variante con simboli di debug
 ```
 
@@ -91,9 +91,9 @@ impacchetta `Payload/Navify.app` in un archivio `.ipa`.
 L'IPA non è firmato: la firma avviene al momento dell'installazione, con il tuo
 Apple ID.
 
-- **Sideloadly** — collega l'iPhone, trascina `build/Navify.ipa` nella finestra,
+- **Sideloadly** — collega l'iPhone, trascina `build/yGMusic.ipa` nella finestra,
   inserisci il tuo Apple ID, premi Start.
-- **AltStore** — `My Apps` → `+` → scegli `build/Navify.ipa`.
+- **AltStore** — `My Apps` → `+` → scegli `build/yGMusic.ipa`.
 
 Con un Apple ID gratuito l'app scade dopo 7 giorni: AltStore la rinnova da solo
 finché il computer con AltServer è acceso sulla stessa rete, altrimenti si

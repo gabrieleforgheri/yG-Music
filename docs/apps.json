@@ -1,0 +1,24 @@
+{
+  "name": "yG Music",
+  "identifier": "com.gabrieleforghieri.ygmusic.altstore",
+  "sourceURL": "https://gabrieleforgheri.github.io/yG-Music/apps.json",
+  "apps": [
+    {
+      "name": "yG Music",
+      "bundleIdentifier": "com.gabrieleforghieri.ygmusic",
+      "developerName": "Gabriele Forghieri",
+      "subtitle": "La musica di yG, nativa su iPhone",
+      "localizedDescription": "yG Music per iPhone: Home, mix, Smart Shuffle e Autoplay, riproduzione senza pause, testi, Connect fra i tuoi dispositivi, download per l'ascolto senza rete. Si accede con l'account yG; funziona anche con un server Navidrome.",
+      "iconURL": "https://gabrieleforgheri.github.io/yG-Music/icon.png",
+      "tintColor": "1DB954",
+      "versions": [],
+      "appPermissions": {
+        "entitlements": [],
+        "privacy": {
+          "NSPhotoLibraryUsageDescription": "Per scegliere la copertina di una playlist dalle tue foto."
+        }
+      }
+    }
+  ],
+  "news": []
+}

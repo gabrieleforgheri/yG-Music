@@ -1,0 +1,73 @@
+name: AltStore release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+
+      # Serve l'SDK di iOS 26 o successivo: con uno più vecchio sparisce Liquid Glass.
+      - name: Select latest Xcode
+        run: sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)"
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Build unsigned ipa
+        run: ./Scripts/build_ipa.sh
+
+      - name: Prepare release metadata
+        id: meta
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          SIZE=$(stat -f%z build/yGMusic.ipa)
+          DATE=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "size=$SIZE" >> "$GITHUB_OUTPUT"
+          echo "date=$DATE" >> "$GITHUB_OUTPUT"
+
+      - name: Create GitHub release
+        run: |
+          gh release create "${{ github.ref_name }}" build/yGMusic.ipa \
+            --title "yG Music ${{ steps.meta.outputs.version }}" \
+            --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      - name: Update AltStore source
+        run: |
+          DOWNLOAD_URL="https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}/yGMusic.ipa"
+          NOTES=$(git tag -l --format='%(contents:subject)' "${{ github.ref_name }}")
+          [ -z "$NOTES" ] && NOTES="Aggiornamento."
+          jq \
+            --arg version "${{ steps.meta.outputs.version }}" \
+            --arg date "${{ steps.meta.outputs.date }}" \
+            --argjson size "${{ steps.meta.outputs.size }}" \
+            --arg url "$DOWNLOAD_URL" \
+            --arg notes "$NOTES" \
+            '.apps[0].versions = [{
+                 version: $version,
+                 date: $date,
+                 localizedDescription: $notes,
+                 downloadURL: $url,
+                 size: $size,
+                 minOSVersion: (.apps[0].versions[0].minOSVersion // "17.0")
+               }] + .apps[0].versions' \
+            docs/apps.json > docs/apps.json.tmp
+          mv docs/apps.json.tmp docs/apps.json
+
+      - name: Commit updated source
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add docs/apps.json
+          git commit -m "Update AltStore source to ${{ github.ref_name }}" || exit 0
+          git push origin HEAD:main
