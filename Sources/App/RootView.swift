@@ -24,8 +24,10 @@ struct RootView: View {
                     LoginView()
                         .transition(.opacity)
                 case .signedIn:
-                    MainTabView()
-                        .transition(.opacity)
+                    Group {
+                        if Platform.isDesktop { DesktopShell() } else { MainTabView() }
+                    }
+                    .transition(.opacity)
                 }
             }
             // Un tema nuovo ridisegna tutto da capo: i colori sono letti al

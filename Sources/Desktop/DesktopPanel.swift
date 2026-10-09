@@ -1,0 +1,295 @@
+import SwiftUI
+
+/// Il pannello a destra: In riproduzione, Coda o Testo.
+struct DesktopPanel: View {
+
+    let panel: DesktopLayout.Panel
+
+    var body: some View {
+        ZStack {
+            Theme.Color.base
+            switch panel {
+            case .now: DesktopNowPanel()
+            case .queue: QueueView()
+            case .lyrics: DesktopLyricsPanel()
+            }
+        }
+    }
+}
+
+/// Quello che serve attorno al brano in corso (tinta della copertina, testo,
+/// artista): lo chiedono il pannello a destra, il testo e la vista allargata.
+@MainActor
+final class NowDetails: ObservableObject {
+
+    @Published var tint: Color = Theme.Color.artworkPlaceholder
+    @Published var lyrics: LyricsPayload.Lyric?
+    @Published var artist: Artist?
+    @Published var artistInfo: ArtistInfo?
+    private var songId: String?
+
+    func load(_ song: Song?, client: SubsonicClient?) async {
+        guard let song, let client else { return }
+        if songId != song.id {
+            lyrics = nil
+            songId = song.id
+        }
+        if let cached = DominantColorCache.shared.cached(for: song.coverArt) {
+            tint = cached
+        } else if let resolved = await DominantColorCache.shared.resolve(
+            key: song.coverArt, url: client.coverArtURL(song.coverArt, size: 160)
+        ) {
+            tint = resolved
+        }
+        let found = try? await client.lyrics(songId: song.id, artist: song.artist, title: song.title)
+        guard songId == song.id else { return }
+        lyrics = found
+
+        guard let artistId = song.artistId, !artistId.isEmpty else {
+            artist = nil
+            artistInfo = nil
+            return
+        }
+        guard artist?.id != artistId else { return }
+        artist = try? await client.artist(id: artistId)
+        artistInfo = try? await client.artistInfo(id: artistId)
+        await ArtistImageCache.shared.load(artistId: artistId, client: client)
+    }
+}
+
+/// Il pannello "In riproduzione" (la "Now playing view" di Spotify desktop,
+/// webapp `NowPanel.svelte`): la sorgente, la copertina grande, il brano,
+/// l'anteprima del testo, l'artista e il prossimo in coda.
+struct DesktopNowPanel: View {
+
+    @EnvironmentObject private var session: AppSession
+    @EnvironmentObject private var player: PlayerEngine
+    @EnvironmentObject private var library: LibraryStore
+    @ObservedObject private var layout = DesktopLayout.shared
+    @StateObject private var details = NowDetails()
+
+    @State private var menuTarget: Song?
+    @State private var savedInTarget: Song?
+
+    var body: some View {
+        if let song = player.currentSong {
+            VStack(spacing: 0) {
+                header(song)
+                GeometryReader { proxy in
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 16) {
+                            Artwork(coverArt: song.coverArt, size: proxy.size.width - 32, cornerRadius: 8)
+                            titleRow(song)
+                            if let lyrics = details.lyrics {
+                                LyricsCard(lyric: lyrics, tint: details.tint, elapsed: player.elapsed) {
+                                    layout.toggle(.lyrics)
+                                }
+                            }
+                            DesktopArtistCard(details: details)
+                            DesktopNextCard()
+                        }
+                        .padding(.horizontal, 16)
+                        .padding(.top, 8)
+                        .padding(.bottom, 16)
+                    }
+                }
+            }
+            .task(id: song.id) { await details.load(song, client: session.client) }
+            .slideUpSheet(item: $menuTarget, heightRatio: 0.62) { SongActionSheet(song: $0) }
+            .slideUpSheet(item: $savedInTarget, heightRatio: 0.62) { SavedInSheet(song: $0) }
+        }
+    }
+
+    /// Come Spotify: chiudi il pannello, la sorgente, altro, allarga a tutta la finestra.
+    private func header(_ song: Song) -> some View {
+        HStack(spacing: 4) {
+            DesktopBarButton(symbol: "sidebar.right", help: "Chiudi") { layout.toggle(.now) }
+            DesktopLinkText(
+                text: player.context.id == nil ? (song.album ?? "") : t(player.context.title),
+                size: 16, weight: .bold, color: Theme.Color.textPrimary
+            ) {
+                if let route = player.context.route ?? song.albumId.map({ .album(id: $0, title: song.album ?? "") }) {
+                    layout.open(route)
+                }
+            }
+            Spacer(minLength: 0)
+            DesktopBarButton(symbol: "ellipsis", help: "Altre opzioni") { menuTarget = song }
+            DesktopBarButton(symbol: "arrow.up.left.and.arrow.down.right", size: 13, help: "Allarga") { layout.expanded = true }
+        }
+        .padding(.leading, 8)
+        .padding(.trailing, 12)
+        .padding(.top, 16)
+        .padding(.bottom, 8)
+    }
+
+    private func titleRow(_ song: Song) -> some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                DesktopLinkText(text: song.title, size: 24, weight: .bold, color: Theme.Color.textPrimary) {
+                    if let id = song.albumId { layout.open(.album(id: id, title: song.album ?? "")) }
+                }
+                DesktopLinkText(text: song.artist ?? "", size: 16, color: Theme.Color.textSecondary) {
+                    if let id = song.artistId { layout.open(.artist(id: id, name: song.artist ?? "")) }
+                }
+            }
+            Spacer(minLength: 0)
+            if player.isCurrentSuggested {
+                DesktopBarButton(symbol: "xmark", help: "Togli dai consigli") { player.rejectCurrentSuggestion() }
+                DesktopBarButton(symbol: "plus.circle", size: 18, help: "Aggiungi") { player.keepCurrentSuggestion() }
+            } else {
+                SaveToggleButton(
+                    isSaved: library.isLiked(song),
+                    size: 20,
+                    tint: Theme.Color.textSecondary,
+                    onSave: { library.toggleLike(song: song) },
+                    onOpenSaved: { savedInTarget = song }
+                )
+                .frame(width: 32, height: 32)
+            }
+        }
+    }
+}
+
+extension PlaybackContext {
+    /// La pagina da cui viene la musica, se ne ha una.
+    var route: Route? {
+        guard let id else { return kind == .liked ? .likedSongs : nil }
+        switch kind {
+        case .album: return .album(id: id, title: title)
+        case .playlist: return .playlist(id: id, name: title)
+        case .artist: return .artist(id: id, name: title)
+        case .liked: return .likedSongs
+        default: return nil
+        }
+    }
+}
+
+/// "Informazioni sull'artista" nel pannello.
+struct DesktopArtistCard: View {
+
+    @ObservedObject var details: NowDetails
+    @EnvironmentObject private var library: LibraryStore
+
+    var body: some View {
+        if let artist = details.artist {
+            Button { DesktopLayout.shared.open(.artist(id: artist.id, name: artist.name)) } label: {
+                VStack(alignment: .leading, spacing: 0) {
+                    ZStack(alignment: .topLeading) {
+                        ArtistBanner(
+                            url: details.artistInfo?.largeImageUrl.flatMap(URL.init)
+                                ?? ArtistImageCache.shared.image(for: artist.id),
+                            tint: details.tint
+                        )
+                        .frame(height: 200)
+                        .clipped()
+
+                        Text("Informazioni sull'artista")
+                            .font(Typography.system(16, .bold))
+                            .foregroundStyle(.white)
+                            .shadow(color: .black.opacity(0.6), radius: 4, y: 1)
+                            .padding(16)
+                    }
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack {
+                            Text(artist.name)
+                                .font(Typography.system(16, .bold))
+                                .foregroundStyle(Theme.Color.textPrimary)
+                                .lineLimit(1)
+                            Spacer(minLength: 8)
+                            PillButton(title: library.isFollowed(artist) ? "Segui già" : "Segui") {
+                                library.toggleFollow(artist: artist)
+                            }
+                        }
+                        Text(tCount(artist.albumCount ?? 0, one: "1 album nella tua libreria", many: "%lld album nella tua libreria"))
+                            .font(Typography.system(14))
+                            .foregroundStyle(Theme.Color.textSecondary)
+                        if let biography = details.artistInfo?.biography?.strippingHTML, !biography.isEmpty {
+                            Text(biography)
+                                .font(Typography.system(14))
+                                .foregroundStyle(Theme.Color.textSecondary)
+                                .lineLimit(3)
+                                .multilineTextAlignment(.leading)
+                                .padding(.top, 6)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(16)
+                }
+                .background(Theme.Color.surfaceHighlight)
+                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            }
+            .buttonStyle(PressableButtonStyle(scale: 0.99))
+        }
+    }
+}
+
+/// "Prossimo in coda" in fondo al pannello (webapp `NextCard.svelte`).
+struct DesktopNextCard: View {
+
+    @EnvironmentObject private var player: PlayerEngine
+    @ObservedObject private var layout = DesktopLayout.shared
+
+    var body: some View {
+        if let next = player.q.upcoming.first {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack {
+                    Text("Prossimo in coda")
+                        .font(Typography.system(16, .bold))
+                        .foregroundStyle(Theme.Color.textPrimary)
+                    Spacer()
+                    DesktopLinkText(text: t("Apri la coda"), size: 14, weight: .bold, color: Theme.Color.textSecondary) {
+                        layout.panel = .queue
+                    }
+                }
+                Button { player.next() } label: {
+                    HStack(spacing: 12) {
+                        Artwork(coverArt: next.song.coverArt, size: 48, cornerRadius: 4)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(next.song.title)
+                                .font(Typography.system(16))
+                                .foregroundStyle(Theme.Color.textPrimary)
+                                .lineLimit(1)
+                            Text(next.song.artist ?? "")
+                                .font(Typography.system(14))
+                                .foregroundStyle(Theme.Color.textSecondary)
+                                .lineLimit(1)
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(16)
+            .background(Theme.Color.surfaceHighlight)
+            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        }
+    }
+}
+
+/// Il testo nel pannello a destra.
+struct DesktopLyricsPanel: View {
+
+    @EnvironmentObject private var session: AppSession
+    @EnvironmentObject private var player: PlayerEngine
+    @StateObject private var details = NowDetails()
+
+    var body: some View {
+        Group {
+            if let song = player.currentSong, let lyrics = details.lyrics {
+                LyricsView(song: song, lyric: lyrics, tint: details.tint)
+            } else {
+                Text(player.currentSong == nil ? "" : t("Nessun testo per questo brano"))
+                    .font(Typography.system(16, .bold))
+                    .foregroundStyle(Theme.Color.textSecondary)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+        .task(id: player.currentSong?.id) { await details.load(player.currentSong, client: session.client) }
+    }
+}
+
+/// ponytail: segnaposto, il mini player in finestra arriva nel suo passo
+enum DesktopMiniWindow {
+    static func toggle() {}
+}

@@ -23,6 +23,8 @@ enum Route: Hashable {
     case whatsNew
     case hiddenSongs
     case downloads
+    /// La pagina Cerca: sul Mac è una pagina come le altre, aperta dal campo in alto.
+    case search
 }
 
 extension View {
@@ -66,7 +68,30 @@ extension View {
                 HiddenSongsView()
             case .downloads:
                 DownloadsView()
+            case .search:
+                SearchView()
             }
+        }
+    }
+}
+
+/// Una voce che apre una pagina. Sul telefono è un `NavigationLink`; sul Mac
+/// passa dall'impalcatura, perché la libreria sta in una colonna fuori dallo stack.
+struct RouteLink<Label: View>: View {
+
+    let route: Route
+    @ViewBuilder var label: () -> Label
+
+    init(_ route: Route, @ViewBuilder label: @escaping () -> Label) {
+        self.route = route
+        self.label = label
+    }
+
+    var body: some View {
+        if Platform.isDesktop {
+            Button { DesktopLayout.shared.open(route) } label: { label() }
+        } else {
+            NavigationLink(value: route) { label() }
         }
     }
 }

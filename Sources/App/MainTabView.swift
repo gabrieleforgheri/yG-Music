@@ -58,7 +58,9 @@ struct MainTabView: View {
     /// Spazio da lasciare in fondo ai contenuti scorrevoli perché non finiscano
     /// sotto mini player e barra inferiore.
     static var bottomContentInset: CGFloat {
-        Theme.Metric.miniPlayerHeight + Theme.Metric.tabBarHeight + 16
+        // sul Mac la barra dei comandi sta fuori dalla pagina
+        if Platform.isDesktop { return 24 }
+        return Theme.Metric.miniPlayerHeight + Theme.Metric.tabBarHeight + 16
     }
 
     var body: some View {

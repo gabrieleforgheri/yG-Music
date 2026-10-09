@@ -239,14 +239,14 @@ struct LibraryView: View {
     private var listContent: some View {
         LazyVStack(spacing: 0) {
             if showsLiked {
-                NavigationLink(value: Route.likedSongs) {
+                RouteLink(.likedSongs) {
                     LikedSongsRow(count: library.likedSongs.count)
                 }
                 .buttonStyle(.plain)
             }
 
             ForEach(entries) { entry in
-                NavigationLink(value: entry.route) {
+                RouteLink(entry.route) {
                     LibraryRow(entry: entry)
                 }
                 .buttonStyle(.plain)
@@ -270,7 +270,7 @@ struct LibraryView: View {
             spacing: 20
         ) {
             if showsLiked {
-                NavigationLink(value: Route.likedSongs) {
+                RouteLink(.likedSongs) {
                     VStack(alignment: .leading, spacing: 8) {
                         LikedSongsTile(size: gridItemSize)
                         Text("Brani che ti piacciono")
@@ -287,7 +287,7 @@ struct LibraryView: View {
             }
 
             ForEach(entries) { entry in
-                NavigationLink(value: entry.route) {
+                RouteLink(entry.route) {
                     VStack(alignment: entry.isCircular ? .center : .leading, spacing: 8) {
                         Group {
                             if let artistId = entry.artistId {

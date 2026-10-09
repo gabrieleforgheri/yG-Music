@@ -199,7 +199,7 @@ final class PlayerEngine: ObservableObject {
     /// Cresce ogni volta che l'audio parte qui: per Connect la musica è di questo dispositivo.
     @Published private(set) var starts = 0
     /// Il volume scelto (Connect); al motore va moltiplicato per la normalizzazione.
-    var volume: Float = 1 { didSet { applyVolume() } }
+    @Published var volume: Float = 1 { didSet { applyVolume() } }
     var normalize = true { didSet { applyVolume() } }
     var loudness: Loudness = .normal { didSet { applyVolume() } }
     /// ReplayGain del brano in corso, in dB.
