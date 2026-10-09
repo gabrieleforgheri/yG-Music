@@ -272,6 +272,10 @@ final class SubsonicClient: @unchecked Sendable {
         return song
     }
 
+    func songsByGenre(_ genre: String, count: Int) async throws -> [Song] {
+        try await request("getSongsByGenre", parameters: ["genre": genre, "count": "\(count)"], as: SongsByGenrePayload.self).songsByGenre?.song ?? []
+    }
+
     func randomSongs(limit: Int = 50, genre: String? = nil) async throws -> [Song] {
         var parameters = ["size": "\(limit)"]
         if let genre { parameters["genre"] = genre }

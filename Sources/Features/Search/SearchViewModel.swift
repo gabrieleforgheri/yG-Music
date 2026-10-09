@@ -17,6 +17,8 @@ final class SearchViewModel: ObservableObject {
     @Published private(set) var recentItems: [RecentSearchItem] = []
 
     var client: SubsonicClient?
+    /// Attesa dopo l'ultimo tasto: su Ruscello è un'impostazione del server (`searchTypingMs`).
+    var typingDelayMs = 280
 
     private var searchTask: Task<Void, Never>?
     private var allPlaylists: [Playlist] = []
@@ -82,7 +84,7 @@ final class SearchViewModel: ObservableObject {
         }
 
         searchTask = Task {
-            try? await Task.sleep(for: .milliseconds(280))
+            try? await Task.sleep(for: .milliseconds(typingDelayMs))
             guard !Task.isCancelled else { return }
             await performSearch(text)
         }
@@ -97,10 +99,20 @@ final class SearchViewModel: ObservableObject {
             let result = try await client.search(text)
             guard !Task.isCancelled else { return }
             artists = result.artists
-            albums = result.albums
             songs = result.songs
-            // Le playlist non sono coperte da search3: si filtrano in locale.
-            playlists = allPlaylists.filter { $0.name.localizedCaseInsensitiveContains(text) }
+            // Come Spotify, le playlist stanno a parte dagli album: prima le proprie (search3 non
+            // le copre, si filtrano qui), poi quelle di Deezer, che Ruscello dà in `playlist` e,
+            // per gli altri client Subsonic, anche fra gli album con id `dp-`.
+            albums = result.albums.filter { !$0.id.hasPrefix("dp-") }
+            let mine = allPlaylists.filter { !$0.id.hasPrefix("dp-") && $0.name.localizedCaseInsensitiveContains(text) }
+            var seen = Set<String>()
+            let deezer = (result.deezerPlaylists + result.albums.filter { $0.id.hasPrefix("dp-") })
+                .filter { seen.insert($0.id).inserted }
+                .map {
+                    Playlist(id: $0.id, name: $0.name, comment: nil, owner: "Deezer", songCount: $0.songCount,
+                             duration: $0.duration, created: nil, changed: nil, coverArt: $0.coverArt, public: nil, entry: nil)
+                }
+            playlists = mine + deezer
             hasSearched = true
         } catch {
             guard !Task.isCancelled else { return }

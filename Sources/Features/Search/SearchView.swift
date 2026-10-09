@@ -68,6 +68,7 @@ struct SearchView: View {
         .animation(Theme.Motion.control, value: isSearching)
         .task {
             model.client = session.client
+            model.typingDelayMs = session.me?.searchTypingMs ?? 280
             await model.loadBrowse()
         }
 
@@ -394,7 +395,9 @@ struct SearchView: View {
                                     ResultRow(
                                         coverArt: playlist.coverArt,
                                         title: playlist.name,
-                                        subtitle: tCount(playlist.songCount ?? 0, one: "Playlist • 1 brano", many: "Playlist • %lld brani"),
+                                        subtitle: playlist.id.hasPrefix("dp-")
+                                            ? "Playlist • Deezer"
+                                            : tCount(playlist.songCount ?? 0, one: "Playlist • 1 brano", many: "Playlist • %lld brani"),
                                         placeholderSymbol: "music.note.list"
                                     )
                                 }

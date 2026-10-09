@@ -216,12 +216,20 @@ struct SearchPayload: Decodable {
         let artist: [Artist]?
         let album: [Album]?
         let song: [Song]?
+        /// Ruscello: le playlist di Deezer, con la forma di un album.
+        var playlist: [Album]? = nil
     }
     let searchResult3: Result?
 
     var artists: [Artist] { searchResult3?.artist ?? [] }
     var albums: [Album] { searchResult3?.album ?? [] }
     var songs: [Song] { searchResult3?.song ?? [] }
+    var deezerPlaylists: [Album] { searchResult3?.playlist ?? [] }
+}
+
+struct SongsByGenrePayload: Decodable {
+    struct Container: Decodable { let song: [Song]? }
+    let songsByGenre: Container?
 }
 
 struct GenresPayload: Decodable {

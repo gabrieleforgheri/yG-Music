@@ -11,6 +11,8 @@ struct GenreView: View {
     let genre: String
 
     @State private var albums: [Album] = []
+    /// Ruscello, come Spotify: prima le playlist editoriali di Deezer del genere.
+    @State private var playlists: [Album] = []
     @State private var songs: [Song] = []
     @State private var isLoading = true
     @State private var scrollOffset: CGFloat = 0
@@ -56,6 +58,39 @@ struct GenreView: View {
                         .padding(.bottom, 20)
                     }
 
+                    if !playlists.isEmpty {
+                        Text("Playlist")
+                            .font(Typography.sectionHeader)
+                            .foregroundStyle(Theme.Color.textPrimary)
+                            .padding(.horizontal, Theme.Metric.screenPadding)
+                            .padding(.bottom, 12)
+
+                        LazyVGrid(
+                            columns: [GridItem(.flexible(), spacing: 16), GridItem(.flexible(), spacing: 16)],
+                            spacing: 20
+                        ) {
+                            ForEach(playlists) { playlist in
+                                NavigationLink(value: Route.playlist(id: playlist.id, name: playlist.name)) {
+                                    VStack(alignment: .leading, spacing: 8) {
+                                        Artwork(coverArt: playlist.coverArt, size: gridItemSize)
+                                        Text(playlist.name)
+                                            .font(Typography.cardTitle)
+                                            .foregroundStyle(Theme.Color.textPrimary)
+                                            .lineLimit(2)
+                                        Text(playlist.artist ?? "")
+                                            .font(Typography.subtitle)
+                                            .foregroundStyle(Theme.Color.textSecondary)
+                                            .lineLimit(1)
+                                    }
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                }
+                                .buttonStyle(PressableButtonStyle(scale: 0.97))
+                            }
+                        }
+                        .padding(.horizontal, Theme.Metric.screenPadding)
+                        .padding(.bottom, Theme.Metric.sectionSpacing)
+                    }
+
                     if !albums.isEmpty {
                         Text("Album")
                             .font(Typography.sectionHeader)
@@ -90,15 +125,16 @@ struct GenreView: View {
                     }
 
                     if !songs.isEmpty {
-                        Text("Brani del genere")
+                        Text(t(session.isRuscello ? "Brani popolari" : "Brani del genere"))
                             .font(Typography.sectionHeader)
                             .foregroundStyle(Theme.Color.textPrimary)
                             .padding(.horizontal, Theme.Metric.screenPadding)
                             .padding(.bottom, 8)
 
-                        ForEach(Array(songs.prefix(30).enumerated()), id: \.element.id) { index, song in
+                        ForEach(Array(songs.prefix(session.isRuscello ? 10 : 30).enumerated()), id: \.element.id) { index, song in
                             SongRow(
                                 song: song,
+                                style: session.isRuscello ? .ranked(index + 1) : .artwork,
                                 isCurrent: player.currentSong?.id == song.id,
                                 onTap: { player.play(songs: songs, startAt: index, context: context) },
                                 onMenu: { songMenuTarget = song }
@@ -149,6 +185,16 @@ struct GenreView: View {
         guard let client = session.client else { return }
         isLoading = true
         defer { isLoading = false }
+
+        if let ruscello = session.ruscello {
+            // non la classifica degli album del genere: Deezer ne dà da 2 a 8.
+            // ponytail: un genere con "/" nel nome spezza il percorso; codificarlo se capita
+            async let playlistTask = try? ruscello.get("genere/\(genre)/playlist", as: [Album].self)
+            async let songTask = try? client.songsByGenre(genre, count: 30)
+            playlists = await playlistTask ?? []
+            songs = await songTask ?? []
+            return
+        }
 
         async let albumTask = try? client.albumList(type: "byGenre", size: 30, genre: genre)
         async let songTask = try? client.randomSongs(limit: 50, genre: genre)
