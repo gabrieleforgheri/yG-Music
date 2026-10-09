@@ -44,7 +44,10 @@ jobs:
 
       - name: Update AltStore source
         run: |
-          DOWNLOAD_URL="https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}/yGMusic.ipa"
+          # Il repository è privato: gli allegati dei rilasci non si scaricano senza accesso,
+          # quindi l'ipa che AltStore scarica sta su Pages, accanto alla source.
+          cp build/yGMusic.ipa "docs/yGMusic-${{ steps.meta.outputs.version }}.ipa"
+          DOWNLOAD_URL="https://gabrieleforgheri.github.io/yG-Music/yGMusic-${{ steps.meta.outputs.version }}.ipa"
           NOTES=$(git tag -l --format='%(contents:subject)' "${{ github.ref_name }}")
           [ -z "$NOTES" ] && NOTES="Aggiornamento."
           jq \
@@ -68,6 +71,6 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add docs/apps.json
+          git add docs
           git commit -m "Update AltStore source to ${{ github.ref_name }}" || exit 0
           git push origin HEAD:main
