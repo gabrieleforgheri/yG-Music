@@ -206,7 +206,7 @@ struct MixView: View {
 
     private var trackList: some View {
         LazyVStack(spacing: 0) {
-            ForEach(Array(songs.enumerated()), id: \.element.id) { index, song in
+            ForEach(Array(songs.enumerated()), id: \.offset) { index, song in
                 SongRow(
                     song: song,
                     isCurrent: player.currentSong?.id == song.id,

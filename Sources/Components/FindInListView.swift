@@ -49,7 +49,7 @@ struct FindInListView: View {
                 } else {
                     ScrollView {
                         LazyVStack(spacing: 0) {
-                            ForEach(Array(results.enumerated()), id: \.element.id) { index, song in
+                            ForEach(Array(results.enumerated()), id: \.offset) { index, song in
                                 SongRow(
                                     song: song,
                                     style: rowStyle,

@@ -367,7 +367,9 @@ struct PlaylistView: View {
 
     private var trackList: some View {
         LazyVStack(spacing: 0) {
-            ForEach(Array(tracks.enumerated()), id: \.element.id) { index, song in
+            // per posizione: una playlist può avere lo stesso brano due volte, e con l'id
+            // doppio la lista pigra lasciava buchi vuoti
+            ForEach(Array(tracks.enumerated()), id: \.offset) { index, song in
                 SongRow(
                     song: song,
                     isCurrent: player.currentSong?.id == song.id,
