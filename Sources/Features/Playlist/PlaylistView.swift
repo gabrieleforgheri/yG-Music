@@ -75,20 +75,7 @@ struct PlaylistView: View {
     @State private var recommendedPage = 0
     @State private var isLoadingRecommended = false
 
-    private enum Row {
-        case track(Int, Song)
-        case pick(Song)
-    }
-
-    /// Le righe con un consiglio ogni tre brani (`interleave` della webapp).
-    private var rows: [Row] {
-        var out: [Row] = []
-        for (index, song) in tracks.enumerated() {
-            out.append(.track(index, song))
-            if (index + 1) % 3 == 0, picks.indices.contains(index / 3) { out.append(.pick(picks[index / 3])) }
-        }
-        return out
-    }
+    private var rows: [PickRow] { PickRow.interleave(tracks, picks) }
 
     /// Brani mostrati: ordinati come richiesto e filtrati dalla ricerca di pagina.
     private var tracks: [Song] {

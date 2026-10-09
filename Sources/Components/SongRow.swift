@@ -1,5 +1,28 @@
 import SwiftUI
 
+/// Le righe di una pagina con i consigli dello Smart Shuffle in mezzo, uno ogni `every`
+/// (`interleave` della webapp).
+enum PickRow {
+    case track(Int, Song)
+    case pick(Song)
+
+    static func interleave(_ tracks: [Song], _ picks: [Song], every: Int = 3) -> [PickRow] {
+        var out: [PickRow] = []
+        for (index, song) in tracks.enumerated() {
+            out.append(.track(index, song))
+            if (index + 1) % every == 0, picks.indices.contains(index / every) { out.append(.pick(picks[index / every])) }
+        }
+        return out
+    }
+
+    /// I generi più comuni fra i brani, per i chip: solo da `min` brani in su, al più `max`.
+    static func topGenres(_ songs: [Song], min: Int, max: Int) -> [String] {
+        guard songs.count >= min else { return [] }
+        let count = Dictionary(songs.compactMap(\.genre).filter { !$0.isEmpty }.map { ($0, 1) }, uniquingKeysWith: +)
+        return count.sorted { $0.value != $1.value ? $0.value > $1.value : $0.key < $1.key }.prefix(max).map(\.key)
+    }
+}
+
 /// Riga di un brano. Il contesto decide cosa compare a sinistra:
 /// nella lista tracce di un album non c'è nulla (né numero né copertina),
 /// nei "Popolari" di un artista c'è la posizione più la copertina,

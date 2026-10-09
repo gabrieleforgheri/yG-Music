@@ -27,6 +27,20 @@ struct LikedSongsView: View {
         nonmutating set { storedSort = newValue.rawValue }
     }
     @State private var isSortPresented = false
+    /// Chip dei generi, come Spotify: il genere scelto è quello che suona.
+    @State private var genre: String?
+    /// I consigli dello Smart Shuffle in mezzo alle righe.
+    @State private var picks: [Song] = []
+
+    private var genres: [String] {
+        guard session.isRuscello else { return [] }
+        return PickRow.topGenres(source, min: session.me?.likedGenresMin ?? 30, max: session.me?.likedGenresMax ?? 8)
+    }
+    private var smartOk: Bool { session.isRuscello && source.count >= 15 }
+    private var isSmartOn: Bool { smartOk && player.q.shuffle && player.q.smart == true }
+    private var rows: [PickRow] {
+        PickRow.interleave(songs, findText.isEmpty && genre == nil ? picks : [])
+    }
 
     /// Identificativo con cui i preferiti compaiono fra le raccolte scaricate.
     static let collectionId = "liked"
@@ -61,6 +75,7 @@ struct LikedSongsView: View {
         case .album: result.sort { ($0.album ?? "").localizedCaseInsensitiveCompare($1.album ?? "") == .orderedAscending }
         }
         if sort == .recent ? !isDescending : isDescending { result.reverse() }
+        if let genre, genres.contains(genre) { result = result.filter { $0.genre == genre } }
         guard !findText.isEmpty else { return result }
         return result.filter {
             $0.title.localizedCaseInsensitiveContains(findText)
@@ -87,6 +102,7 @@ struct LikedSongsView: View {
                     artworkHeader
                     titleBlock
                     actionRow
+                    genreChips
                     trackList
                 }
                 .padding(.bottom, MainTabView.bottomContentInset)
@@ -112,6 +128,7 @@ struct LikedSongsView: View {
             downloads.restoreState(forCollection: Self.collectionId, songs: source)
         }
         .slideUpSheet(item: $songMenuTarget, heightRatio: 0.62) { SongActionSheet(song: $0) }
+        .task(id: isSmartOn) { picks = isSmartOn ? await player.smartPicks(for: Self.collectionId) : [] }
         .slideUpSheet(item: $savedInTarget, heightRatio: 0.62) { SavedInSheet(song: $0) }
         #if DEBUG
         .onAppear { if DebugAutoLogin.opensFind { isFinding = true } }
@@ -217,11 +234,19 @@ struct LikedSongsView: View {
             Spacer()
 
             Button {
-                player.toggleShuffle()
+                player.toggleShuffle(smartOk: smartOk)
             } label: {
                 Image(systemName: "shuffle")
                     .font(Typography.system(22))
                     .foregroundStyle(player.shuffleEnabled ? Theme.Color.accent : Theme.Color.textSecondary)
+                    .overlay(alignment: .topTrailing) {
+                        if isSmartOn {
+                            Image(systemName: "sparkle")
+                                .font(Typography.system(9, .bold))
+                                .foregroundStyle(Theme.Color.accent)
+                                .offset(x: 7, y: -5)
+                        }
+                    }
             }
             .buttonStyle(PressableButtonStyle())
             .accessibilityLabel(player.shuffleEnabled ? "Disattiva riproduzione casuale" : "Attiva riproduzione casuale")
@@ -240,19 +265,57 @@ struct LikedSongsView: View {
         .padding(.bottom, 12)
     }
 
+    @ViewBuilder
+    private var genreChips: some View {
+        if !genres.isEmpty {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(genres, id: \.self) { name in
+                        FilterChip(title: name, isSelected: genre == name) {
+                            genre = genre == name ? nil : name
+                        }
+                    }
+                }
+                .padding(.horizontal, Theme.Metric.screenPadding)
+            }
+            .padding(.bottom, 12)
+        }
+    }
+
     private var trackList: some View {
         LazyVStack(spacing: 0) {
-            ForEach(Array(songs.enumerated()), id: \.element.id) { index, song in
-                SongRow(
-                    song: song,
-                    isCurrent: player.currentSong?.id == song.id,
-                    showsSaveButton: true,
-                    onTap: { player.play(songs: songs, startAt: index, context: context) },
-                    onMenu: { songMenuTarget = song },
-                    onSavedTapped: { savedInTarget = $0 }
-                )
-                .padding(.horizontal, Theme.Metric.screenPadding)
-                .swipeToQueue(song)
+            ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+                switch row {
+                case .track(let index, let song):
+                    SongRow(
+                        song: song,
+                        isCurrent: player.currentSong?.id == song.id,
+                        showsSaveButton: true,
+                        onTap: { player.play(songs: songs, startAt: index, context: context) },
+                        onMenu: { songMenuTarget = song },
+                        onSavedTapped: { savedInTarget = $0 }
+                    )
+                    .padding(.horizontal, Theme.Metric.screenPadding)
+                    .swipeToQueue(song)
+                case .pick(let song):
+                    SongRow(
+                        song: song,
+                        onTap: { player.playSuggestion(song, songs: songs, context: context) },
+                        onSuggestAdd: {
+                            Task {
+                                guard let more = await player.addSuggestion(song, in: context),
+                                      let at = picks.firstIndex(where: { $0.id == song.id })
+                                else { return }
+                                picks.replaceSubrange(at...at, with: more)
+                            }
+                        },
+                        onSuggestRemove: {
+                            picks.removeAll { $0.id == song.id }
+                            player.hideSuggestion(song, in: context)
+                        }
+                    )
+                    .padding(.horizontal, Theme.Metric.screenPadding)
+                }
             }
 
             if songs.isEmpty {
