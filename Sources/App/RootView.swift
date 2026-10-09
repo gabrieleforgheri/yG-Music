@@ -66,6 +66,8 @@ struct RootView: View {
             player.quality = session.audioQuality
             player.cellularQuality = session.cellularQuality
             player.aheadWifi = session.aheadWifi
+            player.normalize = session.normalizeVolume
+            player.loudness = session.loudness
             player.aheadCellular = session.aheadCellular
             downloads.quality = session.audioQuality
             // Un brano già scaricato viene letto da disco invece che dalla rete.

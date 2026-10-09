@@ -142,9 +142,29 @@ final class PlayerEngine: ObservableObject {
     @Published private(set) var seeks = 0
     /// Cresce ogni volta che l'audio parte qui: per Connect la musica è di questo dispositivo.
     @Published private(set) var starts = 0
-    var volume: Float {
-        get { audio.volume }
-        set { audio.volume = max(0, min(1, newValue)) }
+    /// Il volume scelto (Connect); al motore va moltiplicato per la normalizzazione.
+    var volume: Float = 1 { didSet { applyVolume() } }
+    var normalize = true { didSet { applyVolume() } }
+    var loudness: Loudness = .normal { didSet { applyVolume() } }
+    /// ReplayGain del brano in corso, in dB.
+    private var gain: Double?
+
+    /// ponytail: nel passaggio gapless il livello cambia qualche millisecondo dopo l'attacco
+    /// (alla notifica del motore); un guadagno per segmento se si sente.
+    private func applyVolume() {
+        audio.volume = max(0, min(1, volume)) * (normalize ? loudness.factor(gain: gain) : 1)
+    }
+
+    /// Il ReplayGain del brano che parte: dalla sua lista, altrimenti chiesto una volta.
+    private func loadGain(_ song: Song) {
+        gain = song.replayGain?.trackGain
+        applyVolume()
+        guard gain == nil, normalize, let client else { return }
+        Task {
+            guard let fresh = try? await client.song(id: song.id, gain: true), currentSong?.id == song.id else { return }
+            gain = fresh.replayGain?.trackGain
+            applyVolume()
+        }
     }
     /// Evita di inviare due volte lo scrobble per lo stesso brano.
     private var scrobbledSongId: String?
@@ -362,6 +382,7 @@ final class PlayerEngine: ObservableObject {
         isBuffering = true
         elapsed = seconds
         duration = Double(entry.song.duration ?? 0)
+        loadGain(entry.song)
         if autoplay {
             isPlaying = true
             starts += 1
@@ -453,6 +474,7 @@ final class PlayerEngine: ObservableObject {
         scrobbledSongId = nil
         elapsed = 0
         duration = audio.duration
+        loadGain(q.list[index].song)
         announce(q.list[index].song, autoplay: true)
         report("playing")
         syncPreload()

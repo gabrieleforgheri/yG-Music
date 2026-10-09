@@ -43,6 +43,7 @@ final class AppSession: ObservableObject {
     @AppStorage("aheadCellular") var aheadCellular: Int = 1
     @AppStorage("downloadOverCellular") var downloadOverCellular: Bool = false
     @AppStorage("normalizeVolume") var normalizeVolume: Bool = true
+    @AppStorage("loudness") var loudness: Loudness = .normal
     @AppStorage("canvasEnabled") var canvasEnabled: Bool = true
 
     /// Ripristina la sessione salvata all'avvio; verifica che il server risponda ancora.

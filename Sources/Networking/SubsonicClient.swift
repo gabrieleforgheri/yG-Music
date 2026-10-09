@@ -264,8 +264,10 @@ final class SubsonicClient: @unchecked Sendable {
 
     // Brani
 
-    func song(id: String) async throws -> Song {
-        guard let song = try await request("getSong", parameters: ["id": id], as: SongPayload.self).song
+    /// `gain`: Ruscello aggiunge il ReplayGain, che nelle liste può mancare.
+    func song(id: String, gain: Bool = false) async throws -> Song {
+        let parameters = gain ? ["id": id, "gain": "1"] : ["id": id]
+        guard let song = try await request("getSong", parameters: parameters, as: SongPayload.self).song
         else { throw SubsonicError.unexpectedPayload }
         return song
     }

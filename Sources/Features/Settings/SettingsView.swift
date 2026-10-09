@@ -80,7 +80,18 @@ struct SettingsView: View {
                             get: { session.aheadCellular },
                             set: { session.aheadCellular = $0; player.aheadCellular = $0 }
                         ))
-                        toggle("Normalizza il volume", isOn: $session.normalizeVolume)
+                        toggle("Normalizza il volume", isOn: Binding(
+                            get: { session.normalizeVolume },
+                            set: { session.normalizeVolume = $0; player.normalize = $0 }
+                        ))
+                        if session.normalizeVolume {
+                            ForEach(Loudness.allCases) { level in
+                                choice(level.title, isSelected: session.loudness == level) {
+                                    session.loudness = level
+                                    player.loudness = level
+                                }
+                            }
+                        }
                         toggle("Scarica solo via Wi-Fi", isOn: Binding(
                             get: { !session.downloadOverCellular },
                             set: { session.downloadOverCellular = !$0 }
