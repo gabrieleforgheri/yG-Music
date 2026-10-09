@@ -113,6 +113,8 @@ final class PlayerEngine: ObservableObject {
     var localFileResolver: ((String) -> URL?)?
     /// Vero quando il server non risponde (`Connectivity`).
     var isOffline: () -> Bool = { false }
+    /// Brani da non suonare in questa sorgente: espliciti spenti per l'account, nascosti qui.
+    var skips: (Song, PlaybackContext) -> Bool = { _, _ in false }
     /// Brani di fila che non si sono letti.
     private var failures = 0
 
@@ -319,8 +321,24 @@ final class PlayerEngine: ObservableObject {
         return try await cache.file(for: song, quality: quality, client: client, ahead: ahead)
     }
 
+    /// Il primo brano da `index` in poi che si può suonare.
+    private func playable(from index: Int) -> Int? {
+        q.list.indices.dropFirst(index).first { !skips(q.list[$0].song, context) }
+    }
+
     private func loadCurrent(autoplay: Bool, startAt seconds: Double = 0) {
-        guard let entry = q.current else { return }
+        guard var entry = q.current else { return }
+        // espliciti spenti o brano nascosto qui: si passa al primo che si può suonare, come Spotify
+        if autoplay, skips(entry.song, context) {
+            guard let index = playable(from: q.index + 1) else {
+                audio.pause()
+                isPlaying = false
+                updateNowPlayingPlaybackState()
+                return
+            }
+            q.index = index
+            entry = q.list[index]
+        }
         audio.pause()
         loadedKey = entry.key
         preloadedKey = nil
@@ -367,7 +385,7 @@ final class PlayerEngine: ObservableObject {
     /// Niente con "ripeti uno" o il timer a fine brano: lì alla fine ci si ferma.
     private func syncPreload() {
         guard loadedKey == q.current?.key, audio.hasFile else { return }
-        let wanted = repeatMode == .one || stopsAtEndOfTrack ? nil : q.step(1, repeat: repeatMode).map { q.list[$0] }
+        let wanted = repeatMode == .one || stopsAtEndOfTrack ? nil : q.step(1, repeat: repeatMode).flatMap(playable(from:)).map { q.list[$0] }
         guard preloadedKey != wanted?.key else { return }
         preloadedKey = wanted?.key
         audio.setNext(nil)

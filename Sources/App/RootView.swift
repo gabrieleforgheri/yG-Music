@@ -48,6 +48,7 @@ struct RootView: View {
         // Connect: acceso per l'utente (impostazioni sul server), solo con Ruscello
         .onReceive(session.$me) { me in
             ConnectService.shared.configure(ruscello: session.ruscello, enabled: me?.connect ?? false, player: player)
+            Task { await HiddenStore.shared.load(session.ruscello) }
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { ConnectService.shared.start() }
@@ -69,6 +70,11 @@ struct RootView: View {
                 downloads?.localURL(for: songId)
             }
             player.isOffline = { [weak connectivity] in connectivity?.isOffline ?? false }
+            // espliciti spenti per l'account e brani nascosti in questa sorgente: si saltano
+            player.skips = { [weak session] song, context in
+                (session?.me?.explicit == false && song.isExplicit)
+                    || HiddenStore.shared.isHidden(in: context.id, songId: song.id)
+            }
         }
         .onChange(of: session.audioQuality) { _, quality in
             player.quality = quality
