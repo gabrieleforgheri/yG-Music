@@ -85,8 +85,6 @@ final class PlayerEngine: ObservableObject {
     @Published private(set) var duration: Double = 0
     /// Mentre l'utente trascina la barra, l'aggiornamento automatico è sospeso.
     @Published var isScrubbing: Bool = false
-    /// Vero mentre un salto è in corso: il tempo osservato va ignorato.
-    private var isSeeking = false
 
     var currentSong: Song? { q.current?.song }
 
@@ -116,24 +114,21 @@ final class PlayerEngine: ObservableObject {
 
     // MARK: Interno
 
-    /// Con il brano dopo già in coda: alla fine di questo parte senza pause (gapless).
-    private let player = AVQueuePlayer()
-    /// La voce che suona nel lettore (può restare indietro a `q` per un istante).
+    /// Salti esatti e brani attaccati (gapless): legge file interi su disco.
+    private let audio = GaplessPlayer()
+    private let cache = AudioCache.shared
+    /// La voce caricata nel motore (può restare indietro a `q` mentre il file arriva).
     private var loadedKey: Int?
-    /// L'elemento del lettore che suona la voce `loadedKey`.
-    private weak var playingItem: AVPlayerItem?
-    /// Il brano dopo, già nella coda del lettore.
-    private var preloaded: (key: Int, item: AVPlayerItem)?
-    private var timeObserver: Any?
-    private var endObserver: NSObjectProtocol?
-    private var statusObservation: NSKeyValueObservation?
+    /// Il brano dopo, già passato al motore (o in arrivo).
+    private var preloadedKey: Int?
+    private var clock: Timer?
     /// Cresce a ogni salto nel brano: Connect lo dice agli altri dispositivi.
     @Published private(set) var seeks = 0
     /// Cresce ogni volta che l'audio parte qui: per Connect la musica è di questo dispositivo.
     @Published private(set) var starts = 0
     var volume: Float {
-        get { player.volume }
-        set { player.volume = max(0, min(1, newValue)) }
+        get { audio.volume }
+        set { audio.volume = max(0, min(1, newValue)) }
     }
     /// Evita di inviare due volte lo scrobble per lo stesso brano.
     private var scrobbledSongId: String?
@@ -145,11 +140,6 @@ final class PlayerEngine: ObservableObject {
         configureAudioSession()
         configureRemoteCommands()
         observePlayer()
-    }
-
-    deinit {
-        if let timeObserver { player.removeTimeObserver(timeObserver) }
-        if let endObserver { NotificationCenter.default.removeObserver(endObserver) }
     }
 
     // MARK: - Avvio riproduzione
@@ -184,15 +174,17 @@ final class PlayerEngine: ObservableObject {
     }
 
     func resume() {
-        guard hasActiveTrack else { return }
-        player.play()
+        guard let entry = q.current else { return }
+        // dopo una sessione ripresa il file non è ancora nel motore
+        guard loadedKey == entry.key, audio.hasFile else { return loadCurrent(autoplay: true, startAt: elapsed) }
+        audio.play()
         isPlaying = true
         starts += 1
         updateNowPlayingPlaybackState()
     }
 
     func pause() {
-        player.pause()
+        audio.pause()
         isPlaying = false
         updateNowPlayingPlaybackState()
         saveState()
@@ -214,23 +206,12 @@ final class PlayerEngine: ObservableObject {
 
     func seek(to seconds: Double) {
         let target = max(0, seconds)
-        // La posizione mostrata si sposta subito, e il tempo osservato viene
-        // ignorato finché il salto non è concluso: senza questo la barra
-        // tornava indietro per un istante a ogni spostamento.
+        // un file ancora in arrivo partirà da qui (`loadCurrent` legge `elapsed`)
         elapsed = target
-        isSeeking = true
         seeks += 1
-
-        let time = CMTime(seconds: target, preferredTimescale: 600)
-        player.seek(to: time, toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] finished in
-            Task { @MainActor in
-                guard let self else { return }
-                if finished { self.elapsed = target }
-                self.isSeeking = false
-                self.updateNowPlayingPlaybackState()
-                self.saveState(force: true)
-            }
-        }
+        audio.seek(to: target)
+        updateNowPlayingPlaybackState()
+        saveState(force: true)
     }
 
     func seek(toFraction fraction: Double) {
@@ -327,94 +308,76 @@ final class PlayerEngine: ObservableObject {
         loadCurrent(autoplay: true)
     }
 
-    /// Se il brano è stato scaricato si legge da disco, altrimenti si trasmette dal server.
-    private func makeItem(_ song: Song) -> AVPlayerItem? {
-        guard let url = localFileResolver?(song.id) ?? client?.streamURL(for: song.id, quality: quality) else { return nil }
-        let item = AVPlayerItem(url: url)
-        // Un margine ampio di riempimento riduce gli stalli, che sullo streaming
-        // trascodificato fanno ripartire il brano da capo.
-        item.preferredForwardBufferDuration = 30
-        return item
+    /// Il file del brano: quello scaricato, o dalla cache di riproduzione.
+    private func file(for song: Song, ahead: Bool = false) async throws -> URL {
+        if let local = localFileResolver?(song.id) { return local }
+        guard let client else { throw URLError(.userAuthenticationRequired) }
+        return try await cache.file(for: song, quality: quality, client: client, ahead: ahead)
     }
 
     private func loadCurrent(autoplay: Bool, startAt seconds: Double = 0) {
-        guard let entry = q.current, let item = makeItem(entry.song) else { return }
-        player.removeAllItems()
-        preloaded = nil
-        player.insert(item, after: nil)
-        begin(entry, item: item, startAt: seconds)
-        if autoplay {
-            player.play()
-            isPlaying = true
-            starts += 1
-        }
-        announce(entry.song, autoplay: autoplay)
-    }
-
-    /// Il brano dopo, nella coda del lettore subito dietro quello in corso. Niente con
-    /// "ripeti uno" o il timer a fine brano: lì alla fine il lettore si ferma (`.pause`).
-    private func syncPreload() {
-        guard loadedKey == q.current?.key, let current = player.currentItem else { return }
-        let wanted = repeatMode == .one || stopsAtEndOfTrack ? nil : q.step(1, repeat: repeatMode).map { q.list[$0] }
-        if preloaded?.key != wanted?.key {
-            if let old = preloaded { player.remove(old.item) }
-            preloaded = nil
-            if let wanted, let item = makeItem(wanted.song) {
-                player.insert(item, after: current)
-                preloaded = (wanted.key, item)
-            }
-        }
-        player.actionAtItemEnd = preloaded == nil ? .pause : .advance
-    }
-
-    /// Il lettore è passato da solo al brano già in coda.
-    private func adoptPreloaded() -> Bool {
-        guard let next = preloaded, player.currentItem === next.item,
-              let index = q.list.firstIndex(where: { $0.key == next.key })
-        else { return false }
-        preloaded = nil
-        loadedKey = next.key
-        q.index = index
-        begin(q.list[index], item: next.item, startAt: 0)
-        announce(q.list[index].song, autoplay: true)
-        return true
-    }
-
-    /// Un brano nuovo nel lettore: stato, durata e osservazione.
-    private func begin(_ entry: PlayQueue.Entry, item: AVPlayerItem, startAt seconds: Double) {
+        guard let entry = q.current else { return }
+        audio.pause()
         loadedKey = entry.key
-        playingItem = item
+        preloadedKey = nil
+        audio.setNext(nil)
         scrobbledSongId = nil
         isBuffering = true
         elapsed = seconds
         duration = Double(entry.song.duration ?? 0)
-
-        var hasSeeked = false
-        statusObservation = item.observe(\.status, options: [.initial, .new]) { [weak self] item, _ in
-            Task { @MainActor in
-                guard let self else { return }
-                if item.status == .readyToPlay {
-                    self.isBuffering = false
-                    let assetDuration = item.duration.seconds
-                    if assetDuration.isFinite, assetDuration > 0 {
-                        self.duration = assetDuration
-                    }
-                    // Riprendendo una sessione ci si riposiziona appena il brano
-                    // è pronto, ma una volta sola: lo stato può tornare "pronto"
-                    // dopo uno stallo, e un secondo salto riporterebbe indietro.
-                    if seconds > 1, !hasSeeked {
-                        hasSeeked = true
-                        self.seek(to: seconds)
-                    }
-                    self.updateNowPlayingInfo()
-                } else if item.status == .failed {
-                    self.isBuffering = false
-                    // Un brano illeggibile non deve bloccare la coda.
-                    self.next()
-                }
+        if autoplay {
+            isPlaying = true
+            starts += 1
+        }
+        announce(entry.song, autoplay: autoplay)
+        Task {
+            do {
+                let url = try await file(for: entry.song)
+                // nel frattempo si è passati ad altro
+                guard loadedKey == entry.key else { return }
+                // `isPlaying` e `elapsed`: pausa o salto mentre il file arrivava
+                try audio.load(url, at: elapsed, play: isPlaying)
+                isBuffering = false
+                duration = audio.duration
+                updateNowPlayingInfo()
+                syncPreload()
+            } catch {
+                guard loadedKey == entry.key else { return }
+                isBuffering = false
+                // Un brano illeggibile non deve bloccare la coda.
+                next()
             }
         }
+    }
 
+    /// Il brano dopo, scaricato in anticipo e passato al motore, che lo attacca a questo.
+    /// Niente con "ripeti uno" o il timer a fine brano: lì alla fine ci si ferma.
+    private func syncPreload() {
+        guard loadedKey == q.current?.key, audio.hasFile else { return }
+        let wanted = repeatMode == .one || stopsAtEndOfTrack ? nil : q.step(1, repeat: repeatMode).map { q.list[$0] }
+        guard preloadedKey != wanted?.key else { return }
+        preloadedKey = wanted?.key
+        audio.setNext(nil)
+        guard let wanted else { return }
+        Task {
+            guard let url = try? await file(for: wanted.song, ahead: true), preloadedKey == wanted.key else { return }
+            audio.setNext(url)
+        }
+    }
+
+    /// Il motore è passato da solo al brano già programmato.
+    private func adoptPreloaded() {
+        guard let key = preloadedKey, let index = q.list.firstIndex(where: { $0.key == key }) else {
+            // la coda è cambiata nell'ultimo istante: si riparte dal brano giusto
+            return advance(by: 1, repeat: repeatMode)
+        }
+        preloadedKey = nil
+        loadedKey = key
+        q.index = index
+        scrobbledSongId = nil
+        elapsed = 0
+        duration = audio.duration
+        announce(q.list[index].song, autoplay: true)
         syncPreload()
     }
 
@@ -431,36 +394,30 @@ final class PlayerEngine: ObservableObject {
     // MARK: - Osservazione del player
 
     private func observePlayer() {
-        let interval = CMTime(seconds: 0.25, preferredTimescale: 600)
-        timeObserver = player.addPeriodicTimeObserver(forInterval: interval, queue: .main) { [weak self] time in
+        clock = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
             Task { @MainActor in
-                guard let self, !self.isScrubbing, !self.isSeeking else { return }
-                self.elapsed = time.seconds
+                guard let self, self.audio.isPlaying else { return }
+                self.audio.tick()
+                guard !self.isScrubbing else { return }
+                self.elapsed = self.audio.time
                 self.maybeScrobble()
-                if self.isPlaying { self.saveState() }
+                self.saveState()
             }
         }
-
-        endObserver = NotificationCenter.default.addObserver(
-            forName: .AVPlayerItemDidPlayToEndTime,
-            object: nil,
-            queue: .main
-        ) { [weak self] note in
-            Task { @MainActor in
-                // solo il brano in corso: uno tolto dalla coda del lettore non conta
-                guard let self, (note.object as? AVPlayerItem) === self.playingItem else { return }
-                if self.stopsAtEndOfTrack {
-                    self.pause()
-                    self.seek(to: 0)
-                    self.setSleepTimer(nil)
-                    return
-                }
-                if self.repeatMode == .one {
-                    self.seek(to: 0)
-                    self.player.play()
-                } else if !self.adoptPreloaded() {
-                    self.advance(by: 1, repeat: self.repeatMode)
-                }
+        audio.onAdvance = { [weak self] in self?.adoptPreloaded() }
+        audio.onEnd = { [weak self] in
+            guard let self else { return }
+            if self.stopsAtEndOfTrack {
+                self.pause()
+                self.seek(to: 0)
+                self.setSleepTimer(nil)
+                return
+            }
+            if self.repeatMode == .one {
+                self.seek(to: 0)
+                self.audio.play()
+            } else {
+                self.advance(by: 1, repeat: self.repeatMode)
             }
         }
     }
@@ -549,8 +506,11 @@ final class PlayerEngine: ObservableObject {
         context = session.context
         repeatMode = RepeatMode(rawValue: session.repeatMode) ?? .off
 
+        // il file si prende al primo play (`resume`): niente download all'avvio
+        loadedKey = nil
+        elapsed = session.elapsed
         duration = Double(currentSong?.duration ?? 0)
-        loadCurrent(autoplay: false, startAt: session.elapsed)
+        updateNowPlayingInfo()
     }
 
     func clearSavedState() {

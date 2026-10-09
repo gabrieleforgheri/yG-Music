@@ -269,7 +269,7 @@ final class DownloadManager: ObservableObject {
 
     /// Estensione da dare al file salvato: quella del tipo restituito dal server,
     /// altrimenti quella derivata dalla qualità richiesta.
-    private static func fileExtension(
+    static func fileExtension(
         for song: Song,
         quality: AudioQuality,
         response: HTTPURLResponse
