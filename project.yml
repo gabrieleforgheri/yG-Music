@@ -36,8 +36,12 @@ targets:
         CODE_SIGNING_REQUIRED: NO
         CODE_SIGNING_ALLOWED: NO
         DEVELOPMENT_TEAM: ""
-        SUPPORTED_PLATFORMS: iphoneos iphonesimulator
-        SUPPORTS_MACCATALYST: NO
+        SUPPORTED_PLATFORMS: iphoneos iphonesimulator macosx
+        SUPPORTS_MACCATALYST: YES
+        # Sul Mac l'app usa l'idioma Mac (6): i punti sono 1:1 come nella webapp,
+        # senza la riduzione al 77% dell'idioma iPad. Sull'iPhone resta solo "1".
+        "TARGETED_DEVICE_FAMILY[sdk=macosx*]": "2,6"
+        "INFOPLIST_KEY_LSApplicationCategoryType": public.app-category.music
         SWIFT_STRICT_CONCURRENCY: minimal
 
   NavifyUITests:
