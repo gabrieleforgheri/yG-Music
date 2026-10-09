@@ -5,6 +5,8 @@ xcuserdata/
 DerivedData/
 build/
 *.ipa
+# l'ipa pubblicato per AltStore sta su Pages
+!docs/*.ipa
 *.dSYM.zip
 *.dSYM
 .DS_Store
