@@ -111,6 +111,10 @@ final class PlayerEngine: ObservableObject {
     var quality: AudioQuality = .high
     /// Restituisce il file già scaricato per un brano, quando esiste.
     var localFileResolver: ((String) -> URL?)?
+    /// Vero quando il server non risponde (`Connectivity`).
+    var isOffline: () -> Bool = { false }
+    /// Brani di fila che non si sono letti.
+    private var failures = 0
 
     // MARK: Interno
 
@@ -337,6 +341,7 @@ final class PlayerEngine: ObservableObject {
                 guard loadedKey == entry.key else { return }
                 // `isPlaying` e `elapsed`: pausa o salto mentre il file arrivava
                 try audio.load(url, at: elapsed, play: isPlaying)
+                failures = 0
                 isBuffering = false
                 duration = audio.duration
                 updateNowPlayingInfo()
@@ -344,8 +349,16 @@ final class PlayerEngine: ObservableObject {
             } catch {
                 guard loadedKey == entry.key else { return }
                 isBuffering = false
-                // Un brano illeggibile non deve bloccare la coda.
-                next()
+                // Un brano illeggibile non deve bloccare la coda (offline si arriva così ai
+                // brani scaricati), ma dopo un giro intero di errori ci si ferma: senza rete e
+                // con "ripeti tutto" girava all'infinito. In linea due errori di fila vogliono
+                // dire che il server non dà brani: saltare ancora brucerebbe tutta la coda.
+                failures += 1
+                let limit = isOffline() ? q.list.count : min(2, q.list.count)
+                if failures < limit { return next() }
+                failures = 0
+                isPlaying = false
+                updateNowPlayingPlaybackState()
             }
         }
     }

@@ -68,6 +68,7 @@ struct RootView: View {
             player.localFileResolver = { [weak downloads] songId in
                 downloads?.localURL(for: songId)
             }
+            player.isOffline = { [weak connectivity] in connectivity?.isOffline ?? false }
         }
         .onChange(of: session.audioQuality) { _, quality in
             player.quality = quality
