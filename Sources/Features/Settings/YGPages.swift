@@ -206,3 +206,203 @@ struct RecentlyPlayedView: View {
         }
     }
 }
+
+import Charts
+
+/// Statistiche di ascolto su Ruscello: i numeri e le classifiche che il server tiene per
+/// l'utente (`/app/api/statistiche`), gli stessi della webapp.
+struct YGStatsView: View {
+
+    @EnvironmentObject private var session: AppSession
+
+    private struct Report: Decodable {
+        struct Overview: Decodable { let listens: Int; let minutes: Int; let tracks: Int; let artists: Int; let albums: Int }
+        struct Entry: Decodable, Identifiable {
+            let id: String
+            let name: String
+            let sub: String?
+            let subId: String?
+            let cover: String?
+            let listens: Int
+            let rank: Int
+        }
+        struct Top: Decodable { let tracks: [Entry]; let artists: [Entry]; let albums: [Entry] }
+        struct Pulse: Decodable {
+            struct Point: Decodable { let label: String?; let key: String?; let listens: Int }
+            let data: [Point]
+        }
+        let overview: Overview
+        let top: Top
+        let pulse: Pulse
+    }
+
+    private enum Kind: String, CaseIterable { case artists = "Artisti", tracks = "Brani", albums = "Album" }
+    private static let ranges = [("7d", "7 giorni"), ("30d", "30 giorni"), ("365d", "1 anno"), ("all", "Sempre")]
+
+    @State private var range = "30d"
+    @State private var kind = Kind.artists
+    @State private var report: Report?
+    @State private var failed = false
+    /// La barra toccata nel grafico: mostra periodo e ascolti.
+    /// (Indice come testo: l'asse è a categorie, così le barre hanno la loro fascia.)
+    @State private var selected: String?
+
+    private var entries: [Report.Entry] {
+        guard let top = report?.top else { return [] }
+        switch kind {
+        case .artists: return top.artists
+        case .tracks: return top.tracks
+        case .albums: return top.albums
+        }
+    }
+
+    var body: some View {
+        ZStack {
+            Theme.Color.base.ignoresSafeArea()
+
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 16) {
+                    chips(Self.ranges.map { ($0.0, $0.1) }, selected: range) { range = $0 }
+
+                    if let report {
+                        LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
+                            StatTile(label: t("ascolti"), value: report.overview.listens.formatted(), isCompact: true)
+                            StatTile(label: t("minuti"), value: report.overview.minutes.formatted(), isCompact: true)
+                            StatTile(label: t("artisti"), value: report.overview.artists.formatted(), isCompact: true)
+                            StatTile(label: t("brani"), value: report.overview.tracks.formatted(), isCompact: true)
+                        }
+                        .padding(.horizontal, Theme.Metric.screenPadding)
+
+                        if report.pulse.data.count > 1 { pulse(report.pulse.data) }
+
+                        chips(Kind.allCases.map { ($0.rawValue, $0.rawValue) }, selected: kind.rawValue) { kind = Kind(rawValue: $0) ?? .artists }
+
+                        ForEach(entries) { entry in row(entry) }
+
+                        if entries.isEmpty {
+                            Text("Nessun ascolto in questo periodo.")
+                                .font(Typography.system(14))
+                                .foregroundStyle(Theme.Color.textSecondary)
+                                .frame(maxWidth: .infinity)
+                                .padding(.top, 24)
+                        }
+                    } else if failed {
+                        EmptyStateView(symbol: "wifi.exclamationmark", title: "Non è stato possibile caricare", message: "Riprova fra poco.")
+                            .padding(.top, 60)
+                    } else {
+                        ProgressView().tint(Theme.Color.textSecondary).frame(maxWidth: .infinity).padding(.vertical, 48)
+                    }
+                }
+                .padding(.top, 8)
+                .padding(.bottom, MainTabView.bottomContentInset)
+            }
+        }
+        .navigationTitle(t("Statistiche di ascolto"))
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(Theme.Color.base, for: .navigationBar)
+        .toolbarBackground(.visible, for: .navigationBar)
+        .task(id: range) {
+            failed = false
+            selected = nil
+            do {
+                report = try await session.ruscello?.get("statistiche", query: [URLQueryItem(name: "range", value: range)], as: Report.self)
+            } catch {
+                failed = true
+            }
+        }
+    }
+
+    private func chips(_ options: [(String, String)], selected: String, pick: @escaping (String) -> Void) -> some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(options, id: \.0) { value, label in
+                    FilterChip(title: label, isSelected: selected == value) { pick(value) }
+                }
+            }
+            .padding(.horizontal, Theme.Metric.screenPadding)
+        }
+    }
+
+    /// Gli ascolti nel tempo: una sola serie, quindi un colore solo (l'accento del tema) e
+    /// niente legenda; toccando una barra si leggono periodo e numero.
+    private func pulse(_ data: [Report.Pulse.Point]) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            let point = selected.flatMap(Int.init).flatMap { data.indices.contains($0) ? data[$0] : nil }
+            Text(point.map { "\($0.label ?? $0.key ?? "") · " + t("%lld ascolti", $0.listens) } ?? t("Ascolti nel periodo"))
+                .font(Typography.system(13))
+                .foregroundStyle(Theme.Color.textSecondary)
+                .monospacedDigit()
+
+            Chart(Array(data.enumerated()), id: \.offset) { index, item in
+                BarMark(x: .value("Periodo", String(index)), y: .value("Ascolti", item.listens), width: .ratio(0.8))
+                    .foregroundStyle(Theme.Color.accent.opacity(selected == nil || selected == String(index) ? 1 : 0.45))
+                    .clipShape(UnevenRoundedRectangle(topLeadingRadius: 3, topTrailingRadius: 3))
+                    .accessibilityLabel(item.label ?? item.key ?? "")
+                    .accessibilityValue(t("%lld ascolti", item.listens))
+            }
+            .chartXAxis(.hidden)
+            .chartYAxis {
+                AxisMarks(position: .leading, values: .automatic(desiredCount: 3)) {
+                    AxisGridLine().foregroundStyle(Theme.Color.divider)
+                    AxisValueLabel().foregroundStyle(Theme.Color.textTertiary)
+                }
+            }
+            .chartXSelection(value: $selected)
+            .frame(height: 120)
+        }
+        .padding(.horizontal, Theme.Metric.screenPadding)
+    }
+
+    private func row(_ entry: Report.Entry) -> some View {
+        let route: Route? = {
+            switch kind {
+            case .artists: return .artist(id: entry.id, name: entry.name)
+            case .albums: return .album(id: entry.id, title: entry.name)
+            case .tracks: return entry.subId.map { .artist(id: $0, name: entry.sub ?? "") }
+            }
+        }()
+        let content = HStack(spacing: 12) {
+            Text("\(entry.rank)")
+                .font(Typography.system(15, .bold))
+                .foregroundStyle(Theme.Color.textSecondary)
+                .frame(width: 24)
+                .monospacedDigit()
+            Group {
+                if let cover = entry.cover, let url = URL(string: cover) {
+                    AsyncImage(url: url) { $0.resizable().aspectRatio(contentMode: .fill) } placeholder: { Theme.Color.artworkPlaceholder }
+                        .frame(width: Theme.Metric.rowArtwork, height: Theme.Metric.rowArtwork)
+                        .clipShape(kind == .artists ? AnyShape(Circle()) : AnyShape(RoundedRectangle(cornerRadius: 4)))
+                } else if kind == .artists {
+                    ArtistAvatar(artistId: entry.id, size: Theme.Metric.rowArtwork)
+                } else {
+                    Artwork(coverArt: nil, size: Theme.Metric.rowArtwork)
+                }
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(entry.name)
+                    .font(Typography.rowTitle)
+                    .foregroundStyle(Theme.Color.textPrimary)
+                    .lineLimit(1)
+                if let sub = entry.sub {
+                    Text(sub).font(Typography.subtitle).foregroundStyle(Theme.Color.textSecondary).lineLimit(1)
+                }
+            }
+            Spacer(minLength: 8)
+            Text(t("%lld ascolti", entry.listens))
+                .font(Typography.subtitle)
+                .foregroundStyle(Theme.Color.textSecondary)
+                .monospacedDigit()
+        }
+        .padding(.horizontal, Theme.Metric.screenPadding)
+        .padding(.vertical, Theme.Metric.rowVerticalPadding)
+        .contentShape(Rectangle())
+
+        return Group {
+            if let route {
+                NavigationLink(value: route) { content }.buttonStyle(.plain)
+            } else {
+                content
+            }
+        }
+    }
+}

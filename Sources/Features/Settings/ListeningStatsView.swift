@@ -36,6 +36,11 @@ struct ListeningStatsView: View {
     }
 
     var body: some View {
+        // su Ruscello le statistiche vere del server, non quelle ricavate dagli album
+        if session.isRuscello, !connectivity.isOffline { YGStatsView() } else { local }
+    }
+
+    private var local: some View {
         ZStack {
             Theme.Color.base.ignoresSafeArea()
 
