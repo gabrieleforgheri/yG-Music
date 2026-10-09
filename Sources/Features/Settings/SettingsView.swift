@@ -72,7 +72,14 @@ struct SettingsView: View {
                                 set: { privateSession.set($0) }
                             ))
                         }
-                        toggle("Riproduzione senza pause", isOn: $session.gaplessPlayback)
+                        stepper("Brani in anticipo con il Wi-Fi", value: Binding(
+                            get: { session.aheadWifi },
+                            set: { session.aheadWifi = $0; player.aheadWifi = $0 }
+                        ))
+                        stepper("Brani in anticipo con i dati mobili", value: Binding(
+                            get: { session.aheadCellular },
+                            set: { session.aheadCellular = $0; player.aheadCellular = $0 }
+                        ))
                         toggle("Normalizza il volume", isOn: $session.normalizeVolume)
                         toggle("Scarica solo via Wi-Fi", isOn: Binding(
                             get: { !session.downloadOverCellular },
@@ -291,6 +298,23 @@ struct SettingsView: View {
             .padding(.vertical, 12)
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
+    }
+
+    /// Da 0 a 3, come "Brani in anticipo" della webapp.
+    private func stepper(_ title: String, value: Binding<Int>) -> some View {
+        Stepper(value: value, in: 0...3) {
+            HStack {
+                Text(t(title))
+                    .font(Typography.rowTitle)
+                    .foregroundStyle(Theme.Color.textPrimary)
+                Spacer(minLength: 12)
+                Text("\(value.wrappedValue)")
+                    .font(Typography.rowTitle)
+                    .foregroundStyle(Theme.Color.textSecondary)
+            }
+        }
+        .padding(.horizontal, Theme.Metric.screenPadding)
+        .padding(.vertical, 8)
     }
 
     private func toggle(_ title: String, isOn: Binding<Bool>) -> some View {

@@ -113,6 +113,12 @@ final class PlayerEngine: ObservableObject {
     var cellularQuality: AudioQuality = .normal
     /// Vero coi dati mobili (`Connectivity.isExpensive`).
     var isOnCellular: () -> Bool = { false }
+    /// Quanti brani della coda tenere già sul telefono (0–3), col Wi-Fi e coi dati mobili.
+    /// Con 0 niente gapless: il brano dopo si scarica quando tocca a lui.
+    var aheadWifi = 1 { didSet { syncPreload() } }
+    var aheadCellular = 1 { didSet { syncPreload() } }
+    /// I brani oltre il successivo già chiesti alla cache.
+    private var warmKeys: [Int] = []
     /// Restituisce il file già scaricato per un brano, quando esiste.
     var localFileResolver: ((String) -> URL?)?
     /// Vero quando il server non risponde (`Connectivity`).
@@ -391,11 +397,40 @@ final class PlayerEngine: ObservableObject {
         }
     }
 
-    /// Il brano dopo, scaricato in anticipo e passato al motore, che lo attacca a questo.
+    /// I brani che suoneranno da soli dopo questo, al più `n`, senza quelli da saltare.
     /// Niente con "ripeti uno" o il timer a fine brano: lì alla fine ci si ferma.
+    private func upcoming(_ n: Int) -> [PlayQueue.Entry] {
+        guard repeatMode != .one, !stopsAtEndOfTrack else { return [] }
+        var out: [PlayQueue.Entry] = []
+        var cursor = q
+        while out.count < n,
+              let step = cursor.step(1, repeat: repeatMode),
+              let index = playable(from: step),
+              index != q.index,
+              !out.contains(where: { $0.key == q.list[index].key }) {
+            cursor.index = index
+            out.append(q.list[index])
+        }
+        return out
+    }
+
+    /// I brani dopo, scaricati in anticipo; il primo passa al motore, che lo attacca a questo.
     private func syncPreload() {
         guard loadedKey == q.current?.key, audio.hasFile else { return }
-        let wanted = repeatMode == .one || stopsAtEndOfTrack ? nil : q.step(1, repeat: repeatMode).flatMap(playable(from:)).map { q.list[$0] }
+        let ahead = upcoming(isOnCellular() ? aheadCellular : aheadWifi)
+        let wanted = ahead.first
+        // gli altri si scaldano soltanto, uno alla volta: partiranno senza attesa
+        let rest = Array(ahead.dropFirst())
+        if rest.map(\.key) != warmKeys {
+            let keys = rest.map(\.key)
+            warmKeys = keys
+            Task {
+                for entry in rest {
+                    guard warmKeys == keys else { return }
+                    _ = try? await file(for: entry.song, ahead: true)
+                }
+            }
+        }
         guard preloadedKey != wanted?.key else { return }
         preloadedKey = wanted?.key
         audio.setNext(nil)
