@@ -20,6 +20,7 @@ enum Route: Hashable {
     case settings
     case listeningStats
     case recentlyPlayed
+    case whatsNew
     case downloads
 }
 
@@ -57,7 +58,9 @@ extension View {
             case .listeningStats:
                 ListeningStatsView()
             case .recentlyPlayed:
-                AlbumCollectionView(title: t("Ascoltati di recente"), listType: "recent", genre: nil)
+                RecentlyPlayedView()
+            case .whatsNew:
+                WhatsNewView()
             case .downloads:
                 DownloadsView()
             }

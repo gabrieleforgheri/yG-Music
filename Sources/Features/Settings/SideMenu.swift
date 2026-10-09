@@ -113,6 +113,8 @@ struct SideMenuPanel: View {
     @EnvironmentObject private var downloads: DownloadManager
     @EnvironmentObject private var navigator: Navigator
     @EnvironmentObject private var connectivity: Connectivity
+    @ObservedObject private var news = NewsStore.shared
+    @ObservedObject private var privateSession = PrivateSession.shared
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -139,6 +141,11 @@ struct SideMenuPanel: View {
             // Statistiche e cronologia vivono sul server: senza collegamento
             // mostrerebbero solo zeri, quindi restano nascoste.
             if !connectivity.isOffline {
+                if session.isRuscello {
+                    SideMenuRow(symbol: "bell", title: "Novità", trailing: news.hasNews ? .dot : nil) {
+                        open(.whatsNew)
+                    }
+                }
                 SideMenuRow(symbol: "chart.line.uptrend.xyaxis", title: "Statistiche di ascolto") {
                     open(.listeningStats)
                 }
@@ -153,6 +160,16 @@ struct SideMenuPanel: View {
                 open(.settings)
             }
             .accessibilityIdentifier("menu.settings")
+
+            if session.isRuscello {
+                // solo su questo telefono, 6 ore: quello che suona non conta
+                SideMenuRow(symbol: "lock", title: "Sessione privata", trailing: privateSession.isOn ? .check : nil) {
+                    privateSession.set(!privateSession.isOn)
+                    withAnimation(Theme.Motion.sheet) { navigator.isSideMenuOpen = false }
+                }
+                SideMenuRow(symbol: "key", title: "Password per le app") { openURL(URL(string: "https://yrb4g.com/account/musica")!) }
+                SideMenuRow(symbol: "arrow.up.right.square", title: "Il tuo account yG") { openURL(URL(string: "https://yrb4g.com/account")!) }
+            }
 
             Spacer(minLength: 0)
 
@@ -183,6 +200,8 @@ struct SideMenuPanel: View {
         .fixedSize()
     }
 
+    @Environment(\.openURL) private var openURL
+
     private func open(_ route: Route) {
         withAnimation(Theme.Motion.sheet) { navigator.isSideMenuOpen = false }
         navigator.open(route)
@@ -192,8 +211,12 @@ struct SideMenuPanel: View {
 /// Riga del pannello: icona sottile a sinistra, testo grande accanto.
 private struct SideMenuRow: View {
 
+    enum Trailing { case dot, check }
+
     let symbol: String
     let title: String
+    /// Pallino delle novità o spunta di una voce accesa.
+    var trailing: Trailing? = nil
     let action: () -> Void
 
     var body: some View {
@@ -206,6 +229,11 @@ private struct SideMenuRow: View {
                     .font(Typography.system(17))
                     .lineLimit(1)
                 Spacer(minLength: 0)
+                switch trailing {
+                case .dot: Circle().fill(Color(hex: 0x1E5BFF)).frame(width: 8, height: 8)
+                case .check: Image(systemName: "checkmark").font(Typography.system(15, .bold)).foregroundStyle(Theme.Color.accent)
+                case nil: EmptyView()
+                }
             }
             .foregroundStyle(Theme.Color.textPrimary)
             .padding(.horizontal, 20)

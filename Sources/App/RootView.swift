@@ -50,6 +50,7 @@ struct RootView: View {
             ConnectService.shared.configure(ruscello: session.ruscello, enabled: me?.connect ?? false, player: player)
             player.ruscello = session.ruscello
             Task { await HiddenStore.shared.load(session.ruscello) }
+            Task { await NewsStore.shared.load(session.ruscello) }
         }
         .onReceive(library.$likedSongIds) { _ in
             // dopo la pubblicazione: `isLiked` legge il valore nuovo
