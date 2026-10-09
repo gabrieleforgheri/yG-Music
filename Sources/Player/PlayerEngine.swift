@@ -154,6 +154,41 @@ final class PlayerEngine: ObservableObject {
     /// Salti esatti e brani attaccati (gapless): legge file interi su disco.
     private let audio = GaplessPlayer()
     private let cache = AudioCache.shared
+    /// Il brano non ancora sul telefono parte subito in streaming da qui; quando il file
+    /// intero è arrivato si passa al motore, nello stesso punto. Il server manda circa
+    /// 1 MB al secondo: aspettare un FLAC intero voleva dire 20–40 secondi di silenzio.
+    /// ponytail: al passaggio può sentirsi un salto di qualche millisecondo; una
+    /// dissolvenza incrociata se dà fastidio.
+    private var starter: AVPlayer?
+    private var starterEnd: NSObjectProtocol?
+
+    private func startStarter(_ url: URL, at seconds: Double) {
+        let item = AVPlayerItem(url: url)
+        // basta poco margine: il resto della banda serve al file intero
+        item.preferredForwardBufferDuration = 8
+        let player = AVPlayer(playerItem: item)
+        player.allowsExternalPlayback = false
+        player.automaticallyWaitsToMinimizeStalling = true
+        if seconds > 0 { player.seek(to: CMTime(seconds: seconds, preferredTimescale: 1000), toleranceBefore: .zero, toleranceAfter: .zero) }
+        starterEnd = NotificationCenter.default.addObserver(forName: .AVPlayerItemDidPlayToEndTime, object: item, queue: .main) { [weak self] _ in
+            Task { @MainActor in
+                guard let self, self.starter === player else { return }
+                self.stopStarter()
+                self.isPlaying = false
+                self.trackEnded()
+            }
+        }
+        starter = player
+        applyVolume()
+        player.play()
+    }
+
+    private func stopStarter() {
+        starter?.pause()
+        starter = nil
+        if let starterEnd { NotificationCenter.default.removeObserver(starterEnd) }
+        starterEnd = nil
+    }
     /// La voce caricata nel motore (può restare indietro a `q` mentre il file arriva).
     private var loadedKey: Int?
     /// Il brano dopo, già passato al motore (o in arrivo).
@@ -174,6 +209,7 @@ final class PlayerEngine: ObservableObject {
     /// (alla notifica del motore); un guadagno per segmento se si sente.
     private func applyVolume() {
         audio.volume = max(0, min(1, volume)) * (normalize ? loudness.factor(gain: gain) : 1)
+        starter?.volume = audio.volume
     }
 
     /// Il ReplayGain del brano che parte: dalla sua lista, altrimenti chiesto una volta.
@@ -404,6 +440,13 @@ final class PlayerEngine: ObservableObject {
         if remote != nil { return remoteCommand("play") }
         guard let entry = q.current else { return }
         startedAt = Date()
+        if let starter {
+            starter.play()
+            isPlaying = true
+            starts += 1
+            updateNowPlayingPlaybackState()
+            return report("playing")
+        }
         // dopo una sessione ripresa il file non è ancora nel motore
         guard loadedKey == entry.key, audio.hasFile else { return loadCurrent(autoplay: true, startAt: elapsed) }
         audio.play()
@@ -416,6 +459,7 @@ final class PlayerEngine: ObservableObject {
     func pause() {
         if remote != nil { return remoteCommand("pause") }
         let wasPlaying = isPlaying
+        starter?.pause()
         audio.pause()
         isPlaying = false
         if wasPlaying { report("paused") }
@@ -450,9 +494,10 @@ final class PlayerEngine: ObservableObject {
         // un file ancora in arrivo partirà da qui (`loadCurrent` legge `elapsed`)
         elapsed = target
         seeks += 1
+        starter?.seek(to: CMTime(seconds: target, preferredTimescale: 1000), toleranceBefore: .zero, toleranceAfter: .zero)
         audio.seek(to: target)
         updateNowPlayingPlaybackState()
-        if audio.hasFile { report(isPlaying ? "playing" : "paused") }
+        if audio.hasFile || starter != nil { report(isPlaying ? "playing" : "paused") }
         saveState(force: true)
     }
 
@@ -583,6 +628,7 @@ final class PlayerEngine: ObservableObject {
     /// In copia: brano, tempo e pausa di chi suona. Qui l'audio tace.
     func mirror(_ device: Remote, song: Song?, playing: Bool, position: Double, duration: Double) {
         remote = device
+        stopStarter()
         audio.pause()
         audio.setNext(nil)
         // tornando a suonare qui il file si ricarica (`resume`)
@@ -655,6 +701,7 @@ final class PlayerEngine: ObservableObject {
         // espliciti spenti o brano nascosto qui: si passa al primo che si può suonare, come Spotify
         if autoplay, skips(entry.song, context) {
             guard let index = playable(from: q.index + 1) else {
+                stopStarter()
                 audio.pause()
                 isPlaying = false
                 updateNowPlayingPlaybackState()
@@ -663,6 +710,7 @@ final class PlayerEngine: ObservableObject {
             q.index = index
             entry = q.list[index]
         }
+        stopStarter()
         audio.pause()
         loadedKey = entry.key
         preloadedKey = nil
@@ -678,21 +726,36 @@ final class PlayerEngine: ObservableObject {
             startedAt = Date()
         }
         announce(entry.song, autoplay: autoplay)
+        // non è ancora sul telefono: intanto parte in streaming, il file arriva dietro
+        let streamQuality = isOnCellular() ? cellularQuality : quality
+        if autoplay, !isOffline(), localFileResolver?(entry.song.id) == nil, !cache.has(entry.song, quality: streamQuality),
+           var stream = client?.streamURL(for: entry.song.id, quality: streamQuality) {
+            if PrivateSession.shared.isOn { stream.append(queryItems: [URLQueryItem(name: "privata", value: "1")]) }
+            audio.unload()
+            startStarter(stream, at: seconds)
+            report("playing")
+        }
         Task {
             do {
-                let url = try await file(for: entry.song)
+                // con lo streaming partito l'ascolto è quello: il file non conta due volte
+                let url = try await file(for: entry.song, ahead: starter != nil)
                 // nel frattempo si è passati ad altro
                 guard loadedKey == entry.key else { return }
                 // `isPlaying` e `elapsed`: pausa o salto mentre il file arrivava
-                try audio.load(url, at: elapsed, play: isPlaying)
+                let handoff = starter != nil
+                let at = starter.map { max(0, $0.currentTime().seconds) } ?? elapsed
+                try audio.load(url, at: at.isFinite ? at : elapsed, play: isPlaying)
+                stopStarter()
                 failures = 0
                 isBuffering = false
                 duration = audio.duration
-                if isPlaying { report("playing") }
+                if isPlaying, !handoff { report("playing") }
                 updateNowPlayingInfo()
                 syncPreload()
             } catch {
                 guard loadedKey == entry.key else { return }
+                // lo streaming suona comunque: si resta lì fino alla fine del brano
+                if starter != nil { return }
                 isBuffering = false
                 // Un brano illeggibile non deve bloccare la coda (offline si arriva così ai
                 // brani scaricati), ma dopo un giro intero di errori ci si ferma: senza rete e
@@ -793,6 +856,16 @@ final class PlayerEngine: ObservableObject {
                     }
                     return
                 }
+                if let starter = self.starter {
+                    let playing = starter.timeControlStatus == .playing
+                    if self.isBuffering == playing { self.isBuffering = !playing && self.isPlaying }
+                    let t = starter.currentTime().seconds
+                    guard playing, t.isFinite, !self.isScrubbing else { return }
+                    self.elapsed = t
+                    self.maybeScrobble()
+                    self.saveState()
+                    return
+                }
                 guard self.audio.isPlaying else { return }
                 self.audio.tick()
                 guard !self.isScrubbing else { return }
@@ -802,21 +875,29 @@ final class PlayerEngine: ObservableObject {
             }
         }
         audio.onAdvance = { [weak self] in self?.adoptPreloaded() }
-        audio.onEnd = { [weak self] in
-            guard let self else { return }
-            self.report("stopped")
-            if self.stopsAtEndOfTrack {
-                self.pause()
-                self.seek(to: 0)
-                self.setSleepTimer(nil)
-                return
-            }
-            if self.repeatMode == .one {
-                self.seek(to: 0)
-                self.audio.play()
+        audio.onEnd = { [weak self] in self?.trackEnded() }
+    }
+
+    /// Il brano è finito e dietro non c'era niente di già attaccato.
+    private func trackEnded() {
+        report("stopped")
+        if stopsAtEndOfTrack {
+            pause()
+            seek(to: 0)
+            setSleepTimer(nil)
+            return
+        }
+        if repeatMode == .one {
+            // ponytail: finito in streaming (file mai arrivato) si ricarica da capo
+            if audio.hasFile {
+                seek(to: 0)
+                audio.play()
+                isPlaying = true
             } else {
-                self.advance(by: 1, repeat: self.repeatMode)
+                loadCurrent(autoplay: true)
             }
+        } else {
+            advance(by: 1, repeat: repeatMode)
         }
     }
 

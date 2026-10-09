@@ -108,6 +108,48 @@ final class DeviceWalkTests: XCTestCase {
                     let url = (try? await RuscelloClient(subsonic: client).get("brano/\(song.id)/canvas", as: Payload.self))?.url
                     print("CONNECT canvas \(song.title) - \(song.artist ?? "") [\(song.id)]: \(url?.absoluteString ?? "nessuno")")
                 }
+            case "stream":
+                // quanto ci mette un brano ad arrivare (`stream:Titolo`): prima risposta e file intero
+                guard let credentials = CredentialStore.load() else { continue }
+                let client = SubsonicClient(credentials: credentials)
+                guard let song = (try? await client.search(arg))?.songs.first,
+                      var url = client.streamURL(for: song.id, quality: .lossless) else { continue }
+                url.append(queryItems: [URLQueryItem(name: "ahead", value: "1")])
+                let start = Date()
+                let delegate = StreamTimer(start: start)
+                let (data, response) = try await URLSession.shared.data(from: url, delegate: delegate)
+                print("CONNECT stream \(song.title) - \(song.artist ?? ""): prima risposta \(String(format: "%.1f", delegate.first ?? -1)) s, \(data.count / 1_000_000) MB in \(String(format: "%.1f", -start.timeIntervalSinceNow)) s, \(response.mimeType ?? "?")")
+            case "play":
+                // quanto ci mette a partire un brano e se poi fila liscio (`play:Titolo`), in sessione privata
+                guard let credentials = CredentialStore.load(), let player = ConnectService.shared.player,
+                      let song = (try? await SubsonicClient(credentials: credentials).search(arg))?.songs.first else { continue }
+                PrivateSession.shared.set(true)
+                let start = Date()
+                player.play(songs: [song], context: .none)
+                var first: Double?
+                var last = player.elapsed
+                var lastMove = Date()
+                var worst = 0.0
+                var jumps: [String] = []
+                var arrived: Double?
+                while -start.timeIntervalSinceNow < 90 {
+                    try await Task.sleep(for: .milliseconds(100))
+                    // il file intero è arrivato: da qui suona il motore
+                    if arrived == nil, AudioCache.shared.has(song, quality: .lossless) { arrived = -start.timeIntervalSinceNow }
+                    let t = player.elapsed
+                    if t != last {
+                        if first == nil, t > 0.3 { first = -start.timeIntervalSinceNow }
+                        // il tempo deve crescere di quanto passa: un salto è il passaggio al file fatto male
+                        let step = t - last, real = -lastMove.timeIntervalSinceNow
+                        if first != nil, abs(step - real) > 0.35 { jumps.append(String(format: "a %.1f s: %+.2f in %.2f", -start.timeIntervalSinceNow, step, real)) }
+                        if first != nil { worst = max(worst, real) }
+                        last = t
+                        lastMove = Date()
+                    }
+                }
+                player.pause()
+                PrivateSession.shared.set(false)
+                print("CONNECT play \(song.title) - \(song.artist ?? ""): parte dopo \(String(format: "%.1f", first ?? -1)) s, file intero dopo \(String(format: "%.1f", arrived ?? -1)) s, a 90 s è a \(String(format: "%.1f", player.elapsed)), fermo più lungo \(String(format: "%.2f", worst)) s, salti: \(jumps)")
             case "private":
                 // quello che suona durante il giro non finisce nella cronologia dell'utente
                 if arg == "on" { PrivateSession.shared.set(true) } else { PrivateSession.shared.set(false) }
@@ -115,5 +157,15 @@ final class DeviceWalkTests: XCTestCase {
                 XCTFail("Passo sconosciuto: \(step)")
             }
         }
+    }
+}
+
+/// Segna quando arriva la prima risposta del server.
+private final class StreamTimer: NSObject, URLSessionDataDelegate, @unchecked Sendable {
+    let start: Date
+    var first: Double?
+    init(start: Date) { self.start = start }
+    func urlSession(_ session: URLSession, task: URLSessionTask, didFinishCollecting metrics: URLSessionTaskMetrics) {
+        first = metrics.transactionMetrics.last?.responseStartDate.map { $0.timeIntervalSince(start) }
     }
 }

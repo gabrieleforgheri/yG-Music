@@ -84,6 +84,18 @@ final class GaplessPlayer {
         isPlaying = false
     }
 
+    /// Toglie il file: il brano di prima non deve poter ripartire mentre arriva quello nuovo.
+    func unload() {
+        generation += 1
+        node.stop()
+        current = nil
+        next = nil
+        nextScheduled = false
+        isPlaying = false
+        pausedAt = 0
+        lastKnown = 0
+    }
+
     func seek(to seconds: Double) {
         guard current != nil else { return }
         restart(at: seconds, play: isPlaying)

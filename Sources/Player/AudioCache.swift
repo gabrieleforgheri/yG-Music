@@ -50,6 +50,11 @@ final class AudioCache {
         return url
     }
 
+    /// Vero se il brano è già qui a questa qualità: parte senza attesa.
+    func has(_ song: Song, quality: AudioQuality) -> Bool {
+        cached("\(song.id)-\(quality.rawValue)") != nil
+    }
+
     private func cached(_ name: String) -> URL? {
         let files = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
         return files.first { $0.deletingPathExtension().lastPathComponent == name }
