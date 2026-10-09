@@ -10,6 +10,7 @@ struct SettingsView: View {
     @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var downloads: DownloadManager
     @EnvironmentObject private var themes: ThemeStore
+    @ObservedObject private var privateSession = PrivateSession.shared
     @Environment(\.dismiss) private var dismiss
 
     @State private var isConfirmingSignOut = false
@@ -76,6 +77,12 @@ struct SettingsView: View {
                     }
 
                     section("Riproduzione") {
+                        if session.isRuscello {
+                            toggle("Sessione privata", isOn: Binding(
+                                get: { privateSession.isOn },
+                                set: { privateSession.set($0) }
+                            ))
+                        }
                         toggle("Riproduzione senza pause", isOn: $session.gaplessPlayback)
                         toggle("Normalizza il volume", isOn: $session.normalizeVolume)
                         toggle("Scarica solo via Wi-Fi", isOn: Binding(

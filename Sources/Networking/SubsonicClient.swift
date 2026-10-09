@@ -439,11 +439,18 @@ final class SubsonicClient: @unchecked Sendable {
     // Riproduzione
 
     /// Registra l'ascolto sul server (aggiorna conteggi e "ascoltati di recente").
-    func scrobble(songId: String, submission: Bool) async throws {
-        _ = try await request("scrobble", parameters: [
-            "id": songId,
-            "submission": submission ? "true" : "false"
-        ], as: EmptyPayload.self)
+    func scrobble(songId: String, submission: Bool, isPrivate: Bool = false) async throws {
+        var parameters = ["id": songId, "submission": submission ? "true" : "false"]
+        if isPrivate { parameters["privata"] = "1" }
+        _ = try await request("scrobble", parameters: parameters, as: EmptyPayload.self)
+    }
+
+    /// OpenSubsonic: a che punto è il brano e se suona (`playing`, `paused`, `stopped`).
+    /// Ruscello conta gli ascolti da qui, uguale per ogni client.
+    func reportPlayback(songId: String, positionMs: Int, state: String, isPrivate: Bool = false) async throws {
+        var parameters = ["mediaId": songId, "mediaType": "song", "positionMs": "\(positionMs)", "state": state]
+        if isPrivate { parameters["privata"] = "1" }
+        _ = try await request("reportPlayback", parameters: parameters, as: EmptyPayload.self)
     }
 
     // MARK: URL di media

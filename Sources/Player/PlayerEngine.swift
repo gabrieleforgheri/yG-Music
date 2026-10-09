@@ -187,11 +187,14 @@ final class PlayerEngine: ObservableObject {
         isPlaying = true
         starts += 1
         updateNowPlayingPlaybackState()
+        report("playing")
     }
 
     func pause() {
+        let wasPlaying = isPlaying
         audio.pause()
         isPlaying = false
+        if wasPlaying { report("paused") }
         updateNowPlayingPlaybackState()
         saveState()
     }
@@ -217,6 +220,7 @@ final class PlayerEngine: ObservableObject {
         seeks += 1
         audio.seek(to: target)
         updateNowPlayingPlaybackState()
+        if audio.hasFile { report(isPlaying ? "playing" : "paused") }
         saveState(force: true)
     }
 
@@ -318,7 +322,7 @@ final class PlayerEngine: ObservableObject {
     private func file(for song: Song, ahead: Bool = false) async throws -> URL {
         if let local = localFileResolver?(song.id) { return local }
         guard let client else { throw URLError(.userAuthenticationRequired) }
-        return try await cache.file(for: song, quality: quality, client: client, ahead: ahead)
+        return try await cache.file(for: song, quality: quality, client: client, ahead: ahead, isPrivate: PrivateSession.shared.isOn)
     }
 
     /// Il primo brano da `index` in poi che si può suonare.
@@ -362,6 +366,7 @@ final class PlayerEngine: ObservableObject {
                 failures = 0
                 isBuffering = false
                 duration = audio.duration
+                if isPlaying { report("playing") }
                 updateNowPlayingInfo()
                 syncPreload()
             } catch {
@@ -409,6 +414,7 @@ final class PlayerEngine: ObservableObject {
         elapsed = 0
         duration = audio.duration
         announce(q.list[index].song, autoplay: true)
+        report("playing")
         syncPreload()
     }
 
@@ -417,7 +423,7 @@ final class PlayerEngine: ObservableObject {
         updateNowPlayingInfo()
         if !isRestoring {
             notifyServerPlaybackStarted(song)
-            if autoplay, !Self.isTesting { RecentsStore.shared.record(song, context: context) }
+            if autoplay, !Self.isTesting, !PrivateSession.shared.isOn { RecentsStore.shared.record(song, context: context) }
         }
         saveState()
     }
@@ -438,6 +444,7 @@ final class PlayerEngine: ObservableObject {
         audio.onAdvance = { [weak self] in self?.adoptPreloaded() }
         audio.onEnd = { [weak self] in
             guard let self else { return }
+            self.report("stopped")
             if self.stopsAtEndOfTrack {
                 self.pause()
                 self.seek(to: 0)
@@ -468,7 +475,16 @@ final class PlayerEngine: ObservableObject {
 
     private func notifyServerPlaybackStarted(_ song: Song) {
         let client = self.client
-        Task.detached { try? await client?.scrobble(songId: song.id, submission: false) }
+        let isPrivate = PrivateSession.shared.isOn
+        Task.detached { try? await client?.scrobble(songId: song.id, submission: false, isPrivate: isPrivate) }
+    }
+
+    /// Al server, a che punto è e se suona: play, pausa, salto, fine.
+    private func report(_ state: String) {
+        guard let client, let song = currentSong, !isRestoring else { return }
+        let positionMs = Int(elapsed * 1000)
+        let isPrivate = PrivateSession.shared.isOn
+        Task.detached { try? await client.reportPlayback(songId: song.id, positionMs: positionMs, state: state, isPrivate: isPrivate) }
     }
 
     // MARK: - Sessione salvata

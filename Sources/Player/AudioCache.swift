@@ -19,7 +19,7 @@ final class AudioCache {
 
     /// Il file del brano, dalla cache o dal server. `ahead`: chiesto in anticipo, per
     /// le statistiche di Ruscello non è un ascolto.
-    func file(for song: Song, quality: AudioQuality, client: SubsonicClient, ahead: Bool = false) async throws -> URL {
+    func file(for song: Song, quality: AudioQuality, client: SubsonicClient, ahead: Bool = false, isPrivate: Bool = false) async throws -> URL {
         let name = "\(song.id)-\(quality.rawValue)"
         if let hit = cached(name) {
             try? FileManager.default.setAttributes([.modificationDate: Date()], ofItemAtPath: hit.path)
@@ -28,6 +28,7 @@ final class AudioCache {
         if let task = inFlight[name] { return try await task.value }
         guard var source = client.streamURL(for: song.id, quality: quality) else { throw URLError(.badURL) }
         if ahead { source.append(queryItems: [URLQueryItem(name: "ahead", value: "1")]) }
+        if isPrivate { source.append(queryItems: [URLQueryItem(name: "privata", value: "1")]) }
         let directory = self.directory
         let task = Task<URL, Error> {
             let (temporary, response) = try await URLSession.shared.download(from: source)
