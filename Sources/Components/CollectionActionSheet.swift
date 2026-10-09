@@ -258,7 +258,7 @@ struct CollectionActionSheet: View {
             if own {
                 let excluded = HiddenStore.shared.isPlaylistTasteExcluded(playlist.id)
                 ActionRow(symbol: "minus.circle", title: excluded ? "Includi nel profilo dei gusti" : "Escludi dal profilo dei gusti") {
-                    HiddenStore.shared.togglePlaylistTaste(playlist.id)
+                    HiddenStore.shared.togglePlaylistTaste(playlist.id, name: playlist.name)
                     dismiss()
                 }
             }

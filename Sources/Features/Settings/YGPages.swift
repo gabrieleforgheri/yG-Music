@@ -406,3 +406,74 @@ struct YGStatsView: View {
         }
     }
 }
+
+/// Tutto quello che è nascosto, e come riportarlo: i brani nascosti in un album o in una
+/// playlist, i posticipati, quelli fuori dal profilo dei gusti e i consigli dello Smart
+/// Shuffle tolti col "−" (webapp `HiddenSongs.svelte`).
+struct HiddenSongsView: View {
+
+    @EnvironmentObject private var session: AppSession
+    @EnvironmentObject private var library: LibraryStore
+    @ObservedObject private var hidden = HiddenStore.shared
+
+    private func why(_ row: HiddenStore.Row) -> String {
+        switch row.context {
+        case "rimanda": return t("Posticipato")
+        case "gusto", "gusto-playlist": return t("Escluso dal profilo dei gusti")
+        case let context where context.hasPrefix("salta:"): return t("Nascosto in %@", row.where ?? "")
+        case "liked": return t("Tolto dai consigli di %@", t("Brani che ti piacciono"))
+        default: return t("Tolto dai consigli di %@", library.playlists.first { $0.id == row.context }?.name ?? "Playlist")
+        }
+    }
+
+    var body: some View {
+        ZStack {
+            Theme.Color.base.ignoresSafeArea()
+
+            ScrollView {
+                LazyVStack(spacing: 0) {
+                    ForEach(hidden.rows) { row in
+                        HStack(spacing: 12) {
+                            Artwork(coverArt: row.song?.coverArt, size: Theme.Metric.rowArtwork, placeholderSymbol: row.playlist != nil ? "music.note.list" : "music.note")
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(row.song?.title ?? row.playlist?.name ?? "")
+                                    .font(Typography.rowTitle)
+                                    .foregroundStyle(Theme.Color.textPrimary)
+                                    .lineLimit(1)
+                                Text(((row.song?.artist).map { "\($0) • " } ?? "") + why(row))
+                                    .font(Typography.subtitle)
+                                    .foregroundStyle(Theme.Color.textSecondary)
+                                    .lineLimit(1)
+                            }
+                            Spacer(minLength: 8)
+                            Button(t(row.context.hasPrefix("gusto") ? "Includi" : "Mostra")) { hidden.restore(row) }
+                                .font(Typography.system(13, .bold))
+                                .foregroundStyle(Theme.Color.textPrimary)
+                                .padding(.horizontal, 14)
+                                .frame(height: 32)
+                                .overlay(Capsule().stroke(Theme.Color.textSecondary, lineWidth: 1))
+                                .buttonStyle(.plain)
+                        }
+                        .padding(.horizontal, Theme.Metric.screenPadding)
+                        .padding(.vertical, Theme.Metric.rowVerticalPadding)
+                    }
+
+                    if hidden.isLoaded, hidden.rows.isEmpty {
+                        Text("Qui compaiono i brani che nascondi, posticipi o escludi dal profilo dei gusti, e i consigli dello Smart Shuffle che togli col −.")
+                            .font(Typography.system(14))
+                            .foregroundStyle(Theme.Color.textSecondary)
+                            .multilineTextAlignment(.center)
+                            .padding(32)
+                    }
+                }
+                .padding(.top, 8)
+                .padding(.bottom, MainTabView.bottomContentInset)
+            }
+        }
+        .navigationTitle(t("Brani nascosti"))
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(Theme.Color.base, for: .navigationBar)
+        .toolbarBackground(.visible, for: .navigationBar)
+        .task { await hidden.load(session.ruscello) }
+    }
+}

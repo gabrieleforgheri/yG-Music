@@ -18,6 +18,7 @@ struct SettingsView: View {
     @State private var serverStatus: ServerStatus = .checking
     @State private var isImportingTheme = false
     @State private var themeError: String?
+    @State private var deviceName = ConnectService.shared.deviceName
 
     enum ServerStatus: Equatable {
         case checking
@@ -37,6 +38,35 @@ struct SettingsView: View {
                         row(title: "Nome utente", value: session.username)
                         row(title: "Server", value: session.client?.server.baseURL.host ?? "—")
                         row(title: "Stato", value: statusText, valueColor: statusColor)
+                        if session.isRuscello {
+                            linkRow("Password per le app", "https://yrb4g.com/account/musica")
+                            linkRow("Importa playlist da altri servizi", "https://yrb4g.com/account/musica#importa")
+                            linkRow("La tua area personale su yrb4g.com", "https://yrb4g.com/account")
+                        }
+                    }
+
+                    if session.isRuscello {
+                        section("Dispositivi") {
+                            toggle("Controlla la musica da altri dispositivi", isOn: Binding(
+                                get: { session.me?.connect ?? false },
+                                set: { on in Task { await session.setAccount("connect", on) } }
+                            ))
+                            note("Su tutti i tuoi dispositivi: vedi dove suona la musica, comandala e passala da uno all’altro.")
+                            HStack {
+                                Text("Nome di questo dispositivo")
+                                    .font(Typography.rowTitle)
+                                    .foregroundStyle(Theme.Color.textPrimary)
+                                Spacer(minLength: 12)
+                                TextField("", text: $deviceName)
+                                    .font(Typography.rowTitle)
+                                    .foregroundStyle(Theme.Color.textSecondary)
+                                    .multilineTextAlignment(.trailing)
+                                    .submitLabel(.done)
+                                    .onSubmit { ConnectService.shared.deviceName = deviceName }
+                            }
+                            .padding(.horizontal, Theme.Metric.screenPadding)
+                            .padding(.vertical, 12)
+                        }
                     }
 
                     // come la webapp: una qualità col Wi-Fi e una coi dati mobili (`NWPath.isExpensive`)
@@ -45,6 +75,15 @@ struct SettingsView: View {
                             choice(quality.title, detail: t(quality.detail), isSelected: session.audioQuality == quality) {
                                 session.audioQuality = quality
                                 player.quality = quality
+                            }
+                        }
+                    }
+
+                    section("Download") {
+                        ForEach(AudioQuality.allCases) { quality in
+                            choice(quality.title, detail: t(quality.detail), isSelected: session.downloadQuality == quality) {
+                                session.downloadQuality = quality
+                                downloads.quality = quality
                             }
                         }
                     }
@@ -77,6 +116,12 @@ struct SettingsView: View {
                                 get: { session.autoplay },
                                 set: { session.autoplay = $0; player.autoplayEnabled = $0 }
                             ))
+                            note("Quando la coda finisce, continua con brani simili. Su questo dispositivo.")
+                            toggle("Consenti contenuti espliciti", isOn: Binding(
+                                get: { session.me?.explicit ?? true },
+                                set: { on in Task { await session.setAccount("explicit", on) } }
+                            ))
+                            note("Spento, i brani con la E sono in grigio e non si ascoltano. Vale per il tuo account: su tutti i dispositivi e nelle app Subsonic.")
                         }
                         stepper("Brani in anticipo con il Wi-Fi", value: Binding(
                             get: { session.aheadWifi },
@@ -134,6 +179,10 @@ struct SettingsView: View {
                         row(title: "Album salvati", value: "\(library.savedAlbums.count)")
                         row(title: "Artisti seguiti", value: "\(library.followedArtists.count)")
                         row(title: "Playlist", value: "\(library.playlists.count)")
+                        if session.isRuscello {
+                            NavigationLink(value: Route.hiddenSongs) { actionLabel("Brani nascosti") }
+                                .buttonStyle(.plain)
+                        }
 
                         Button {
                             Task { await library.refresh() }
@@ -305,6 +354,35 @@ struct SettingsView: View {
     private func actionRow(_ title: String, action: @escaping () -> Void) -> some View {
         Button(action: action) { actionLabel(title) }
             .buttonStyle(.plain)
+    }
+
+    /// Didascalia sotto un'impostazione.
+    private func note(_ text: String) -> some View {
+        Text(t(text))
+            .font(Typography.caption)
+            .foregroundStyle(Theme.Color.textTertiary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, Theme.Metric.screenPadding)
+            .padding(.bottom, 8)
+    }
+
+    /// Voce che apre una pagina di yrb4g.com nel browser.
+    private func linkRow(_ title: String, _ url: String) -> some View {
+        Link(destination: URL(string: url)!) {
+            HStack {
+                Text(t(title))
+                    .font(Typography.rowTitle)
+                    .foregroundStyle(Theme.Color.textPrimary)
+                Spacer(minLength: 12)
+                Image(systemName: "arrow.up.right")
+                    .font(Typography.system(13, .semibold))
+                    .foregroundStyle(Theme.Color.textSecondary)
+            }
+            .padding(.horizontal, Theme.Metric.screenPadding)
+            .padding(.vertical, 12)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 
     private func actionLabel(_ title: String) -> some View {

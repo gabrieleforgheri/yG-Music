@@ -76,7 +76,7 @@ struct RootView: View {
             player.normalize = session.normalizeVolume
             player.loudness = session.loudness
             player.aheadCellular = session.aheadCellular
-            downloads.quality = session.audioQuality
+            downloads.quality = session.downloadQuality
             // Un brano già scaricato viene letto da disco invece che dalla rete.
             player.localFileResolver = { [weak downloads] songId in
                 downloads?.localURL(for: songId)
@@ -94,7 +94,6 @@ struct RootView: View {
         }
         .onChange(of: session.audioQuality) { _, quality in
             player.quality = quality
-            downloads.quality = quality
         }
     }
 }

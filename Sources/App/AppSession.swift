@@ -30,6 +30,16 @@ final class AppSession: ObservableObject {
     }
 
     /// Ricarica `me`; senza rete tiene quello di prima.
+    /// Un'impostazione dell'account su Ruscello (`explicit`, `connect`): vale su ogni dispositivo.
+    func setAccount(_ key: String, _ on: Bool) async {
+        do {
+            try await ruscello?.send("PUT", "impostazioni", json: [key: on])
+            await refreshMe()
+        } catch {
+            toast(t("Non è stato possibile salvare"))
+        }
+    }
+
     func refreshMe() async {
         guard let ruscello else { me = nil; return }
         if let fresh = try? await ruscello.me() { me = fresh }
@@ -37,8 +47,9 @@ final class AppSession: ObservableObject {
 
     /// Impostazioni utente persistite fuori dal portachiavi.
     @AppStorage("audioQuality") var audioQuality: AudioQuality = .lossless
-    /// Coi dati mobili; `audioQuality` vale col Wi-Fi e per i download.
+    /// Coi dati mobili; `audioQuality` vale col Wi-Fi.
     @AppStorage("cellularQuality") var cellularQuality: AudioQuality = .normal
+    @AppStorage("downloadQuality") var downloadQuality: AudioQuality = .high
     @AppStorage("autoplay") var autoplay: Bool = true
     @AppStorage("aheadWifi") var aheadWifi: Int = 1
     @AppStorage("aheadCellular") var aheadCellular: Int = 1
