@@ -29,6 +29,7 @@ struct NowPlayingView: View {
     /// tanto ne apriva una diversa da quella richiesta (il tocco sulla coda
     /// mostrava la copertina a tutto schermo).
     @State private var sheet: PlayerSheet?
+    @ObservedObject private var connect = ConnectService.shared
     @State private var cover: PlayerCover?
     /// Spostamento della copertina dopo il rilascio (uscita e rientro).
     @State private var artworkDrag: CGFloat = 0
@@ -155,6 +156,8 @@ struct NowPlayingView: View {
                 if let song { SongActionSheet(song: song, opensOverNowPlaying: true) }
             case .timer:
                 SleepTimerSheet()
+            case .devices:
+                DeviceSheet()
             case .savedIn(let song):
                 SavedInSheet(song: song)
             case .streamInfo:
@@ -634,7 +637,29 @@ struct NowPlayingView: View {
 
     private var bottomBar: some View {
         HStack {
-            AirPlayRouteButton(tint: UIColor(Theme.Color.playerInk), identifier: "player.route", showsDeviceName: true)
+            // con Connect il tasto apre l'elenco dei dispositivi, che ha anche AirPlay
+            if connect.enabled {
+                Button { sheet = .devices } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: player.remote.map { DeviceSheet.icon($0.kind) } ?? "hifispeaker.and.homepod")
+                            .font(Typography.system(17))
+                        if let remote = player.remote {
+                            Text(remote.name)
+                                .font(Typography.system(12, .semibold))
+                                .lineLimit(1)
+                        }
+                    }
+                    .foregroundStyle(player.remote == nil ? Theme.Color.playerInk : Theme.Color.accent)
+                    .frame(minWidth: 44)
+                    .frame(height: 44)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(PressableButtonStyle())
+                .accessibilityLabel(player.remote.map { t("In riproduzione su %@", $0.name) } ?? t("Connetti a un dispositivo"))
+                .accessibilityIdentifier("player.route")
+            } else {
+                AirPlayRouteButton(tint: UIColor(Theme.Color.playerInk), identifier: "player.route", showsDeviceName: true)
+            }
 
             Spacer()
 
@@ -952,7 +977,7 @@ struct SleepTimerSheet: View {
 
 /// Tendine del lettore, una alla volta.
 enum PlayerSheet: Identifiable, Hashable, SheetSized {
-    case queue, menu, timer, streamInfo
+    case queue, menu, timer, streamInfo, devices
     case savedIn(Song)
 
     var id: String {
@@ -960,6 +985,7 @@ enum PlayerSheet: Identifiable, Hashable, SheetSized {
         case .queue: return "queue"
         case .menu: return "menu"
         case .timer: return "timer"
+        case .devices: return "devices"
         case .streamInfo: return "streamInfo"
         case .savedIn(let song): return "savedIn-\(song.id)"
         }
@@ -968,7 +994,7 @@ enum PlayerSheet: Identifiable, Hashable, SheetSized {
     var heightRatio: CGFloat {
         switch self {
         case .queue, .menu, .savedIn: return 0.62
-        case .timer: return 0.58
+        case .timer, .devices: return 0.58
         case .streamInfo: return 0.55
         }
     }

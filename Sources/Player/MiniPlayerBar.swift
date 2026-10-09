@@ -43,7 +43,13 @@ struct MiniPlayerBar: View {
                     .font(Typography.system(14, .semibold))
                     .foregroundStyle(Color.white)
                     .lineLimit(1)
-                if let artist = song.artist, !artist.isEmpty {
+                if let remote = player.remote {
+                    // la musica suona altrove: si dice dove, in verde come Spotify
+                    Label(remote.name, systemImage: "speaker.wave.2.fill")
+                        .font(Typography.system(12, .semibold))
+                        .foregroundStyle(Theme.Color.accent)
+                        .lineLimit(1)
+                } else if let artist = song.artist, !artist.isEmpty {
                     Text(artist)
                         .font(Typography.system(12))
                         .foregroundStyle(Color.white.opacity(0.7))

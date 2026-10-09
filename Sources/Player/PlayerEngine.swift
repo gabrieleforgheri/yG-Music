@@ -88,6 +88,20 @@ final class PlayerEngine: ObservableObject {
 
     var currentSong: Song? { q.current?.song }
 
+    /// Connect: la musica suona su un altro dispositivo e questo telefono ne è la copia.
+    /// I comandi di qui vanno a lui (`sendRemote`, messo da `ConnectService`).
+    struct Remote: Equatable {
+        let id: String
+        let name: String
+        let kind: String
+    }
+    @Published private(set) var remote: Remote?
+    var sendRemote: ((String, any Encodable) -> Void)?
+    /// In copia il tempo avanza da sé, dall'ultimo stato ricevuto.
+    private var remoteClock = (position: 0.0, at: Date(), playing: false)
+    /// Quando l'audio è partito qui l'ultima volta (Connect aspetta che il server lo sappia).
+    private(set) var startedAt = Date.distantPast
+
     /// Vero quando c'è qualcosa da mostrare nella mini player.
     var hasActiveTrack: Bool { currentSong != nil }
 
@@ -197,6 +211,7 @@ final class PlayerEngine: ObservableObject {
         fresh.smart = smart
         q = fresh
         if smartEnabled { suggest() }
+        if remote != nil { return sendSession(play: true) }
         loadCurrent(autoplay: true)
     }
 
@@ -215,6 +230,7 @@ final class PlayerEngine: ObservableObject {
             off.smart = nil
             q = off
         }
+        changed()
     }
 
     // MARK: - Smart Shuffle e Autoplay (webapp `lib/smart.ts`, `lib/autoplay.svelte.ts`)
@@ -329,6 +345,7 @@ final class PlayerEngine: ObservableObject {
         fresh.list.insert(first, at: 0)
         q = fresh
         if smartEnabled { suggest() }
+        if remote != nil { return sendSession(play: true) }
         loadCurrent(autoplay: true)
     }
 
@@ -348,7 +365,7 @@ final class PlayerEngine: ObservableObject {
     /// Quando parte l'ultimo brano della coda, dietro arrivano brani simili: la musica
     /// continua. Non con la ripetizione (la coda non finisce mai).
     private func maybeAutoplay() {
-        guard autoplayEnabled, repeatMode == .off, !isRestoring, let ruscello,
+        guard autoplayEnabled, repeatMode == .off, !isRestoring, remote == nil, let ruscello,
               let entry = q.current, q.upcoming.isEmpty, autoplayAskedFor != entry.key
         else { return }
         autoplayAskedFor = entry.key
@@ -372,6 +389,7 @@ final class PlayerEngine: ObservableObject {
         guard !songs.isEmpty else { return }
         self.context = context
         q = .startShuffled(songs)
+        if remote != nil { return sendSession(play: true) }
         loadCurrent(autoplay: true)
     }
 
@@ -383,7 +401,9 @@ final class PlayerEngine: ObservableObject {
     }
 
     func resume() {
+        if remote != nil { return remoteCommand("play") }
         guard let entry = q.current else { return }
+        startedAt = Date()
         // dopo una sessione ripresa il file non è ancora nel motore
         guard loadedKey == entry.key, audio.hasFile else { return loadCurrent(autoplay: true, startAt: elapsed) }
         audio.play()
@@ -394,6 +414,7 @@ final class PlayerEngine: ObservableObject {
     }
 
     func pause() {
+        if remote != nil { return remoteCommand("pause") }
         let wasPlaying = isPlaying
         audio.pause()
         isPlaying = false
@@ -404,11 +425,13 @@ final class PlayerEngine: ObservableObject {
 
     /// Il pulsante avanti ignora il repeat-one e passa comunque al brano dopo.
     func next() {
+        if remote != nil { return remoteCommand("next") }
         advance(by: 1, repeat: repeatMode == .one ? .all : repeatMode)
     }
 
     /// Torna indietro solo se sono passati meno di 3 secondi, altrimenti riparte da capo.
     func previous() {
+        if remote != nil { return remoteCommand("previous") }
         if elapsed > 3 {
             seek(to: 0)
             return
@@ -418,6 +441,12 @@ final class PlayerEngine: ObservableObject {
 
     func seek(to seconds: Double) {
         let target = max(0, seconds)
+        if remote != nil {
+            remoteClock.position = target
+            remoteClock.at = Date()
+            elapsed = target
+            return remoteCommand("seek", target)
+        }
         // un file ancora in arrivo partirà da qui (`loadCurrent` legge `elapsed`)
         elapsed = target
         seeks += 1
@@ -434,6 +463,7 @@ final class PlayerEngine: ObservableObject {
 
     func cycleRepeatMode() {
         repeatMode = repeatMode.next
+        changed()
     }
 
     // MARK: - Timer di spegnimento
@@ -479,6 +509,7 @@ final class PlayerEngine: ObservableObject {
         guard !songs.isEmpty else { return }
         let wasEmpty = q.list.isEmpty
         q = q.enqueuing(songs, position)
+        if remote != nil { return sendSession(play: wasEmpty) }
         // Nessuna sorgente: la coda manuale è tutto ciò che c'è.
         if wasEmpty { loadCurrent(autoplay: true) }
     }
@@ -488,23 +519,108 @@ final class PlayerEngine: ObservableObject {
 
     func remove(key: Int) {
         q = q.removing(key)
+        changed()
     }
 
     /// Sposta una voce in arrivo: `from` e `to` contano da quella dopo il brano in corso,
     /// e `to` è la posizione dopo averla tolta.
     func moveUpcoming(from: Int, to: Int) {
         q = q.moving(from: from, to: to)
+        changed()
     }
 
     /// Salta direttamente a un brano della coda (tap su una riga della schermata Coda).
     func jump(to index: Int) {
         guard q.list.indices.contains(index) else { return }
         q.index = index
+        if remote != nil { return sendSession(play: true) }
         loadCurrent(autoplay: true)
     }
 
     func clearQueueAfterCurrent() {
         q = q.clearingUpcoming()
+        changed()
+    }
+
+    // MARK: - Connect (webapp `lib/player.svelte.ts`)
+
+    private func remoteCommand(_ name: String, _ value: any Encodable = JSONValue.null) {
+        sendRemote?(name, value)
+    }
+
+    private struct SessionCommand: Encodable {
+        let session: ConnectSession
+        let play: Bool
+    }
+
+    private func sendSession(play: Bool) {
+        remoteCommand("session", SessionCommand(session: ConnectSession(player: self), play: play))
+    }
+
+    /// Coda o ripetizione cambiate qui: se la musica è altrove, a lui.
+    private func changed() {
+        if remote != nil { sendSession(play: false) }
+    }
+
+    /// Una sessione arrivata da un altro dispositivo, con chiavi nuove come alla riapertura.
+    private func adopt(_ s: ConnectSession) {
+        q = s.q.renewed()
+        context = s.playbackContext
+        repeatMode = s.repeatMode
+    }
+
+    /// Qui arriva una sessione da suonare (dal dispositivo che comanda). Se il brano è lo
+    /// stesso non si ricomincia; `play` fa partire da capo.
+    func applySession(_ s: ConnectSession, play: Bool) {
+        let before = currentSong?.id
+        adopt(s)
+        if play || currentSong?.id != before { loadCurrent(autoplay: true) } else { saveState(force: true) }
+    }
+
+    /// In copia: la coda di chi suona.
+    func mirrorSession(_ s: ConnectSession) { adopt(s) }
+
+    /// In copia: brano, tempo e pausa di chi suona. Qui l'audio tace.
+    func mirror(_ device: Remote, song: Song?, playing: Bool, position: Double, duration: Double) {
+        remote = device
+        audio.pause()
+        audio.setNext(nil)
+        // tornando a suonare qui il file si ricarica (`resume`)
+        loadedKey = nil
+        preloadedKey = nil
+        if let song, currentSong?.id != song.id {
+            let ahead = q.list.indices.dropFirst(q.index).first { q.list[$0].song.id == song.id }
+            if let index = ahead ?? q.list.firstIndex(where: { $0.song.id == song.id }) {
+                q.index = index
+            } else {
+                q = PlayQueue(list: [PlayQueue.entry(song)], index: 0, source: [], shuffle: q.shuffle)
+            }
+        }
+        isPlaying = playing
+        isBuffering = false
+        self.duration = duration > 0 ? duration : Double(currentSong?.duration ?? 0)
+        remoteClock = (position, Date(), playing)
+        elapsed = position
+    }
+
+    /// Chi suonava se n'è andato o si è fermato del tutto: qui resta la sua coda, in pausa.
+    func endRemote() {
+        guard remote != nil else { return }
+        remote = nil
+        isPlaying = false
+    }
+
+    /// La musica di un altro dispositivo, da suonare qui da `seconds`.
+    func takeOver(_ s: ConnectSession, at seconds: Double) {
+        remote = nil
+        adopt(s)
+        loadCurrent(autoplay: true, startAt: seconds)
+    }
+
+    /// "Ascolta qui": la musica passa a questo telefono, da dov'era.
+    func playHere() {
+        remote = nil
+        loadCurrent(autoplay: true, startAt: elapsed)
     }
 
     // MARK: - Interno: caricamento
@@ -559,6 +675,7 @@ final class PlayerEngine: ObservableObject {
         if autoplay {
             isPlaying = true
             starts += 1
+            startedAt = Date()
         }
         announce(entry.song, autoplay: autoplay)
         Task {
@@ -668,7 +785,15 @@ final class PlayerEngine: ObservableObject {
     private func observePlayer() {
         clock = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
             Task { @MainActor in
-                guard let self, self.audio.isPlaying else { return }
+                guard let self else { return }
+                if self.remote != nil {
+                    let c = self.remoteClock
+                    if c.playing, !self.isScrubbing {
+                        self.elapsed = min(self.duration > 0 ? self.duration : .infinity, c.position - c.at.timeIntervalSinceNow)
+                    }
+                    return
+                }
+                guard self.audio.isPlaying else { return }
                 self.audio.tick()
                 guard !self.isScrubbing else { return }
                 self.elapsed = self.audio.time
@@ -775,15 +900,8 @@ final class PlayerEngine: ObservableObject {
         isRestoring = true
         defer { isRestoring = false }
 
-        // chiavi nuove, le stesse in lista e sorgente: le salvate si scontrerebbero con le prossime
-        var keys: [Int: Int] = [:]
-        let renew = { (e: PlayQueue.Entry) -> PlayQueue.Entry in
-            var r = e
-            if let key = keys[e.key] { r.key = key } else { r = PlayQueue.renew(e); keys[e.key] = r.key }
-            return r
-        }
-        restored.list = restored.list.map(renew)
-        restored.source = restored.source.map(renew)
+        // chiavi nuove: le salvate si scontrerebbero con le prossime
+        restored = restored.renewed()
         q = restored
         context = session.context
         repeatMode = RepeatMode(rawValue: session.repeatMode) ?? .off
@@ -820,7 +938,10 @@ final class PlayerEngine: ObservableObject {
         center.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main) { [weak self] note in
             let reason = (note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt).flatMap(AVAudioSession.RouteChangeReason.init)
             guard reason == .oldDeviceUnavailable else { return }
-            Task { @MainActor in self?.pause() }
+            Task { @MainActor in
+                guard let self, self.remote == nil else { return }
+                self.pause()
+            }
         }
     }
 
@@ -830,6 +951,8 @@ final class PlayerEngine: ObservableObject {
     /// Chiamate, sveglie, Siri, un'altra app che prende l'audio: il sistema ferma il motore.
     /// Alla fine si riprende solo se suonava e il sistema dice che si può.
     private func interruption(_ type: AVAudioSession.InterruptionType?, shouldResume: Bool) {
+        // in copia la musica è di un altro dispositivo: una chiamata qui non la ferma
+        guard remote == nil else { return }
         switch type {
         case .began:
             interruptedWhilePlaying = isPlaying

@@ -7,9 +7,9 @@ import UIKit
 /// dispositivo dell'utente: vede gli altri, dice cosa suona e accetta i
 /// comandi (play, pausa, avanti, indietro, salto, volume).
 ///
-/// ponytail: prima parte. Manca il telecomando (questo telefono che fa da
-/// copia di un altro che suona) e il passaggio della musica ("take"):
-/// arrivano con la fase 4 del piano.
+/// Suona uno solo alla volta: quando un altro parte, questo si ferma e
+/// diventa una copia di lui (`PlayerEngine.remote`), e i comandi di qui vanno
+/// a lui.
 @MainActor
 final class ConnectService: ObservableObject {
 
@@ -59,13 +59,19 @@ final class ConnectService: ObservableObject {
 
     private var ruscello: RuscelloClient?
     private weak var player: PlayerEngine?
-    private var enabled = false
+    /// Connect acceso per l'utente (le impostazioni, sul server).
+    @Published private(set) var enabled = false
     private var streamTask: Task<Void, Never>?
     private var observers: Set<AnyCancellable> = []
     private var heartbeat: Timer?
     /// Numero della sessione (coda, sorgente, ripetizione): cresce quando cambia.
     private var session = 0
     private var lastStarts = 0
+    /// Un "sto suonando io" è in viaggio verso il server.
+    private var claiming = false
+    private var recheck: Task<Void, Never>?
+    /// La sessione già copiata dal dispositivo che suona.
+    private var mirrored = (device: "", session: -1)
 
     // MARK: Avvio
 
@@ -74,6 +80,10 @@ final class ConnectService: ObservableObject {
         self.ruscello = ruscello
         self.player = player
         self.enabled = enabled && ruscello != nil
+        player.sendRemote = { [weak self, weak player] name, value in
+            guard let self, let id = player?.remote?.id else { return }
+            self.command(id, name, value)
+        }
         observe(player)
         if self.enabled { start() } else { stop() }
     }
@@ -98,6 +108,8 @@ final class ConnectService: ObservableObject {
         isConnected = false
         devices = []
         active = nil
+        recheck?.cancel()
+        player?.endRemote()
     }
 
     private func restart() {
@@ -147,27 +159,114 @@ final class ConnectService: ObservableObject {
             guard let payload = try? JSONDecoder().decode(Payload.self, from: data) else { return }
             devices = payload.devices.filter { $0.id != deviceId }
             active = payload.active
+            onDevices()
         case "command":
-            struct Command: Decodable { let command: String; let value: JSONValue? }
-            guard let command = try? JSONDecoder().decode(Command.self, from: data) else { return }
-            run(command.command, value: command.value)
+            run(data)
         default:
             break
         }
     }
 
+    // MARK: Un altro suona: qui si fa da telecomando
+
+    private func onDevices() {
+        guard let player else { return }
+        // qui la musica è appena partita: l'elenco può essere di prima che il server lo
+        // sapesse. Lo si riguarda fra poco (se nel frattempo ne arriva uno nuovo, vale quello)
+        let wait = 2.5 + player.startedAt.timeIntervalSinceNow
+        recheck?.cancel()
+        if claiming || wait > 0 {
+            recheck = Task { [weak self] in
+                try? await Task.sleep(for: .seconds(max(wait, 0.4)))
+                if !Task.isCancelled { self?.onDevices() }
+            }
+            return
+        }
+        if let active, active != deviceId, let other = devices.first(where: { $0.id == active }), other.status?.song != nil {
+            Task { await mirror(other) }
+        } else {
+            // la prossima volta la coda di chi suona si richiede da capo
+            mirrored = ("", -1)
+            player.endRemote()
+        }
+    }
+
+    private struct SessionPayload: Decodable {
+        let session: ConnectSession?
+        let status: Status?
+    }
+
+    private func session(of device: String) async -> SessionPayload? {
+        try? await ruscello?.get("connect/sessione", query: [URLQueryItem(name: "device", value: device)], as: SessionPayload.self)
+    }
+
+    private func mirror(_ d: Device) async {
+        guard let player, let status = d.status else { return }
+        // da qui in poi non si suona: il server deve saperlo, o quando si riprende la
+        // musica non vedrebbe un "ho appena cominciato"
+        if player.remote == nil { post(playing: false, claim: false, withSession: false) }
+        let remote = PlayerEngine.Remote(id: d.id, name: d.name, kind: d.kind)
+        player.mirror(remote, song: status.song, playing: status.playing, position: status.position, duration: status.duration)
+        guard mirrored.device != d.id || mirrored.session != status.session ?? 0 else { return }
+        mirrored = (d.id, status.session ?? 0)
+        guard let s = await session(of: d.id)?.session, player.remote?.id == d.id else { return }
+        player.mirrorSession(s)
+        // durante l'attesa della coda può essere arrivata una pausa: vale l'ultimo stato
+        let now = devices.first { $0.id == d.id }?.status ?? status
+        player.mirror(remote, song: now.song, playing: now.playing, position: now.position, duration: now.duration)
+    }
+
+    /// Un comando a un altro dispositivo.
+    func command<V: Encodable>(_ target: String, _ name: String, _ value: V) {
+        guard let ruscello else { return }
+        let body = ConnectCommand(target: target, command: name, value: value, from: deviceId)
+        Task {
+            do { try await ruscello.send("POST", "connect/comando", json: body) } catch { toast(t("Il dispositivo non risponde")) }
+        }
+    }
+
+    /// "Suona su quel dispositivo", dall'elenco.
+    func transfer(to target: String) {
+        guard let player else { return }
+        command(target, "take", ["from": player.remote?.id ?? deviceId])
+    }
+
     // MARK: Comandi da un altro dispositivo
 
-    private func run(_ command: String, value: JSONValue?) {
-        guard let player else { return }
-        switch command {
+    private func run(_ data: Data) {
+        struct Command: Decodable { let command: String; let value: JSONValue?; let from: String? }
+        struct SessionValue: Decodable {
+            struct Value: Decodable { let session: ConnectSession; let play: Bool? }
+            let value: Value
+        }
+        struct TakeValue: Decodable {
+            struct Value: Decodable { let from: String? }
+            let value: Value?
+        }
+        let decoder = JSONDecoder()
+        guard let player, let command = try? decoder.decode(Command.self, from: data) else { return }
+        switch command.command {
         case "play": player.resume()
         case "pause": player.pause()
         case "next": player.next()
         case "previous": player.previous()
-        case "seek": player.seek(to: value?.number ?? 0)
-        case "volume": player.volume = Float(value?.number ?? 1)
-        default: break // "take" e "session": con il telecomando, fase 4
+        case "seek": player.seek(to: command.value?.number ?? 0)
+        case "volume": player.volume = Float(command.value?.number ?? 1)
+        case "session":
+            guard let v = (try? decoder.decode(SessionValue.self, from: data))?.value else { return }
+            player.applySession(v.session, play: v.play ?? false)
+        case "take":
+            // "suona qui", scelto da un altro dispositivo: si prende la musica di chi suona
+            guard let from = (try? decoder.decode(TakeValue.self, from: data))?.value?.from ?? command.from else { return }
+            Task {
+                guard let payload = await session(of: from), let s = payload.session else { return }
+                var at = payload.status?.position ?? 0
+                if let st = payload.status, st.playing, let since = st.at {
+                    at += Date().timeIntervalSince1970 - since / 1000
+                }
+                player.takeOver(s, at: max(0, at))
+            }
+        default: break
         }
     }
 
@@ -179,7 +278,8 @@ final class ConnectService: ObservableObject {
         Publishers.CombineLatest3(player.$q.map(\.list).removeDuplicates(), player.$context, player.$repeatMode)
             .debounce(for: .milliseconds(300), scheduler: RunLoop.main)
             .sink { [weak self] _, _, _ in
-                guard let self else { return }
+                // in copia la coda è quella di chi suona, non una sessione nuova di qui
+                guard let self, self.player?.remote == nil else { return }
                 self.session += 1
                 self.report(withSession: true)
             }
@@ -199,26 +299,43 @@ final class ConnectService: ObservableObject {
     }
 
     private func report(withSession: Bool = false) {
-        guard isConnected, let ruscello, let player else { return }
+        guard let player, player.remote == nil else { return }
         // l'audio è appena partito qui: la musica è nostra (claim)
         let claim = player.isPlaying && player.starts != lastStarts
         lastStarts = player.starts
+        post(playing: player.isPlaying, claim: claim, withSession: withSession)
+    }
+
+    private func post(playing: Bool, claim: Bool, withSession: Bool) {
+        guard isConnected, let ruscello, let player else { return }
         let body = ConnectReport(
             device: deviceId,
             status: Status(
                 song: player.currentSong,
-                playing: player.isPlaying,
+                playing: playing,
                 position: player.elapsed,
                 duration: player.duration,
                 session: session,
                 volume: Double(player.volume)
             ),
             claim: claim,
+            // sent: il server scarta ciò che arriva dopo una notizia più nuova
             sent: Date().timeIntervalSince1970 * 1000,
             session: withSession ? ConnectSession(player: player) : nil
         )
-        Task { try? await ruscello.send("POST", "connect/stato", json: body) }
+        if claim { claiming = true }
+        Task {
+            try? await ruscello.send("POST", "connect/stato", json: body)
+            if claim { claiming = false }
+        }
     }
+}
+
+private struct ConnectCommand<V: Encodable>: Encodable {
+    let target: String
+    let command: String
+    let value: V
+    let from: String
 }
 
 private struct ConnectReport: Encodable {
@@ -234,13 +351,37 @@ private struct ConnectReport: Encodable {
 struct ConnectSession: Codable {
     struct Context: Codable {
         let kind: String
-        let title: String
+        let title: String?
         let id: String?
     }
 
     let q: PlayQueue
-    let context: Context
-    let `repeat`: String
+    /// La webapp non li manda sempre.
+    let context: Context?
+    let `repeat`: String?
+
+    var repeatMode: RepeatMode {
+        switch `repeat` {
+        case "all": return .all
+        case "one": return .one
+        default: return .off
+        }
+    }
+
+    var playbackContext: PlaybackContext {
+        guard let context else { return .none }
+        let kind: PlaybackContext.Kind
+        switch context.kind {
+        case "album": kind = .album
+        case "playlist": kind = .playlist
+        case "artist": kind = .artist
+        case "liked": kind = .liked
+        case "search": kind = .search
+        case "genre": kind = .mix
+        default: kind = .queue
+        }
+        return PlaybackContext(kind: kind, title: context.title ?? PlaybackContext.none.title, id: context.id)
+    }
 
     @MainActor
     init(player: PlayerEngine) {

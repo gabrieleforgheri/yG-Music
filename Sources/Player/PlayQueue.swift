@@ -46,6 +46,20 @@ struct PlayQueue: Codable, Equatable {
         return r
     }
 
+    /// Tutte le voci con chiavi nuove, le stesse in lista e sorgente.
+    func renewed() -> PlayQueue {
+        var keys: [Int: Int] = [:]
+        let renew = { (e: Entry) -> Entry in
+            var r = e
+            if let key = keys[e.key] { r.key = key } else { r = Self.renew(e); keys[e.key] = r.key }
+            return r
+        }
+        var q = self
+        q.list = list.map(renew)
+        q.source = source.map(renew)
+        return q
+    }
+
     /// Fisher-Yates; `random` si cambia nei test.
     static func shuffled<T>(_ items: [T], _ random: Random = systemRandom) -> [T] {
         var out = items

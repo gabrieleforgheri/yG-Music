@@ -32,4 +32,18 @@ final class ConnectTests: XCTestCase {
         XCTAssertEqual(ConnectSession.context(PlaybackContext(kind: .radio, title: "Radio", id: "ar-1")).kind, "queue")
         XCTAssertEqual(ConnectSession.context(.none).kind, "queue")
     }
+
+    /// La sessione di un browser (senza sorgente né ripetizione) si legge, e le chiavi
+    /// rifatte restano le stesse fra lista e sorgente.
+    func testWebSessionDecodes() throws {
+        let json = #"{"q":{"list":[{"key":7,"song":{"id":"tr-1","title":"T1"}},{"key":9,"song":{"id":"tr-2","title":"T2"},"manual":true}],"index":0,"source":[{"key":7,"song":{"id":"tr-1","title":"T1"}}],"shuffle":false}}"#
+        let session = try JSONDecoder().decode(ConnectSession.self, from: Data(json.utf8))
+        XCTAssertEqual(session.playbackContext, .none)
+        XCTAssertEqual(session.repeatMode, .off)
+        let q = session.q.renewed()
+        XCTAssertEqual(q.list.map(\.song.id), ["tr-1", "tr-2"])
+        XCTAssertEqual(q.list[0].key, q.source[0].key)
+        XCTAssertNotEqual(q.list[0].key, q.list[1].key)
+        XCTAssertTrue(q.list[1].isManual)
+    }
 }
