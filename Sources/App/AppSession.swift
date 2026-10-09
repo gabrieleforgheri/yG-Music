@@ -39,6 +39,7 @@ final class AppSession: ObservableObject {
     @AppStorage("audioQuality") var audioQuality: AudioQuality = .lossless
     /// Coi dati mobili; `audioQuality` vale col Wi-Fi e per i download.
     @AppStorage("cellularQuality") var cellularQuality: AudioQuality = .normal
+    @AppStorage("autoplay") var autoplay: Bool = true
     @AppStorage("aheadWifi") var aheadWifi: Int = 1
     @AppStorage("aheadCellular") var aheadCellular: Int = 1
     @AppStorage("downloadOverCellular") var downloadOverCellular: Bool = false

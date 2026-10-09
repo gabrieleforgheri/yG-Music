@@ -48,6 +48,7 @@ struct RootView: View {
         // Connect: acceso per l'utente (impostazioni sul server), solo con Ruscello
         .onReceive(session.$me) { me in
             ConnectService.shared.configure(ruscello: session.ruscello, enabled: me?.connect ?? false, player: player)
+            player.ruscello = session.ruscello
             Task { await HiddenStore.shared.load(session.ruscello) }
         }
         .onReceive(library.$likedSongIds) { _ in
@@ -70,6 +71,7 @@ struct RootView: View {
             player.quality = session.audioQuality
             player.cellularQuality = session.cellularQuality
             player.aheadWifi = session.aheadWifi
+            player.autoplayEnabled = session.autoplay
             player.normalize = session.normalizeVolume
             player.loudness = session.loudness
             player.aheadCellular = session.aheadCellular

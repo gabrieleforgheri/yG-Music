@@ -385,3 +385,11 @@
 "Forte" = "Loud";
 "Basso" = "Quiet";
 "Mi piace" = "Like";
+"Riproduzione automatica" = "Autoplay";
+"Consigli non disponibili" = "Recommendations unavailable";
+"Non verrà più consigliato in %@" = "Won’t be recommended in %@ again";
+"Aggiunto a %@" = "Added to %@";
+"Aggiunto a %@. Ti abbiamo consigliato altri %lld brani simili." = "Added to %@. We’ve recommended %lld more like this.";
+"Consigliato" = "Recommended";
+"Non consigliare più" = "Don’t recommend again";
+"Smart Shuffle attivo" = "Smart Shuffle on";

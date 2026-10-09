@@ -27,7 +27,9 @@ struct QueueView: View {
     private var upcoming: [PlayQueue.Entry] { player.q.upcoming }
 
     private var manualUpcoming: [PlayQueue.Entry] { Array(upcoming.prefix(player.manualCount)) }
-    private var sourceUpcoming: [PlayQueue.Entry] { Array(upcoming.dropFirst(player.manualCount)) }
+    private var sourceUpcoming: [PlayQueue.Entry] { upcoming.dropFirst(player.manualCount).filter { !$0.isAuto } }
+    /// I brani di Autoplay, sempre in fondo.
+    private var autoUpcoming: [PlayQueue.Entry] { upcoming.filter(\.isAuto) }
 
     /// Indice nella coda vera a partire dalla posizione nella lista "in arrivo".
     private func queueIndex(forUpcoming offset: Int) -> Int {
@@ -74,6 +76,13 @@ struct QueueView: View {
                         sectionLabel(sourceLabel)
                         ForEach(Array(sourceUpcoming.enumerated()), id: \.element.key) { sourceOffset, entry in
                             queueRow(entry, upcomingOffset: sourceOffset + player.manualCount)
+                        }
+                    }
+
+                    if !autoUpcoming.isEmpty {
+                        sectionLabel(t("Riproduzione automatica"))
+                        ForEach(Array(autoUpcoming.enumerated()), id: \.element.key) { autoOffset, entry in
+                            queueRow(entry, upcomingOffset: autoOffset + upcoming.count - autoUpcoming.count)
                         }
                     }
 
@@ -227,7 +236,7 @@ struct QueueView: View {
         let index = queueIndex(forUpcoming: upcomingOffset)
         let isDragged = dragging?.index == index
 
-        return rowContent(entry.song, index: index, key: entry.key)
+        return rowContent(entry.song, index: index, key: entry.key, isSuggested: entry.isSuggested)
             .frame(height: rowHeight)
             .contentShape(Rectangle())
             .onTapGesture { player.jump(to: index) }
@@ -256,7 +265,7 @@ struct QueueView: View {
 
     /// Contenuto della riga; con `index` monta anche la maniglia di riordino,
     /// senza è la copia galleggiante che segue il dito.
-    private func rowContent(_ song: Song, index: Int? = nil, key: Int? = nil) -> some View {
+    private func rowContent(_ song: Song, index: Int? = nil, key: Int? = nil, isSuggested: Bool = false) -> some View {
         HStack(spacing: 12) {
             if isEditing, let key {
                 Button {
@@ -280,10 +289,19 @@ struct QueueView: View {
                     .font(Typography.rowTitle)
                     .foregroundStyle(Theme.Color.textPrimary)
                     .lineLimit(1)
-                Text(song.artist ?? "")
-                    .font(Typography.subtitle)
-                    .foregroundStyle(Theme.Color.textSecondary)
-                    .lineLimit(1)
+                HStack(spacing: 4) {
+                    // un consiglio dello Smart Shuffle
+                    if isSuggested {
+                        Image(systemName: "sparkle")
+                            .font(Typography.system(10, .bold))
+                            .foregroundStyle(Theme.Color.accent)
+                            .accessibilityLabel(t("Consigliato"))
+                    }
+                    Text(song.artist ?? "")
+                        .font(Typography.subtitle)
+                        .foregroundStyle(Theme.Color.textSecondary)
+                        .lineLimit(1)
+                }
             }
 
             Spacer(minLength: 8)

@@ -72,6 +72,12 @@ struct SettingsView: View {
                                 set: { privateSession.set($0) }
                             ))
                         }
+                        if session.isRuscello {
+                            toggle("Riproduzione automatica", isOn: Binding(
+                                get: { session.autoplay },
+                                set: { session.autoplay = $0; player.autoplayEnabled = $0 }
+                            ))
+                        }
                         stepper("Brani in anticipo con il Wi-Fi", value: Binding(
                             get: { session.aheadWifi },
                             set: { session.aheadWifi = $0; player.aheadWifi = $0 }

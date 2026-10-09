@@ -60,7 +60,7 @@ final class PlayerEngine: ObservableObject {
     // MARK: Stato pubblicato
 
     /// La coda con le regole della webapp (`PlayQueue`).
-    @Published private(set) var q = PlayQueue() { didSet { syncPreload() } }
+    @Published private(set) var q = PlayQueue() { didSet { syncPreload(); maybeAutoplay() } }
     var queue: [Song] { q.list.map(\.song) }
     var currentIndex: Int { q.index }
     @Published private(set) var isPlaying: Bool = false
@@ -73,7 +73,7 @@ final class PlayerEngine: ObservableObject {
         get { q.shuffle }
         set { q = q.settingShuffle(newValue) }
     }
-    @Published var repeatMode: RepeatMode = .off { didSet { syncPreload() } }
+    @Published var repeatMode: RepeatMode = .off { didSet { syncPreload(); maybeAutoplay() } }
 
     /// Timer di spegnimento attivo, se impostato.
     @Published private(set) var sleepTimer: SleepTimerOption?
@@ -108,6 +108,10 @@ final class PlayerEngine: ObservableObject {
 
     /// Iniettato dalla sessione una volta effettuato l'accesso.
     var client: SubsonicClient?
+    /// Con Ruscello: Smart Shuffle e Autoplay.
+    var ruscello: RuscelloClient?
+    /// Autoplay: a coda finita, brani simili (Impostazioni).
+    var autoplayEnabled = true { didSet { maybeAutoplay() } }
     /// Col Wi-Fi.
     var quality: AudioQuality = .high
     var cellularQuality: AudioQuality = .normal
@@ -186,15 +190,145 @@ final class PlayerEngine: ObservableObject {
     /// Sostituisce la coda e parte dal brano indicato.
     func play(songs: [Song], startAt index: Int = 0, context: PlaybackContext) {
         guard !songs.isEmpty else { return }
+        // lo Smart Shuffle resta scelto e riparte con la sorgente nuova, dove vale
+        let smart = q.smart
         self.context = context
-        q = .start(songs, at: index, shuffle: q.shuffle)
+        var fresh = PlayQueue.start(songs, at: index, shuffle: q.shuffle)
+        fresh.smart = smart
+        q = fresh
+        if smartEnabled { suggest() }
         loadCurrent(autoplay: true)
     }
 
-    /// Accende o spegne la riproduzione casuale senza toccare la riproduzione:
-    /// premere il comando riordina la coda, non avvia un brano.
+    /// Come Spotify: casuale, poi Smart Shuffle (dove vale), poi spento. Riordina la coda,
+    /// non avvia un brano.
     func toggleShuffle() {
-        shuffleEnabled.toggle()
+        if !q.shuffle {
+            q = q.settingShuffle(true)
+        } else if smartOk, q.smart != true {
+            q.smart = true
+            suggest()
+        } else {
+            var off = q.settingShuffle(false)
+            off.smart = nil
+            q = off
+        }
+    }
+
+    // MARK: - Smart Shuffle e Autoplay (webapp `lib/smart.ts`, `lib/autoplay.svelte.ts`)
+
+    /// Lo Smart Shuffle vale nei "Brani che ti piacciono" e nelle playlist (non i mix) da 15 brani in su.
+    var smartOk: Bool {
+        guard ruscello != nil, let id = context.id else { return false }
+        return (context.kind == .liked || (context.kind == .playlist && !id.hasPrefix("mx-"))) && q.source.count >= 15
+    }
+    var smartEnabled: Bool { q.shuffle && q.smart == true && smartOk }
+    /// Il brano in corso è un consiglio dello Smart Shuffle ("+" e "✕" nel lettore).
+    var isCurrentSuggested: Bool { q.current?.isSuggested == true }
+
+    private struct SongsPayload: Decodable { let song: [Song]? }
+
+    /// I consigli del server fra i brani ancora da suonare. Se intanto la sorgente è
+    /// cambiata non servono più.
+    private func suggest() {
+        guard let ruscello, let id = context.id else { return }
+        let first = q.source.first?.key
+        Task {
+            let songs = (try? await ruscello.get("smart/\(id)", as: SongsPayload.self))?.song ?? []
+            guard smartEnabled, context.id == id, q.source.first?.key == first else { return }
+            if songs.isEmpty {
+                toast(t("Consigli non disponibili"))
+                q.smart = nil
+            } else {
+                q = q.sprinkling(songs)
+            }
+        }
+    }
+
+    private func hidden(_ method: String, _ contesto: String, _ id: String) async throws {
+        try await ruscello?.send(method, "nascosti", json: ["contesto": contesto, "id": id])
+    }
+
+    /// Il "✕" su un consiglio: via dalla coda e mai più consigliato in quella playlist.
+    func hideSuggestion(_ song: Song) {
+        let context = self.context
+        guard let id = context.id else { return }
+        for entry in q.upcoming where entry.isSuggested && entry.song.id == song.id { q = q.removing(entry.key) }
+        Task {
+            do {
+                try await hidden("POST", id, song.id)
+                toast(t("Non verrà più consigliato in %@", context.title)) { [weak self] in
+                    Task { try? await self?.hidden("DELETE", id, song.id) }
+                }
+            } catch {
+                toast(t("Non è stato possibile salvare"))
+            }
+        }
+    }
+
+    /// Il "+" su un consiglio: in una playlist tua entra nella playlist, altrove diventa un
+    /// "mi piace"; resta in coda come brano della sorgente e ne arrivano altri simili.
+    func addSuggestion(_ song: Song) {
+        let context = self.context
+        guard let ruscello, let client, let id = context.id else { return }
+        let own = context.kind == .playlist && !id.hasPrefix("dp-")
+        Task {
+            if own {
+                guard (try? await client.addToPlaylist(id, songIds: [song.id])) != nil else {
+                    return toast(t("Non è stato possibile salvare"))
+                }
+            } else if !isLiked(song) {
+                toggleLike(song)
+            }
+            for entry in q.list where entry.isSuggested && entry.song.id == song.id { q = q.keeping(entry.key) }
+            let more = (try? await ruscello.get("smart/\(id)/simili/\(song.id)", as: SongsPayload.self))?.song ?? []
+            if !more.isEmpty, smartEnabled, self.context.id == id {
+                // prima dei vecchi consigli, nei prossimi posti
+                let old = q.upcoming.filter { e in e.isSuggested && !more.contains { $0.id == e.song.id } }.map(\.song)
+                q = q.sprinkling(more + old)
+            }
+            let place = own ? context.title : t("Brani che ti piacciono")
+            toast(more.isEmpty
+                ? t("Aggiunto a %@", place)
+                : t("Aggiunto a %@. Ti abbiamo consigliato altri %lld brani simili.", place, more.count))
+        }
+    }
+
+    /// Dal lettore grande, sul consiglio in corso: il "✕" passa anche al brano dopo.
+    func rejectCurrentSuggestion() {
+        guard let entry = q.current, entry.isSuggested else { return }
+        next()
+        hideSuggestion(entry.song)
+    }
+
+    func keepCurrentSuggestion() {
+        guard let entry = q.current, entry.isSuggested else { return }
+        addSuggestion(entry.song)
+    }
+
+    /// Il brano per cui Autoplay ha già chiesto: una volta sola, anche senza risposta.
+    private var autoplayAskedFor: Int?
+
+    /// Quando parte l'ultimo brano della coda, dietro arrivano brani simili: la musica
+    /// continua. Non con la ripetizione (la coda non finisce mai).
+    private func maybeAutoplay() {
+        guard autoplayEnabled, repeatMode == .off, !isRestoring, let ruscello,
+              let entry = q.current, q.upcoming.isEmpty, autoplayAskedFor != entry.key
+        else { return }
+        autoplayAskedFor = entry.key
+        let tracks = { (entries: ArraySlice<PlayQueue.Entry>, max: Int) in
+            entries.map(\.song.id).filter { $0.hasPrefix("tr-") }.suffix(max).joined(separator: ",")
+        }
+        let query = [
+            URLQueryItem(name: "brani", value: tracks(q.list.prefix(q.index + 1), 10)),
+            URLQueryItem(name: "escludi", value: tracks(q.list[...], 500))
+        ]
+        Task {
+            guard let songs = (try? await ruscello.get("autoplay", query: query, as: SongsPayload.self))?.song,
+                  q.current?.key == entry.key, q.upcoming.isEmpty
+            else { return }
+            q = q.autoplaying(songs)
+        }
     }
 
     /// Avvia una coda mescolata (pulsante shuffle grande delle intestazioni).

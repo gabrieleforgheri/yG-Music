@@ -73,7 +73,7 @@ struct LikedSongsView: View {
     }
 
     private var context: PlaybackContext {
-        PlaybackContext(kind: .liked, title: t("Brani che ti piacciono"), id: nil)
+        PlaybackContext(kind: .liked, title: t("Brani che ti piacciono"), id: "liked")
     }
 
     var body: some View {

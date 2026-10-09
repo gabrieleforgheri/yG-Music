@@ -480,14 +480,34 @@ struct NowPlayingView: View {
 
             Spacer(minLength: 0)
 
-            SaveToggleButton(
-                isSaved: library.isLiked(song),
-                size: 26,
-                tint: Theme.Color.playerInk.opacity(0.7),
-                onSave: { library.toggleLike(song: song) },
-                onOpenSaved: { sheet = .savedIn(song) }
-            )
+            if player.isCurrentSuggested {
+                // un consiglio dello Smart Shuffle: "✕" non consigliarlo più, "+" tienilo
+                suggestionButton("xmark.circle", label: "Non consigliare più") { player.rejectCurrentSuggestion() }
+                suggestionButton("plus.circle", label: "Aggiungi alla playlist") { player.keepCurrentSuggestion() }
+            } else {
+                SaveToggleButton(
+                    isSaved: library.isLiked(song),
+                    size: 26,
+                    tint: Theme.Color.playerInk.opacity(0.7),
+                    onSave: { library.toggleLike(song: song) },
+                    onOpenSaved: { sheet = .savedIn(song) }
+                )
+            }
         }
+    }
+
+    private func suggestionButton(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
+        Button {
+            Haptics.change()
+            action()
+        } label: {
+            Image(systemName: symbol)
+                .font(Typography.system(26))
+                .foregroundStyle(Theme.Color.playerInk.opacity(0.7))
+                .frame(width: 40, height: 44)
+        }
+        .buttonStyle(PressableButtonStyle())
+        .accessibilityLabel(t(label))
     }
 
     // MARK: Avanzamento
@@ -538,11 +558,18 @@ struct NowPlayingView: View {
                             .frame(width: 4, height: 4)
                             .offset(y: 14)
                     }
+                    // terzo stato, come Spotify: Smart Shuffle
+                    if player.smartEnabled {
+                        Image(systemName: "sparkle")
+                            .font(Typography.system(9, .bold))
+                            .foregroundStyle(Theme.Color.accent)
+                            .offset(x: 13, y: -9)
+                    }
                 }
                 .frame(width: 44, height: 44)
             }
             .buttonStyle(PressableButtonStyle())
-            .accessibilityLabel(player.shuffleEnabled ? "Disattiva riproduzione casuale" : "Attiva riproduzione casuale")
+            .accessibilityLabel(player.smartEnabled ? "Smart Shuffle attivo" : player.shuffleEnabled ? "Disattiva riproduzione casuale" : "Attiva riproduzione casuale")
 
             Spacer()
 
