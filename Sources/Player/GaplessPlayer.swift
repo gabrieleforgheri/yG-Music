@@ -55,7 +55,9 @@ final class GaplessPlayer {
 
     var time: Double {
         guard let current else { return 0 }
-        guard isPlaying, let last = node.lastRenderTime, let t = node.playerTime(forNodeTime: last) else { return pausedAt }
+        guard isPlaying else { return pausedAt }
+        // motore fermato dal sistema (chiamata, cambio d'uscita): vale l'ultimo tempo letto
+        guard let last = node.lastRenderTime, let t = node.playerTime(forNodeTime: last) else { return lastKnown }
         let played = max(0, t.sampleTime - nodeOffset)
         return min(Double(startFrame + played) / current.processingFormat.sampleRate, duration)
     }

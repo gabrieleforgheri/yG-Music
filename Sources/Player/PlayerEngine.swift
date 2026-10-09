@@ -527,6 +527,41 @@ final class PlayerEngine: ObservableObject {
         } catch {
             // Senza sessione audio la riproduzione in background non parte, ma l'app resta usabile.
         }
+        let center = NotificationCenter.default
+        center.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { [weak self] note in
+            let info = note.userInfo ?? [:]
+            let type = (info[AVAudioSessionInterruptionTypeKey] as? UInt).flatMap(AVAudioSession.InterruptionType.init)
+            let options = AVAudioSession.InterruptionOptions(rawValue: info[AVAudioSessionInterruptionOptionKey] as? UInt ?? 0)
+            Task { @MainActor in self?.interruption(type, shouldResume: options.contains(.shouldResume)) }
+        }
+        // cuffie staccate: ci si ferma, come ogni app di musica, invece di suonare dall'altoparlante
+        center.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main) { [weak self] note in
+            let reason = (note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt).flatMap(AVAudioSession.RouteChangeReason.init)
+            guard reason == .oldDeviceUnavailable else { return }
+            Task { @MainActor in self?.pause() }
+        }
+    }
+
+    /// Vero se una chiamata (o un'altra app) ha fermato la musica che suonava.
+    private var interruptedWhilePlaying = false
+
+    /// Chiamate, sveglie, Siri, un'altra app che prende l'audio: il sistema ferma il motore.
+    /// Alla fine si riprende solo se suonava e il sistema dice che si può.
+    private func interruption(_ type: AVAudioSession.InterruptionType?, shouldResume: Bool) {
+        switch type {
+        case .began:
+            interruptedWhilePlaying = isPlaying
+            if isPlaying { pause() }
+        case .ended:
+            guard interruptedWhilePlaying, shouldResume else { return }
+            interruptedWhilePlaying = false
+            try? AVAudioSession.sharedInstance().setActive(true)
+            // il motore fermato dal sistema non ha più i segmenti programmati: si riparte da qui
+            audio.seek(to: elapsed)
+            resume()
+        default:
+            break
+        }
     }
 
     // MARK: - Schermata di blocco e Control Center
