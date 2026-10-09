@@ -158,6 +158,22 @@ final class LibraryStore: ObservableObject {
         }
     }
 
+    /// Una playlist di Deezer (`dp-`) si salva come un album: poi compare fra le playlist.
+    func isSaved(playlistId: String) -> Bool { playlists.contains { $0.id == playlistId } }
+
+    func toggleSave(playlistId: String) async {
+        do {
+            if isSaved(playlistId: playlistId) {
+                try await client?.unstar(albumId: playlistId)
+            } else {
+                try await client?.star(albumId: playlistId)
+            }
+        } catch {
+            toast(t("Non è stato possibile salvare"))
+        }
+        await refresh()
+    }
+
     func toggleSave(album: Album) {
         let wasSaved = savedAlbumIds.contains(album.id)
         if wasSaved {

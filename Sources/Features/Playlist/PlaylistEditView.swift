@@ -207,7 +207,8 @@ struct PlaylistDetailsSheet: View {
                 .padding(.bottom, 22)
 
                 // Compare solo se c'è una copertina da togliere, propria o appena scelta.
-                if hasCustomCover || cover.preparedData != nil {
+                // Ruscello non sa togliere una copertina caricata: lì si scarta solo quella appena scelta
+                if (hasCustomCover && session.navidrome != nil) || cover.preparedData != nil {
                     ActionRow(symbol: "photo.badge.arrow.down", title: "Torna alla copertina automatica") {
                         removeCover()
                     }
@@ -330,7 +331,12 @@ struct PlaylistDetailsSheet: View {
             // La copertina passa dall'API nativa: Subsonic non la prevede.
             if let data = cover.preparedData {
                 do {
-                    try await session.navidrome?.uploadPlaylistImage(data, playlistId: playlistId)
+                    if let ruscello = session.ruscello {
+                        struct Reply: Decodable { let coverArt: String? }
+                        _ = try await ruscello.upload("playlist/\(playlistId)/copertina", data: data, contentType: "image/jpeg", as: Reply.self)
+                    } else {
+                        try await session.navidrome?.uploadPlaylistImage(data, playlistId: playlistId)
+                    }
                     Haptics.success()
                 } catch {
                     Haptics.warning()

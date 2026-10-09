@@ -202,12 +202,14 @@ final class PlayerEngine: ObservableObject {
 
     /// Come Spotify: casuale, poi Smart Shuffle (dove vale), poi spento. Riordina la coda,
     /// non avvia un brano.
-    func toggleShuffle() {
+    /// `smartOk` è per il tasto nella testata di una pagina che non sta suonando: lo smart
+    /// resta scelto e parte con quella pagina.
+    func toggleShuffle(smartOk pageSmartOk: Bool? = nil) {
         if !q.shuffle {
             q = q.settingShuffle(true)
-        } else if smartOk, q.smart != true {
+        } else if pageSmartOk ?? smartOk, q.smart != true {
             q.smart = true
-            suggest()
+            if smartEnabled { suggest() }
         } else {
             var off = q.settingShuffle(false)
             off.smart = nil
@@ -249,11 +251,17 @@ final class PlayerEngine: ObservableObject {
         try await ruscello?.send(method, "nascosti", json: ["contesto": contesto, "id": id])
     }
 
-    /// Il "✕" su un consiglio: via dalla coda e mai più consigliato in quella playlist.
-    func hideSuggestion(_ song: Song) {
-        let context = self.context
+    private func isFrom(_ context: PlaybackContext) -> Bool {
+        self.context.kind == context.kind && self.context.id == context.id
+    }
+
+    /// Il "✕" su un consiglio, dal lettore o da una pagina: via dalla coda e mai più
+    /// consigliato in quella playlist.
+    func hideSuggestion(_ song: Song, in context: PlaybackContext) {
         guard let id = context.id else { return }
-        for entry in q.upcoming where entry.isSuggested && entry.song.id == song.id { q = q.removing(entry.key) }
+        if isFrom(context) {
+            for entry in q.upcoming where entry.isSuggested && entry.song.id == song.id { q = q.removing(entry.key) }
+        }
         Task {
             do {
                 try await hidden("POST", id, song.id)
@@ -267,43 +275,71 @@ final class PlayerEngine: ObservableObject {
     }
 
     /// Il "+" su un consiglio: in una playlist tua entra nella playlist, altrove diventa un
-    /// "mi piace"; resta in coda come brano della sorgente e ne arrivano altri simili.
-    func addSuggestion(_ song: Song) {
-        let context = self.context
-        guard let ruscello, let client, let id = context.id else { return }
+    /// "mi piace"; in coda resta come brano della sorgente. Restituisce i simili consigliati
+    /// al suo posto, nil se non si è potuto salvare.
+    @discardableResult
+    func addSuggestion(_ song: Song, in context: PlaybackContext) async -> [Song]? {
+        guard let ruscello, let client, let id = context.id else { return nil }
         let own = context.kind == .playlist && !id.hasPrefix("dp-")
-        Task {
-            if own {
-                guard (try? await client.addToPlaylist(id, songIds: [song.id])) != nil else {
-                    return toast(t("Non è stato possibile salvare"))
-                }
-            } else if !isLiked(song) {
-                toggleLike(song)
+        if own {
+            guard (try? await client.addToPlaylist(id, songIds: [song.id])) != nil else {
+                toast(t("Non è stato possibile salvare"))
+                return nil
             }
-            for entry in q.list where entry.isSuggested && entry.song.id == song.id { q = q.keeping(entry.key) }
-            let more = (try? await ruscello.get("smart/\(id)/simili/\(song.id)", as: SongsPayload.self))?.song ?? []
-            if !more.isEmpty, smartEnabled, self.context.id == id {
-                // prima dei vecchi consigli, nei prossimi posti
-                let old = q.upcoming.filter { e in e.isSuggested && !more.contains { $0.id == e.song.id } }.map(\.song)
-                q = q.sprinkling(more + old)
-            }
-            let place = own ? context.title : t("Brani che ti piacciono")
-            toast(more.isEmpty
-                ? t("Aggiunto a %@", place)
-                : t("Aggiunto a %@. Ti abbiamo consigliato altri %lld brani simili.", place, more.count))
+        } else if !isLiked(song) {
+            toggleLike(song)
         }
+        if isFrom(context) {
+            for entry in q.list where entry.isSuggested && entry.song.id == song.id { q = q.keeping(entry.key) }
+        }
+        let more = (try? await ruscello.get("smart/\(id)/simili/\(song.id)", as: SongsPayload.self))?.song ?? []
+        if !more.isEmpty, smartEnabled, isFrom(context) {
+            // prima dei vecchi consigli, nei prossimi posti
+            let old = q.upcoming.filter { e in e.isSuggested && !more.contains { $0.id == e.song.id } }.map(\.song)
+            q = q.sprinkling(more + old)
+        }
+        let place = own ? context.title : t("Brani che ti piacciono")
+        toast(more.isEmpty
+            ? t("Aggiunto a %@", place)
+            : t("Aggiunto a %@. Ti abbiamo consigliato altri %lld brani simili.", place, more.count))
+        return more
     }
 
     /// Dal lettore grande, sul consiglio in corso: il "✕" passa anche al brano dopo.
     func rejectCurrentSuggestion() {
         guard let entry = q.current, entry.isSuggested else { return }
+        let context = self.context
         next()
-        hideSuggestion(entry.song)
+        hideSuggestion(entry.song, in: context)
     }
 
     func keepCurrentSuggestion() {
         guard let entry = q.current, entry.isSuggested else { return }
-        addSuggestion(entry.song)
+        let context = self.context
+        Task { await addSuggestion(entry.song, in: context) }
+    }
+
+    /// Un consiglio toccato in una pagina: parte lui, poi la sorgente in Smart Shuffle.
+    func playSuggestion(_ song: Song, songs: [Song], context: PlaybackContext) {
+        self.context = context
+        var fresh = PlayQueue.startShuffled(songs)
+        fresh.smart = true
+        var first = PlayQueue.entry(song)
+        first.suggested = true
+        fresh.list.insert(first, at: 0)
+        q = fresh
+        if smartEnabled { suggest() }
+        loadCurrent(autoplay: true)
+    }
+
+    /// I consigli dello Smart Shuffle per una pagina (gli stessi che arrivano in coda).
+    func smartPicks(for id: String) async -> [Song] {
+        (try? await ruscello?.get("smart/\(id)", as: SongsPayload.self))?.song ?? []
+    }
+
+    /// "Consigliati" in fondo a una playlist propria; `page` conta gli Aggiorna.
+    func recommended(for id: String, page: Int) async -> [Song] {
+        (try? await ruscello?.get("consigliati/\(id)", query: [URLQueryItem(name: "pagina", value: "\(page)")], as: SongsPayload.self))?.song ?? []
     }
 
     /// Il brano per cui Autoplay ha già chiesto: una volta sola, anche senza risposta.

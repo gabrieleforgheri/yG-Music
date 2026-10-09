@@ -44,6 +44,9 @@ struct SongRow: View {
     var secondaryOverride: String? = nil
     /// L'album o la playlist della riga: un brano nascosto lì compare in grigio.
     var listId: String? = nil
+    /// Riga di un consiglio: "+" lo aggiunge, "−" (se c'è) non lo consiglia più.
+    var onSuggestAdd: (() -> Void)? = nil
+    var onSuggestRemove: (() -> Void)? = nil
 
     /// Il tema può togliere le copertine dalle liste: la riga diventa semplice.
     private var shownStyle: Style {
@@ -91,7 +94,12 @@ struct SongRow: View {
 
             Spacer(minLength: 8)
 
-            if showsSaveButton {
+            if let onSuggestAdd {
+                if let onSuggestRemove {
+                    suggestButton("minus.circle", label: "Non consigliare più", action: onSuggestRemove)
+                }
+                suggestButton("plus.circle", label: "Aggiungi alla playlist", action: onSuggestAdd)
+            } else if showsSaveButton {
                 SaveToggleButton(
                     isSaved: library.isLiked(song),
                     size: 21,
@@ -101,7 +109,7 @@ struct SongRow: View {
                 )
             }
 
-            if showsMenu {
+            if showsMenu, onSuggestAdd == nil {
                 Button {
                     onMenu?()
                 } label: {
@@ -121,6 +129,18 @@ struct SongRow: View {
         .onTapGesture(perform: onTap)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(index.map { "song.row.\($0)" } ?? "song.row")
+    }
+
+    private func suggestButton(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(Typography.system(21))
+                .foregroundStyle(Theme.Color.textSecondary)
+                .frame(width: 34, height: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(t(label))
     }
 
     /// Le righe con la posizione stanno più strette: nella pagina artista

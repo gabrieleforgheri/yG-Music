@@ -56,6 +56,40 @@ struct PlaylistView: View {
 
     private var allTracks: [Song] { playlist?.tracks ?? [] }
 
+    // Su Ruscello l'id dice che playlist è: le proprie si modificano; quelle di Deezer
+    // (`dp-`) e di un altro utente (pubbliche, o da un link) si ascoltano soltanto.
+    private var isDeezer: Bool { playlistId.hasPrefix("dp-") }
+    private var isOwn: Bool {
+        guard session.isRuscello else { return true }
+        let me = session.me?.username ?? session.username
+        return !isDeezer && !playlistId.hasPrefix("mx-") && (playlist?.owner == nil || playlist?.owner == me)
+    }
+
+    /// Lo Smart Shuffle vale da 15 brani (come `player.smartOk`).
+    private var smartOk: Bool { session.isRuscello && !playlistId.hasPrefix("mx-") && allTracks.count >= 15 }
+    private var isSmartOn: Bool { smartOk && player.q.shuffle && player.q.smart == true }
+    /// I consigli dello Smart Shuffle in mezzo alle righe, come Spotify.
+    @State private var picks: [Song] = []
+    /// "Consigliati" in fondo a una playlist propria.
+    @State private var recommended: [Song] = []
+    @State private var recommendedPage = 0
+    @State private var isLoadingRecommended = false
+
+    private enum Row {
+        case track(Int, Song)
+        case pick(Song)
+    }
+
+    /// Le righe con un consiglio ogni tre brani (`interleave` della webapp).
+    private var rows: [Row] {
+        var out: [Row] = []
+        for (index, song) in tracks.enumerated() {
+            out.append(.track(index, song))
+            if (index + 1) % 3 == 0, picks.indices.contains(index / 3) { out.append(.pick(picks[index / 3])) }
+        }
+        return out
+    }
+
     /// Brani mostrati: ordinati come richiesto e filtrati dalla ricerca di pagina.
     private var tracks: [Song] {
         var result = allTracks
@@ -99,6 +133,7 @@ struct PlaylistView: View {
                     actionRow
                     commandRow
                     trackList
+                    recommendedSection
                 }
                 .padding(.bottom, MainTabView.bottomContentInset)
                 .background(ScrollOffsetReader(offset: $scrollOffset))
@@ -124,6 +159,7 @@ struct PlaylistView: View {
         }
         .toolbar(.hidden, for: .navigationBar)
         .task { await load() }
+        .task(id: isSmartOn) { picks = isSmartOn ? await player.smartPicks(for: playlistId) : [] }
         #if DEBUG
         .onAppear {
             if DebugAutoLogin.opensDetails {
@@ -134,7 +170,10 @@ struct PlaylistView: View {
             }
         }
         #endif
-        .slideUpSheet(item: $songMenuTarget, heightRatio: 0.62) { SongActionSheet(song: $0) }
+        .slideUpSheet(item: $songMenuTarget, heightRatio: 0.62) {
+            // "Nascondi il brano" solo dove non si può togliere: nelle playlist non proprie
+            SongActionSheet(song: $0, list: isOwn ? nil : (playlistId, playlist?.name ?? placeholderName))
+        }
         .slideUpSheet(item: $savedInTarget, heightRatio: 0.62) { SavedInSheet(song: $0) }
         .fullScreenCover(isPresented: $isArtworkFullScreen) {
             ArtworkViewer(coverArt: playlist?.coverArt ?? allTracks.first?.coverArt, tint: tint)
@@ -149,7 +188,8 @@ struct PlaylistView: View {
                 onDetails: { isDetailsPresented = true },
                 onDownload: { downloads.toggle(downloadRecord, songs: allTracks) },
                 downloadState: downloads.state(forCollection: playlistId),
-                onDelete: { isConfirmingDelete = true }
+                onDelete: { isConfirmingDelete = true },
+                isOwn: isOwn
             )
         }
         .fullScreenCover(isPresented: $isFinding) {
@@ -268,8 +308,8 @@ struct PlaylistView: View {
             }
 
             HStack(spacing: 8) {
-                ProfileAvatar(name: playlist?.owner ?? session.username, size: 22)
-                Text(playlist?.owner ?? session.username)
+                ProfileAvatar(name: ownerName, size: 22)
+                Text(ownerName)
                     .font(Typography.system(14, .bold))
                     .foregroundStyle(Theme.Color.textPrimary)
             }
@@ -281,6 +321,8 @@ struct PlaylistView: View {
         .padding(.horizontal, Theme.Metric.screenPadding)
         .padding(.bottom, 12)
     }
+
+    private var ownerName: String { isDeezer ? "Deezer" : playlist?.owner ?? session.username }
 
     private var metadataLine: String {
         var parts: [String] = []
@@ -296,6 +338,20 @@ struct PlaylistView: View {
 
     private var actionRow: some View {
         HStack(spacing: 20) {
+            if isDeezer {
+                let saved = library.isSaved(playlistId: playlistId)
+                Button {
+                    if !saved { Haptics.check() }
+                    Task { await library.toggleSave(playlistId: playlistId) }
+                } label: {
+                    Image(systemName: saved ? "checkmark.circle.fill" : "plus.circle")
+                        .font(Typography.system(24))
+                        .foregroundStyle(saved ? Theme.Color.accent : Theme.Color.textSecondary)
+                }
+                .buttonStyle(PressableButtonStyle())
+                .accessibilityLabel(saved ? "Rimuovi dalla libreria" : "Salva nella libreria")
+            }
+
             DownloadButton(state: downloads.state(forCollection: playlistId)) {
                 downloads.toggle(downloadRecord, songs: allTracks)
             }
@@ -313,11 +369,19 @@ struct PlaylistView: View {
             Spacer()
 
             Button {
-                player.toggleShuffle()
+                player.toggleShuffle(smartOk: smartOk)
             } label: {
                 Image(systemName: "shuffle")
                     .font(Typography.system(22))
                     .foregroundStyle(player.shuffleEnabled ? Theme.Color.accent : Theme.Color.textSecondary)
+                    .overlay(alignment: .topTrailing) {
+                        if isSmartOn {
+                            Image(systemName: "sparkle")
+                                .font(Typography.system(9, .bold))
+                                .foregroundStyle(Theme.Color.accent)
+                                .offset(x: 7, y: -5)
+                        }
+                    }
             }
             .buttonStyle(PressableButtonStyle())
             .accessibilityLabel(player.shuffleEnabled ? "Disattiva riproduzione casuale" : "Attiva riproduzione casuale")
@@ -353,10 +417,14 @@ struct PlaylistView: View {
     private var commandRow: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
-                CommandChip(symbol: "plus", title: "Aggiungi") { isAddPresented = true }
-                CommandChip(symbol: "line.3.horizontal", title: "Modifica") { isEditPresented = true }
+                if isOwn {
+                    CommandChip(symbol: "plus", title: "Aggiungi") { isAddPresented = true }
+                    CommandChip(symbol: "line.3.horizontal", title: "Modifica") { isEditPresented = true }
+                }
                 CommandChip(symbol: "arrow.up.arrow.down", title: "Ordina") { isSortPresented = true }
-                CommandChip(symbol: "pencil", title: "Nome e dettagli") { isDetailsPresented = true }
+                if isOwn {
+                    CommandChip(symbol: "pencil", title: "Nome e dettagli") { isDetailsPresented = true }
+                }
             }
             .padding(.horizontal, Theme.Metric.screenPadding)
         }
@@ -369,23 +437,40 @@ struct PlaylistView: View {
         LazyVStack(spacing: 0) {
             // per posizione: una playlist può avere lo stesso brano due volte, e con l'id
             // doppio la lista pigra lasciava buchi vuoti
-            ForEach(Array(tracks.enumerated()), id: \.offset) { index, song in
-                SongRow(
-                    song: song,
-                    isCurrent: player.currentSong?.id == song.id,
-                    showsSaveButton: true,
-                    onTap: { player.play(songs: tracks, startAt: index, context: context) },
-                    onMenu: { songMenuTarget = song },
-                    onSavedTapped: { savedInTarget = $0 }
-                )
-                .padding(.horizontal, Theme.Metric.screenPadding)
-                .swipeToQueue(song)
-                .contextMenu {
-                    Button(role: .destructive) {
-                        Task { await remove(song) }
-                    } label: {
-                        Label("Rimuovi da questa playlist", systemImage: "minus.circle")
+            ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+                switch row {
+                case .track(let index, let song):
+                    SongRow(
+                        song: song,
+                        isCurrent: player.currentSong?.id == song.id,
+                        showsSaveButton: true,
+                        onTap: { player.play(songs: tracks, startAt: index, context: context) },
+                        onMenu: { songMenuTarget = song },
+                        onSavedTapped: { savedInTarget = $0 },
+                        listId: isOwn ? nil : playlistId
+                    )
+                    .padding(.horizontal, Theme.Metric.screenPadding)
+                    .swipeToQueue(song)
+                    .contextMenu {
+                        if isOwn {
+                            Button(role: .destructive) {
+                                Task { await remove(song) }
+                            } label: {
+                                Label("Rimuovi da questa playlist", systemImage: "minus.circle")
+                            }
+                        }
                     }
+                case .pick(let song):
+                    SongRow(
+                        song: song,
+                        onTap: { player.playSuggestion(song, songs: tracks, context: context) },
+                        onSuggestAdd: { Task { await addPick(song) } },
+                        onSuggestRemove: {
+                            picks.removeAll { $0.id == song.id }
+                            player.hideSuggestion(song, in: context)
+                        }
+                    )
+                    .padding(.horizontal, Theme.Metric.screenPadding)
                 }
             }
 
@@ -398,6 +483,74 @@ struct PlaylistView: View {
                 .padding(.top, 50)
             }
         }
+    }
+
+    /// Il "+" su un consiglio fra le righe: entra nella playlist e al suo posto arrivano i simili.
+    private func addPick(_ song: Song) async {
+        guard let more = await player.addSuggestion(song, in: context),
+              let index = picks.firstIndex(where: { $0.id == song.id })
+        else { return }
+        picks.replaceSubrange(index...index, with: more)
+        await load()
+    }
+
+    // MARK: Consigliati
+
+    /// Come Spotify, in fondo a una playlist propria: brani che ci stanno bene. Il "+" ne
+    /// aggiunge uno, Aggiorna ne mostra altri. Non quelli già fra le righe.
+    @ViewBuilder
+    private var recommendedSection: some View {
+        let shown = recommended.filter { song in !picks.contains { $0.id == song.id } }
+        if isOwn, !shown.isEmpty {
+            VStack(alignment: .leading, spacing: 0) {
+                Text("Consigliati")
+                    .font(Typography.system(22, .bold))
+                    .foregroundStyle(Theme.Color.textPrimary)
+                Text("In base a quello che c’è in questa playlist")
+                    .font(Typography.system(14))
+                    .foregroundStyle(Theme.Color.textSecondary)
+                    .padding(.top, 4)
+                    .padding(.bottom, 12)
+                ForEach(Array(shown.enumerated()), id: \.element.id) { index, song in
+                    SongRow(
+                        song: song,
+                        onTap: {
+                            player.play(
+                                songs: shown,
+                                startAt: index,
+                                context: PlaybackContext(kind: .playlist, title: t("Consigliati per %@", playlist?.name ?? placeholderName), id: nil)
+                            )
+                        },
+                        onSuggestAdd: { Task { await addRecommended(song) } }
+                    )
+                }
+                Button("Aggiorna") { Task { await loadRecommended(page: recommendedPage + 1) } }
+                    .font(Typography.system(14, .bold))
+                    .foregroundStyle(Theme.Color.textSecondary)
+                    .disabled(isLoadingRecommended)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                    .padding(.top, 12)
+            }
+            .padding(.horizontal, Theme.Metric.screenPadding)
+            .padding(.top, 40)
+        }
+    }
+
+    private func loadRecommended(page: Int) async {
+        isLoadingRecommended = true
+        recommended = await player.recommended(for: playlistId, page: page)
+        recommendedPage = page
+        isLoadingRecommended = false
+    }
+
+    private func addRecommended(_ song: Song) async {
+        recommended.removeAll { $0.id == song.id }
+        guard let client = session.client,
+              (try? await client.addToPlaylist(playlistId, songIds: [song.id])) != nil
+        else { return toast(t("Non è stato possibile salvare")) }
+        toast(t("Aggiunto a %@", playlist?.name ?? placeholderName))
+        await load()
+        await library.refresh()
     }
 
     /// Ricompone la playlist dai dati salvati insieme ai file scaricati.
@@ -426,7 +579,17 @@ struct PlaylistView: View {
         guard let client = session.client,
               let index = allTracks.firstIndex(where: { $0.id == song.id })
         else { return }
-        try? await client.removeFromPlaylist(playlistId, indices: [index])
+        let before = allTracks
+        guard (try? await client.removeFromPlaylist(playlistId, indices: [index])) != nil else {
+            return toast(t("Non è stato possibile salvare"))
+        }
+        // Annulla riscrive l'elenco di prima: il brano torna al suo posto
+        toast(t("Rimosso da %@", playlist?.name ?? placeholderName)) {
+            Task {
+                try? await client.reorderPlaylist(playlistId, songIds: before.map(\.id), previousCount: before.count - 1)
+                await load()
+            }
+        }
         await load()
     }
 
@@ -440,6 +603,9 @@ struct PlaylistView: View {
         guard let client = session.client else { return }
         playlist = (try? await client.playlist(id: playlistId)) ?? localPlaylist()
         downloads.restoreState(forCollection: playlistId, songs: allTracks)
+        if session.isRuscello, isOwn, !allTracks.isEmpty, recommended.isEmpty, !isLoadingRecommended {
+            Task { await loadRecommended(page: 0) }
+        }
 
         // La tinta viene dalla copertina della playlist o, in mancanza, dal primo brano.
         let key = playlist?.coverArt ?? allTracks.first?.coverArt
@@ -540,6 +706,8 @@ struct PlaylistActionSheet: View {
     let onDownload: () -> Void
     let downloadState: DownloadState
     let onDelete: () -> Void
+    /// Solo le playlist proprie si modificano o si eliminano.
+    var isOwn = true
 
     var body: some View {
         ZStack {
@@ -578,24 +746,26 @@ struct PlaylistActionSheet: View {
                         dismiss()
                     }
 
-                    ActionRow(symbol: "plus", title: "Aggiungi brani") {
-                        dismiss()
-                        onAdd()
-                    }
+                    if isOwn {
+                        ActionRow(symbol: "plus", title: "Aggiungi brani") {
+                            dismiss()
+                            onAdd()
+                        }
 
-                    ActionRow(symbol: "line.3.horizontal", title: "Modifica") {
-                        dismiss()
-                        onEdit()
-                    }
+                        ActionRow(symbol: "line.3.horizontal", title: "Modifica") {
+                            dismiss()
+                            onEdit()
+                        }
 
-                    ActionRow(symbol: "pencil", title: "Nome e dettagli") {
-                        dismiss()
-                        onDetails()
-                    }
+                        ActionRow(symbol: "pencil", title: "Nome e dettagli") {
+                            dismiss()
+                            onDetails()
+                        }
 
-                    ActionRow(symbol: "trash", title: "Elimina playlist") {
-                        dismiss()
-                        onDelete()
+                        ActionRow(symbol: "trash", title: "Elimina playlist") {
+                            dismiss()
+                            onDelete()
+                        }
                     }
                 }
                 .padding(.bottom, 32)
