@@ -100,6 +100,8 @@ struct DesktopShell: View {
             }
         }
         .background(Color.black.ignoresSafeArea())
+        // la barra in alto sta alla pari dei tre bottoni della finestra, come in Spotify
+        .ignoresSafeArea(edges: .top)
         .ignoresSafeArea(.keyboard, edges: .bottom)
         .slideUpSheet(item: $savedInTarget, heightRatio: 0.62) { SavedInSheet(song: $0) }
         .slideUpSheet(item: $navigator.contextTarget, heightRatio: 0.62) { CollectionActionSheet(target: $0) }

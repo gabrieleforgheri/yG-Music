@@ -76,6 +76,7 @@ struct RootView: View {
             if phase != .active { player.saveState(force: true) }
         }
         .onAppear {
+            Self.configureWindow()
             connectivity.startPolling()
             session.onSignOut = { [weak player] in
                 player?.clearSavedState()
@@ -112,6 +113,21 @@ struct RootView: View {
         .onChange(of: session.audioQuality) { _, quality in
             player.quality = quality
         }
+    }
+}
+
+extension RootView {
+    /// Sul Mac la finestra è come quella di Spotify: niente barra del titolo (i
+    /// tre bottoni stanno sopra la barra dell'app) e una misura minima sotto cui
+    /// le tre colonne non stanno più.
+    static func configureWindow() {
+        #if targetEnvironment(macCatalyst)
+        for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
+            scene.titlebar?.titleVisibility = .hidden
+            scene.titlebar?.toolbar = nil
+            scene.sizeRestrictions?.minimumSize = CGSize(width: 940, height: 600)
+        }
+        #endif
     }
 }
 

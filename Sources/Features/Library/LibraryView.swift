@@ -34,6 +34,7 @@ struct LibraryView: View {
     @State private var isCreatingPlaylist = false
     /// Quanto è stata scorsa la lista: serve a staccare l'intestazione.
     @State private var scrollOffset: CGFloat = 0
+    @ObservedObject private var desktop = DesktopLayout.shared
 
     enum LibraryFilter: String, CaseIterable, Identifiable {
         case all = "Tutto"
@@ -68,6 +69,10 @@ struct LibraryView: View {
     enum LibraryLayout { case list, grid }
 
     var body: some View {
+        if Platform.isDesktop { desktopBody } else { phoneBody }
+    }
+
+    private var phoneBody: some View {
         ZStack {
             Theme.Color.libraryContent.ignoresSafeArea()
 
@@ -607,5 +612,260 @@ struct LikedSongsTile: View {
         }
         .frame(width: size, height: size)
         .clipShape(RoundedRectangle(cornerRadius: Theme.Metric.artworkRadius, style: .continuous))
+    }
+}
+
+// MARK: - Sul Mac
+
+/// La libreria nella colonna a sinistra, come "La tua libreria" di Spotify
+/// desktop (webapp `Library.svelte`, `side`): righe più fitte che si evidenziano
+/// al passaggio; trascinata stretta (`compact`) restano solo le copertine.
+private extension LibraryView {
+
+    var desktopBody: some View {
+        VStack(spacing: 0) {
+            if desktop.isCompact {
+                VStack(spacing: 8) {
+                    DesktopBarButton(symbol: "books.vertical", size: 20, help: "Apri La tua libreria") { desktop.libWidth = 300 }
+                    DesktopBarButton(symbol: "plus", size: 20, help: "Crea") { isCreatingPlaylist = true }
+                }
+                .padding(.top, 16)
+                .padding(.bottom, 8)
+            } else {
+                desktopHead
+                desktopTools
+            }
+
+            ScrollView {
+                if layout == .grid, !desktop.isCompact {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 110), spacing: 0)], spacing: 0) {
+                        if showsLiked { desktopItem(nil) }
+                        ForEach(entries) { desktopItem($0) }
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
+                } else {
+                    LazyVStack(spacing: 0) {
+                        if showsLiked { desktopItem(nil) }
+                        ForEach(entries) { desktopItem($0) }
+                    }
+                    .padding(.horizontal, desktop.isCompact ? 4 : 8)
+                    .padding(.top, 4)
+                    .padding(.bottom, 8)
+                }
+
+                if entries.isEmpty, !showsLiked, !desktop.isCompact {
+                    VStack(spacing: 6) {
+                        Text(t(query.isEmpty ? emptyTitle : "Nessun risultato"))
+                            .font(Typography.system(16, .bold))
+                            .foregroundStyle(Theme.Color.textPrimary)
+                        if query.isEmpty {
+                            Text(t(emptyMessage))
+                                .font(Typography.system(13))
+                                .foregroundStyle(Theme.Color.textSecondary)
+                                .multilineTextAlignment(.center)
+                        }
+                    }
+                    .padding(.horizontal, 24)
+                    .padding(.vertical, 40)
+                }
+            }
+        }
+        .background(Theme.Color.base)
+        .task { await library.refresh() }
+        .slideUpSheet(isPresented: $isCreatingPlaylist, heightRatio: 0.42) { CreateSheet() }
+    }
+
+    var desktopHead: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 12) {
+                Text("La tua libreria")
+                    .font(Typography.system(16, .bold))
+                    .foregroundStyle(Theme.Color.textPrimary)
+                Spacer(minLength: 0)
+                DesktopBarButton(symbol: "plus", size: 17, help: "Crea") { isCreatingPlaylist = true }
+            }
+            .padding(.horizontal, 12)
+            .padding(.top, 16)
+            .padding(.bottom, 8)
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    if filter != .all {
+                        Button { filter = .all } label: {
+                            Image(systemName: "xmark")
+                                .font(Typography.system(11, .bold))
+                                .foregroundStyle(Theme.Color.textPrimary)
+                                .frame(width: 32, height: 32)
+                                .background(Circle().fill(Theme.Color.surfaceHighlight))
+                        }
+                        .buttonStyle(.plain)
+                        .help(t("Togli il filtro"))
+                    }
+                    // come Spotify: scelto un filtro restano solo la X e quello
+                    ForEach([LibraryFilter.playlists, .albums, .artists, .downloaded].filter { filter == .all || filter == $0 }) { option in
+                        FilterChip(title: t(option.localizationKey), isSelected: filter == option) {
+                            filter = filter == option ? .all : option
+                        }
+                    }
+                }
+                .padding(.horizontal, 12)
+            }
+            .padding(.top, 4)
+            .padding(.bottom, 12)
+        }
+    }
+
+    var desktopTools: some View {
+        HStack(spacing: 6) {
+            HStack(spacing: 6) {
+                DesktopBarButton(symbol: "magnifyingglass", size: 14, help: "Cerca nella tua libreria") {
+                    isSearching.toggle()
+                    if !isSearching { query = "" }
+                    isSearchFocused = isSearching
+                }
+                if isSearching {
+                    TextField("", text: $query, prompt: Text("Cerca nella tua libreria").foregroundStyle(Theme.Color.textTertiary))
+                        .textFieldStyle(.plain)
+                        .font(Typography.system(13))
+                        .foregroundStyle(Theme.Color.textPrimary)
+                        .focused($isSearchFocused)
+                        .autocorrectionDisabled()
+                        .onKeyPress(.escape) {
+                            query = ""
+                            isSearching = false
+                            return .handled
+                        }
+                }
+            }
+            .padding(.trailing, isSearching ? 8 : 0)
+            .frame(maxWidth: isSearching ? 220 : nil)
+            .background(RoundedRectangle(cornerRadius: 4).fill(Color(hex: 0x2A2A2A).opacity(isSearching ? 1 : 0)))
+
+            Spacer(minLength: 0)
+
+            Menu {
+                Picker(t("Ordina per"), selection: Binding(get: { sort }, set: { sort = $0 })) {
+                    ForEach(LibrarySort.allCases) { Text(t($0.rawValue)).tag($0) }
+                }
+            } label: {
+                HStack(spacing: 6) {
+                    Text(t(sort.rawValue)).font(Typography.system(13, .semibold))
+                    Image(systemName: "list.bullet").font(Typography.system(12, .semibold))
+                }
+                .foregroundStyle(Theme.Color.textSecondary)
+            }
+            .menuIndicator(.hidden)
+            .buttonStyle(.plain)
+            .fixedSize()
+
+            DesktopBarButton(
+                symbol: layout == .list ? "square.grid.2x2" : "list.bullet", size: 14,
+                help: layout == .list ? "Vista a griglia" : "Vista a elenco"
+            ) { layout = layout == .list ? .grid : .list }
+        }
+        .padding(.horizontal, 12)
+        .padding(.bottom, 4)
+    }
+
+    /// Una voce della colonna; `nil` è "Brani che ti piacciono".
+    func desktopItem(_ entry: LibraryEntry?) -> some View {
+        let isGrid = layout == .grid && !desktop.isCompact
+        let title = entry.map { t($0.title) } ?? t("Brani che ti piacciono")
+        let subtitle = entry.map { t($0.subtitle) }
+            ?? tCount(library.likedSongs.count, one: "Playlist • 1 brano", many: "Playlist • %lld brani")
+        let route = entry?.route ?? .likedSongs
+        return DesktopLibraryItem(
+            title: title, subtitle: subtitle,
+            isNow: route.isSource(of: player.context),
+            isGrid: isGrid, isCompact: desktop.isCompact,
+            isCircular: entry?.isCircular ?? false
+        ) { side in
+            if let entry {
+                if let artistId = entry.artistId {
+                    ArtistAvatar(artistId: artistId, size: side)
+                } else {
+                    Artwork(coverArt: entry.coverArt, size: side, cornerRadius: 4, isCircular: entry.isCircular, placeholderSymbol: entry.placeholderSymbol)
+                }
+            } else {
+                LikedSongsTile(size: side)
+            }
+        } action: {
+            desktop.open(route)
+        }
+        .collectionContextMenu(entry?.target, in: navigator)
+    }
+}
+
+extension Route {
+    /// Vero se questa pagina è la sorgente di quello che suona: il suo titolo va in verde.
+    func isSource(of context: PlaybackContext) -> Bool {
+        switch self {
+        case .album(let id, _): return context.kind == .album && context.id == id
+        case .playlist(let id, _): return context.kind == .playlist && context.id == id
+        case .artist(let id, _): return context.kind == .artist && context.id == id
+        case .likedSongs: return context.kind == .liked
+        case .mix(let mix): return context.id == mix.id
+        default: return false
+        }
+    }
+}
+
+/// Riga (o riquadro, in griglia) della libreria nella colonna del Mac.
+private struct DesktopLibraryItem<Art: View>: View {
+
+    let title: String
+    let subtitle: String
+    let isNow: Bool
+    let isGrid: Bool
+    let isCompact: Bool
+    let isCircular: Bool
+    @ViewBuilder var art: (CGFloat) -> Art
+    let action: () -> Void
+
+    @State private var isHovered = false
+
+    var body: some View {
+        Button(action: action) {
+            Group {
+                if isGrid {
+                    VStack(alignment: .leading, spacing: 8) {
+                        // il riquadro si adatta alla colonna: la copertina prende la larghezza che c'è
+                        Color.clear.aspectRatio(1, contentMode: .fit).overlay {
+                            GeometryReader { proxy in art(proxy.size.width) }
+                        }
+                        text
+                    }
+                } else {
+                    HStack(spacing: 12) {
+                        art(48)
+                        if !isCompact {
+                            text
+                            Spacer(minLength: 0)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: isCompact ? .center : .leading)
+                }
+            }
+            .padding(8)
+            .background(RoundedRectangle(cornerRadius: 6).fill(Color.white.opacity(isHovered ? 0.07 : 0)))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { isHovered = $0 }
+        .help(isCompact ? title : "")
+    }
+
+    private var text: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(title)
+                .font(Typography.system(15))
+                .foregroundStyle(isNow ? Theme.Color.accent : Theme.Color.textPrimary)
+                .lineLimit(1)
+            Text(subtitle)
+                .font(Typography.system(13))
+                .foregroundStyle(Theme.Color.textSecondary)
+                .lineLimit(1)
+        }
     }
 }
