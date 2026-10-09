@@ -15,6 +15,9 @@ struct SongActionSheet: View {
     /// Vero quando il menu è aperto dalla riproduzione a schermo intero:
     /// per mostrare la pagina di destinazione va chiusa anche quella.
     var opensOverNowPlaying: Bool = false
+    /// L'album o la playlist da cui è aperto il menu: lì il brano si può nascondere.
+    var list: (id: String, title: String)? = nil
+    @ObservedObject private var hidden = HiddenStore.shared
 
     @State private var isChoosingPlaylist = false
     @State private var isShowingStreamInfo = false
@@ -72,6 +75,30 @@ struct SongActionSheet: View {
                     if let albumId = song.albumId, let album = song.album, !albumId.isEmpty {
                         ActionRow(symbol: "square.stack", title: "Vai all'album") {
                             open(.album(id: albumId, title: album))
+                        }
+                    }
+
+                    if session.isRuscello {
+                        if let list {
+                            let off = hidden.isHidden(in: list.id, songId: song.id)
+                            ActionRow(symbol: off ? "plus.circle" : "minus.circle", title: off ? "Mostra il brano" : "Nascondi il brano") {
+                                hidden.toggleHidden(in: list, song: song)
+                                dismiss()
+                            }
+                        }
+                        ActionRow(
+                            symbol: "clock",
+                            title: hidden.isSnoozed(song.id) ? t("Annulla il posticipo") : t("Posticipa per %lld giorni", hidden.snoozeDays)
+                        ) {
+                            hidden.toggleSnooze(song)
+                            dismiss()
+                        }
+                        ActionRow(
+                            symbol: "minus.circle",
+                            title: hidden.isTasteExcluded(song.id) ? "Includi nel profilo dei gusti" : "Escludi dal profilo dei gusti"
+                        ) {
+                            hidden.toggleTaste(song)
+                            dismiss()
                         }
                     }
 

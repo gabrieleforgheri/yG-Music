@@ -20,8 +20,14 @@ struct SongRow: View {
     @EnvironmentObject private var player: PlayerEngine
     @EnvironmentObject private var downloads: DownloadManager
     @EnvironmentObject private var library: LibraryStore
+    @EnvironmentObject private var session: AppSession
+    @ObservedObject private var hidden = HiddenStore.shared
 
     let song: Song
+    /// Il lettore lo salterebbe: espliciti spenti per l'account, o nascosto in questa lista.
+    private var isSkipped: Bool {
+        (session.me?.explicit == false && song.isExplicit) || hidden.isHidden(in: listId, songId: song.id)
+    }
     var style: Style = .artwork
     /// Vero quando la riga è il brano in riproduzione: titolo d'accento e indicatore.
     var isCurrent: Bool = false
@@ -36,6 +42,8 @@ struct SongRow: View {
     var index: Int? = nil
     /// Testo al posto di "artista • album", come gli ascolti nei Popolari.
     var secondaryOverride: String? = nil
+    /// L'album o la playlist della riga: un brano nascosto lì compare in grigio.
+    var listId: String? = nil
 
     /// Il tema può togliere le copertine dalle liste: la riga diventa semplice.
     private var shownStyle: Style {
@@ -108,6 +116,7 @@ struct SongRow: View {
             }
         }
         .padding(.vertical, verticalPadding)
+        .opacity(isSkipped ? 0.4 : 1)
         .contentShape(Rectangle())
         .onTapGesture(perform: onTap)
         .accessibilityElement(children: .contain)

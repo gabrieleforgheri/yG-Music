@@ -393,3 +393,15 @@
 "Consigliato" = "Recommended";
 "Non consigliare più" = "Don’t recommend again";
 "Smart Shuffle attivo" = "Smart Shuffle on";
+"Nascondi il brano" = "Hide song";
+"Mostra il brano" = "Show song";
+"Annulla il posticipo" = "Undo snooze";
+"Posticipa per %lld giorni" = "Snooze for %lld days";
+"Posticipato per %lld giorni" = "Snoozed for %lld days";
+"Posticipo annullato" = "Snooze undone";
+"Includi nel profilo dei gusti" = "Include in your taste profile";
+"Escludi dal profilo dei gusti" = "Exclude from your taste profile";
+"Escluso dal tuo profilo dei gusti" = "Excluded from your taste profile";
+"Di nuovo nel tuo profilo dei gusti" = "Back in your taste profile";
+"Brano nascosto in %@" = "Song hidden in %@";
+"Brano di nuovo visibile in %@" = "Song visible again in %@";

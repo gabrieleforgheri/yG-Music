@@ -3,7 +3,7 @@ import Foundation
 /// I brani nascosti dell'utente su Ruscello (`/app/api/nascosti`, `lib/hidden.svelte.ts` della
 /// webapp): "Nascondi brano" in un album o in una playlist (`salta:<id>`), "Posticipa"
 /// (`rimanda`), "Escludi dal profilo dei gusti" (`gusto`, `gusto-playlist`).
-/// Per ora il lettore lo legge per saltarli; i comandi per cambiarli arrivano con i menu.
+/// Il lettore li salta, le liste li mostrano in grigio, il menu di un brano li cambia.
 @MainActor
 final class HiddenStore: ObservableObject {
     static let shared = HiddenStore()
@@ -11,14 +11,17 @@ final class HiddenStore: ObservableObject {
     struct Row: Decodable {
         struct Ref: Decodable { let id: String }
         let context: String
-        let song: Ref?
-        let playlist: Ref?
+        var song: Ref? = nil
+        var playlist: Ref? = nil
     }
+
+    private var ruscello: RuscelloClient?
 
     @Published private(set) var rows: [Row] = []
     @Published private(set) var snoozeDays = 30
 
     func load(_ ruscello: RuscelloClient?) async {
+        self.ruscello = ruscello
         guard let ruscello else { return rows = [] }
         struct Payload: Decodable { let rows: [Row]; let snoozeDays: Int? }
         guard let payload: Payload = try? await ruscello.get("nascosti") else { return }
@@ -34,5 +37,41 @@ final class HiddenStore: ObservableObject {
     func isHidden(in list: String?, songId: String) -> Bool {
         guard let list else { return false }
         return has("salta:\(list)", songId)
+    }
+    func isSnoozed(_ songId: String) -> Bool { has("rimanda", songId) }
+    func isTasteExcluded(_ songId: String) -> Bool { has("gusto", songId) }
+
+    /// Cambia una voce: l'interfaccia subito, poi il server, con Annulla nel toast.
+    private func toggle(_ context: String, _ id: String, on: String, off: String) {
+        guard let ruscello else { return }
+        let wasOn = has(context, id)
+        let before = rows
+        rows = wasOn
+            ? rows.filter { !($0.context == context && $0.song?.id == id) }
+            : [Row(context: context, song: .init(id: id))] + rows
+        Task {
+            do {
+                try await ruscello.send(wasOn ? "DELETE" : "POST", "nascosti", json: ["contesto": context, "id": id])
+                toast(wasOn ? off : on) { [weak self] in self?.toggle(context, id, on: on, off: off) }
+            } catch {
+                rows = before
+                toast(t("Non è stato possibile salvare"))
+            }
+        }
+    }
+
+    /// "Nascondi il brano" in un album o in una playlist: lì resta in grigio e si salta.
+    func toggleHidden(in list: (id: String, title: String), song: Song) {
+        toggle("salta:\(list.id)", song.id, on: t("Brano nascosto in %@", list.title), off: t("Brano di nuovo visibile in %@", list.title))
+    }
+
+    /// "Posticipa": fuori da consigli, Smart Shuffle, mix, radio e Autoplay per `snoozeDays`.
+    func toggleSnooze(_ song: Song) {
+        toggle("rimanda", song.id, on: t("Posticipato per %lld giorni", snoozeDays), off: t("Posticipo annullato"))
+    }
+
+    /// "Escludi dal profilo dei gusti": il brano non orienta più i consigli.
+    func toggleTaste(_ song: Song) {
+        toggle("gusto", song.id, on: t("Escluso dal tuo profilo dei gusti"), off: t("Di nuovo nel tuo profilo dei gusti"))
     }
 }

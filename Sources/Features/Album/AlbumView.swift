@@ -14,6 +14,9 @@ struct AlbumView: View {
 
     let albumId: String
     let placeholderTitle: String
+    /// Da un link a un brano (`?brano=` nella webapp): si scorre fino a lui e lo si evidenzia.
+    var linkedSongId: String? = nil
+    @State private var flashedSongId: String?
 
     @State private var album: Album?
     @State private var moreByArtist: [Album] = []
@@ -40,18 +43,29 @@ struct AlbumView: View {
         ZStack(alignment: .top) {
             DetailBackground(tint: tint, scrollOffset: scrollOffset)
 
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    artworkHeader
-                    titleBlock
-                    actionRow
-                    trackList
-                    footer
+            ScrollViewReader { proxy in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 0) {
+                        artworkHeader
+                        titleBlock
+                        actionRow
+                        trackList
+                        footer
+                    }
+                    .padding(.bottom, MainTabView.bottomContentInset)
+                    .background(ScrollOffsetReader(offset: $scrollOffset))
                 }
-                .padding(.bottom, MainTabView.bottomContentInset)
-                .background(ScrollOffsetReader(offset: $scrollOffset))
+                .coordinateSpace(name: ScrollOffsetReader.space)
+                .onChange(of: allTracks.count) { _, _ in
+                    guard let linkedSongId, flashedSongId == nil, allTracks.contains(where: { $0.id == linkedSongId }) else { return }
+                    proxy.scrollTo(linkedSongId, anchor: .center)
+                    flashedSongId = linkedSongId
+                    // al giro dopo: prima si deve vedere acceso, poi sfuma
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                        withAnimation(.easeOut(duration: 2.4)) { flashedSongId = "" }
+                    }
+                }
             }
-            .coordinateSpace(name: ScrollOffsetReader.space)
 
             CollapsingNavBar(
                 title: album?.name ?? placeholderTitle,
@@ -63,7 +77,9 @@ struct AlbumView: View {
         }
         .toolbar(.hidden, for: .navigationBar)
         .task { await load() }
-        .slideUpSheet(item: $songMenuTarget, heightRatio: 0.62) { SongActionSheet(song: $0) }
+        .slideUpSheet(item: $songMenuTarget, heightRatio: 0.62) {
+            SongActionSheet(song: $0, list: (albumId, album?.name ?? placeholderTitle))
+        }
         .slideUpSheet(item: $savedInTarget, heightRatio: 0.62) { SavedInSheet(song: $0) }
         .fullScreenCover(isPresented: $isArtworkFullScreen) {
             ArtworkViewer(coverArt: album?.coverArt, tint: tint)
@@ -241,9 +257,12 @@ struct AlbumView: View {
                     onTap: { player.play(songs: tracks, startAt: index, context: context) },
                     onMenu: { songMenuTarget = song },
                     onSavedTapped: { savedInTarget = $0 },
-                    index: index
+                    index: index,
+                    listId: albumId
                 )
                 .padding(.horizontal, Theme.Metric.screenPadding)
+                .background(Theme.Color.textPrimary.opacity(flashedSongId == song.id ? 0.18 : 0))
+                .id(song.id)
                 .swipeToQueue(song)
             }
 
@@ -261,11 +280,25 @@ struct AlbumView: View {
     @ViewBuilder
     private var footer: some View {
         VStack(alignment: .leading, spacing: 24) {
-            if let created = album?.created, let date = Self.parseDate(created) {
-                Text(date.formatted(.dateTime.day().month(.wide).year()))
-                    .font(Typography.caption)
-                    .foregroundStyle(Theme.Color.textSecondary)
-                    .padding(.horizontal, Theme.Metric.screenPadding)
+            // come il piè di pagina di Spotify: data di uscita completa, brani e durata, etichetta
+            if album != nil, !allTracks.isEmpty {
+                VStack(alignment: .leading, spacing: 4) {
+                    if let date = album?.releaseDate?.date ?? album?.created.flatMap(Self.parseDate) {
+                        Text(date.formatted(.dateTime.day().month(.wide).year()))
+                            .font(Typography.system(14))
+                            .foregroundStyle(Theme.Color.textPrimary)
+                    }
+                    Text(tCount(allTracks.count, one: "1 brano", many: "%lld brani") + ", "
+                        + Self.formatTotalDuration(album?.duration ?? allTracks.reduce(0) { $0 + ($1.duration ?? 0) }))
+                        .font(Typography.caption)
+                        .foregroundStyle(Theme.Color.textSecondary)
+                    if let labels = album?.recordLabels, !labels.isEmpty {
+                        Text(labels.map(\.name).joined(separator: ", "))
+                            .font(Typography.system(11))
+                            .foregroundStyle(Theme.Color.textSecondary)
+                    }
+                }
+                .padding(.horizontal, Theme.Metric.screenPadding)
             }
 
             if !moreByArtist.isEmpty, let artist = album?.artist {

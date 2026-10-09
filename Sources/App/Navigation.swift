@@ -3,6 +3,8 @@ import SwiftUI
 /// Destinazioni raggiungibili da qualunque stack di navigazione.
 enum Route: Hashable {
     case album(id: String, title: String)
+    /// Un album aperto da un link a un suo brano.
+    case albumSong(id: String, title: String, song: String)
     case artist(id: String, name: String)
     /// Discografia completa di un artista, con i filtri Album / Singoli / Compilation.
     case artistDiscography(id: String, name: String)
@@ -28,6 +30,8 @@ extension View {
             switch route {
             case .album(let id, let title):
                 AlbumView(albumId: id, placeholderTitle: title)
+            case .albumSong(let id, let title, let song):
+                AlbumView(albumId: id, placeholderTitle: title, linkedSongId: song)
             case .artist(let id, let name):
                 ArtistView(artistId: id, placeholderName: name)
             case .artistDiscography(let id, let name):
