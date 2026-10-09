@@ -123,6 +123,9 @@ final class PlayerEngine: ObservableObject {
     var localFileResolver: ((String) -> URL?)?
     /// Vero quando il server non risponde (`Connectivity`).
     var isOffline: () -> Bool = { false }
+    /// "Mi piace" dalla schermata di blocco e da CarPlay (`LibraryStore`).
+    var isLiked: (Song) -> Bool = { _ in false }
+    var toggleLike: (Song) -> Void = { _ in }
     /// Brani da non suonare in questa sorgente: espliciti spenti per l'account, nascosti qui.
     var skips: (Song, PlaybackContext) -> Bool = { _, _ in false }
     /// Brani di fila che non si sono letti.
@@ -698,6 +701,14 @@ final class PlayerEngine: ObservableObject {
             Task { @MainActor in self?.previous() }
             return .success
         }
+        center.likeCommand.localizedTitle = t("Mi piace")
+        center.likeCommand.addTarget { [weak self] _ in
+            Task { @MainActor in
+                guard let self, let song = self.currentSong else { return }
+                self.toggleLike(song)
+            }
+            return .success
+        }
         center.changePlaybackPositionCommand.addTarget { [weak self] event in
             guard let event = event as? MPChangePlaybackPositionCommandEvent else { return .commandFailed }
             Task { @MainActor in self?.seek(to: event.positionTime) }
@@ -705,7 +716,13 @@ final class PlayerEngine: ObservableObject {
         }
     }
 
+    /// Il cuore della schermata di blocco segue il brano in corso e la libreria.
+    func refreshLikeCommand() {
+        MPRemoteCommandCenter.shared().likeCommand.isActive = currentSong.map(isLiked) ?? false
+    }
+
     private func updateNowPlayingInfo() {
+        refreshLikeCommand()
         guard let song = currentSong else {
             MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
             return

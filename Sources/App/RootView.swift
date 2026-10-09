@@ -50,6 +50,10 @@ struct RootView: View {
             ConnectService.shared.configure(ruscello: session.ruscello, enabled: me?.connect ?? false, player: player)
             Task { await HiddenStore.shared.load(session.ruscello) }
         }
+        .onReceive(library.$likedSongIds) { _ in
+            // dopo la pubblicazione: `isLiked` legge il valore nuovo
+            DispatchQueue.main.async { player.refreshLikeCommand() }
+        }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { ConnectService.shared.start() }
             // Uscendo si registra subito il punto raggiunto: se il sistema
@@ -76,6 +80,8 @@ struct RootView: View {
             }
             player.isOffline = { [weak connectivity] in connectivity?.isOffline ?? false }
             player.isOnCellular = { [weak connectivity] in connectivity?.isExpensive ?? false }
+            player.isLiked = { [weak library] in library?.isLiked($0) ?? false }
+            player.toggleLike = { [weak library] in library?.toggleLike(song: $0) }
             // espliciti spenti per l'account e brani nascosti in questa sorgente: si saltano
             player.skips = { [weak session] song, context in
                 (session?.me?.explicit == false && song.isExplicit)
