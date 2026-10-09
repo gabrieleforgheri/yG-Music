@@ -11,7 +11,16 @@
       "localizedDescription": "yG Music per iPhone: Home, mix, Smart Shuffle e Autoplay, riproduzione senza pause, testi, Connect fra i tuoi dispositivi, download per l'ascolto senza rete. Si accede con l'account yG; funziona anche con un server Navidrome.",
       "iconURL": "https://gabrieleforgheri.github.io/yG-Music/icon.png",
       "tintColor": "1DB954",
-      "versions": [],
+      "versions": [
+        {
+          "version": "2.0.1",
+          "date": "2026-10-09T22:02:19Z",
+          "localizedDescription": "yG Music 2.0.1: Home, mix, Smart Shuffle, Autoplay, gapless, Connect, Canvas, download",
+          "downloadURL": "https://gabrieleforgheri.github.io/yG-Music/yGMusic-2.0.1.ipa",
+          "size": 4655136,
+          "minOSVersion": "17.0"
+        }
+      ],
       "appPermissions": {
         "entitlements": [],
         "privacy": {
