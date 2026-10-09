@@ -98,6 +98,16 @@ final class DeviceWalkTests: XCTestCase {
                     biggest.setContentOffset(CGPoint(x: 0, y: y), animated: false)
                 }
                 try await Task.sleep(for: .seconds(1))
+            case "canvas":
+                // il brano con questo titolo ha un Canvas? (`canvas:Titolo`)
+                struct Payload: Decodable { let url: URL? }
+                guard let credentials = CredentialStore.load() else { continue }
+                let client = SubsonicClient(credentials: credentials)
+                let songs = (try? await client.search(arg))?.songs ?? []
+                for song in songs.prefix(5) {
+                    let url = (try? await RuscelloClient(subsonic: client).get("brano/\(song.id)/canvas", as: Payload.self))?.url
+                    print("CONNECT canvas \(song.title) - \(song.artist ?? "") [\(song.id)]: \(url?.absoluteString ?? "nessuno")")
+                }
             case "private":
                 // quello che suona durante il giro non finisce nella cronologia dell'utente
                 if arg == "on" { PrivateSession.shared.set(true) } else { PrivateSession.shared.set(false) }
