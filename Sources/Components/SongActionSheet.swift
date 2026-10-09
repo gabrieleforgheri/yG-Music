@@ -21,6 +21,7 @@ struct SongActionSheet: View {
 
     @State private var isChoosingPlaylist = false
     @State private var isShowingStreamInfo = false
+    @State private var isShowingCredits = false
 
     var body: some View {
         ZStack {
@@ -60,7 +61,12 @@ struct SongActionSheet: View {
                     }
 
                     ActionRow(symbol: "dot.radiowaves.left.and.right", title: "Vai alla radio del brano") {
-                        startRadio()
+                        // su Ruscello la radio è una pagina (`mx-radio-`), come su Spotify
+                        if session.isRuscello {
+                            open(YGLink.radio(seed: song.id, name: song.title, coverArt: song.coverArt))
+                        } else {
+                            startRadio()
+                        }
                     }
 
                     // Queste voci portano alla pagina vera, a schermo intero:
@@ -100,6 +106,10 @@ struct SongActionSheet: View {
                             hidden.toggleTaste(song)
                             dismiss()
                         }
+                        ActionRow(symbol: "music.note.list", title: "Mostra i crediti") {
+                            isShowingCredits = true
+                        }
+                        ShareRow(url: YGLink.song(song, base: session.client?.server.baseURL), title: song.title)
                     }
 
                     ActionRow(symbol: "waveform", title: "Informazioni sul flusso") {
@@ -115,6 +125,9 @@ struct SongActionSheet: View {
         }
         .slideUpSheet(isPresented: $isShowingStreamInfo, heightRatio: 0.55) {
             StreamInfoSheet(song: song)
+        }
+        .slideUpSheet(isPresented: $isShowingCredits, heightRatio: 0.7) {
+            CreditsSheet(song: song)
         }
     }
 
@@ -207,6 +220,16 @@ struct PlaylistPickerSheet: View {
     @Environment(\.sheetDismiss) private var dismiss
 
     let songIds: [String]
+    @EnvironmentObject private var session: AppSession
+    /// Brani già nella playlist scelta: si chiede prima, come Spotify.
+    @State private var duplicate: (playlist: Playlist, fresh: [String])?
+
+    /// Solo le playlist proprie si possono riempire (non quelle di Deezer o di altri).
+    private var ownPlaylists: [Playlist] {
+        guard session.isRuscello else { return library.playlists }
+        let me = session.me?.username ?? session.username
+        return library.playlists.filter { !$0.id.hasPrefix("dp-") && ($0.owner == nil || $0.owner == me) }
+    }
 
     @State private var isCreating = false
     @State private var newName = ""
@@ -233,9 +256,9 @@ struct PlaylistPickerSheet: View {
 
                 ScrollView {
                     LazyVStack(spacing: 0) {
-                        ForEach(library.playlists) { playlist in
+                        ForEach(ownPlaylists) { playlist in
                             Button {
-                                add(to: playlist)
+                                Task { await check(playlist) }
                             } label: {
                                 HStack(spacing: 12) {
                                     Artwork(
@@ -266,7 +289,7 @@ struct PlaylistPickerSheet: View {
                             .buttonStyle(.plain)
                         }
 
-                        if library.playlists.isEmpty {
+                        if ownPlaylists.isEmpty {
                             EmptyStateView(
                                 symbol: "music.note.list",
                                 title: "Nessuna playlist",
@@ -277,6 +300,23 @@ struct PlaylistPickerSheet: View {
                     }
                     .padding(.bottom, 24)
                 }
+            }
+        }
+        .alert("Già aggiunto", isPresented: Binding(get: { duplicate != nil }, set: { if !$0 { duplicate = nil } })) {
+            if let duplicate {
+                let some = !duplicate.fresh.isEmpty
+                Button(t(some ? "Aggiungi tutti" : "Aggiungi comunque")) { add(songIds, to: duplicate.playlist) }
+                Button(t(some ? "Aggiungi solo i nuovi" : "Non aggiungere"), role: .cancel) {
+                    if some { add(duplicate.fresh, to: duplicate.playlist) }
+                }
+            }
+        } message: {
+            if let duplicate {
+                Text(songIds.count == 1
+                    ? t("Questo brano è già nella playlist %@.", duplicate.playlist.name)
+                    : duplicate.fresh.isEmpty
+                        ? t("Questi brani sono già nella playlist %@.", duplicate.playlist.name)
+                        : t("Alcuni brani sono già nella playlist %@.", duplicate.playlist.name))
             }
         }
         .alert("Nuova playlist", isPresented: $isCreating) {
@@ -295,7 +335,16 @@ struct PlaylistPickerSheet: View {
         }
     }
 
-    private func add(to playlist: Playlist) {
+    /// Se qualche brano è già nella playlist si chiede prima: uno solo "Aggiungi comunque /
+    /// Non aggiungere", più d'uno "Aggiungi tutti / Aggiungi solo i nuovi".
+    private func check(_ playlist: Playlist) async {
+        guard !added.contains(playlist.id) else { return }
+        let have = Set(((try? await session.client?.playlist(id: playlist.id))?.tracks ?? []).map(\.id))
+        let fresh = songIds.filter { !have.contains($0) }
+        if fresh.count == songIds.count { add(songIds, to: playlist) } else { duplicate = (playlist, fresh) }
+    }
+
+    private func add(_ songIds: [String], to playlist: Playlist) {
         guard !added.contains(playlist.id) else { return }
         Haptics.check()
         withAnimation(.spring(response: 0.25, dampingFraction: 0.6)) {

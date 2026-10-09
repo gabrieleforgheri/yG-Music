@@ -208,6 +208,10 @@ struct CollectionActionSheet: View {
                 open(.artist(id: artistId, name: artist))
             }
         }
+
+        if session.isRuscello {
+            ShareRow(url: YGLink.album(album.id, base: session.client?.server.baseURL), title: album.name)
+        }
     }
 
     @ViewBuilder
@@ -237,12 +241,28 @@ struct CollectionActionSheet: View {
             dismiss()
         }
 
-        ActionRow(symbol: "pencil", title: "Nome e dettagli") {
-            open(.playlist(id: playlist.id, name: playlist.name))
+        // solo le proprie si modificano; su Ruscello lo dice l'id e chi l'ha fatta
+        let me = session.me?.username ?? session.username
+        let own = !session.isRuscello || (!playlist.id.hasPrefix("dp-") && (playlist.owner == nil || playlist.owner == me))
+        if own {
+            ActionRow(symbol: "pencil", title: "Nome e dettagli") {
+                open(.playlist(id: playlist.id, name: playlist.name))
+            }
+
+            ActionRow(symbol: "trash", title: "Elimina playlist") {
+                isConfirmingDelete = true
+            }
         }
 
-        ActionRow(symbol: "trash", title: "Elimina playlist") {
-            isConfirmingDelete = true
+        if session.isRuscello {
+            if own {
+                let excluded = HiddenStore.shared.isPlaylistTasteExcluded(playlist.id)
+                ActionRow(symbol: "minus.circle", title: excluded ? "Includi nel profilo dei gusti" : "Escludi dal profilo dei gusti") {
+                    HiddenStore.shared.togglePlaylistTaste(playlist.id)
+                    dismiss()
+                }
+            }
+            ShareRow(url: YGLink.playlist(playlist, base: session.client?.server.baseURL), title: playlist.name)
         }
     }
 
@@ -258,7 +278,11 @@ struct CollectionActionSheet: View {
         }
 
         ActionRow(symbol: "dot.radiowaves.left.and.right", title: "Vai alla radio dell'artista") {
-            startArtistRadio(artist)
+            if session.isRuscello {
+                open(YGLink.radio(seed: artist.id, name: artist.name, coverArt: artist.coverArt))
+            } else {
+                startArtistRadio(artist)
+            }
         }
 
         ActionRow(symbol: "list.bullet", title: "Aggiungi i popolari alla coda") {
@@ -268,6 +292,10 @@ struct CollectionActionSheet: View {
 
         ActionRow(symbol: "person", title: "Vai all'artista") {
             open(.artist(id: artist.id, name: artist.name))
+        }
+
+        if session.isRuscello {
+            ShareRow(url: YGLink.artist(artist.id, base: session.client?.server.baseURL), title: artist.name)
         }
     }
 

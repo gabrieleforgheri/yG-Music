@@ -40,15 +40,22 @@ final class HiddenStore: ObservableObject {
     }
     func isSnoozed(_ songId: String) -> Bool { has("rimanda", songId) }
     func isTasteExcluded(_ songId: String) -> Bool { has("gusto", songId) }
+    func isPlaylistTasteExcluded(_ id: String) -> Bool { has("gusto-playlist", id) }
+
+    /// Una playlist propria che non orienta più i consigli.
+    func togglePlaylistTaste(_ id: String) {
+        toggle("gusto-playlist", id, on: t("Escluso dal tuo profilo dei gusti"), off: t("Di nuovo nel tuo profilo dei gusti"))
+    }
 
     /// Cambia una voce: l'interfaccia subito, poi il server, con Annulla nel toast.
     private func toggle(_ context: String, _ id: String, on: String, off: String) {
         guard let ruscello else { return }
         let wasOn = has(context, id)
         let before = rows
+        let isPlaylist = context == "gusto-playlist"
         rows = wasOn
-            ? rows.filter { !($0.context == context && $0.song?.id == id) }
-            : [Row(context: context, song: .init(id: id))] + rows
+            ? rows.filter { !($0.context == context && ($0.song?.id == id || $0.playlist?.id == id)) }
+            : [Row(context: context, song: isPlaylist ? nil : .init(id: id), playlist: isPlaylist ? .init(id: id) : nil)] + rows
         Task {
             do {
                 try await ruscello.send(wasOn ? "DELETE" : "POST", "nascosti", json: ["contesto": context, "id": id])

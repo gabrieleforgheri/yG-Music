@@ -176,7 +176,8 @@ struct PlaylistView: View {
                 onDownload: { downloads.toggle(downloadRecord, songs: allTracks) },
                 downloadState: downloads.state(forCollection: playlistId),
                 onDelete: { isConfirmingDelete = true },
-                isOwn: isOwn
+                isOwn: isOwn,
+                shareURL: session.isRuscello ? playlist.flatMap { YGLink.playlist($0, base: session.client?.server.baseURL) } : nil
             )
         }
         .fullScreenCover(isPresented: $isFinding) {
@@ -695,6 +696,7 @@ struct PlaylistActionSheet: View {
     let onDelete: () -> Void
     /// Solo le playlist proprie si modificano o si eliminano.
     var isOwn = true
+    var shareURL: URL? = nil
 
     var body: some View {
         ZStack {
@@ -754,6 +756,8 @@ struct PlaylistActionSheet: View {
                             onDelete()
                         }
                     }
+
+                    ShareRow(url: shareURL, title: name)
                 }
                 .padding(.bottom, 32)
             }
