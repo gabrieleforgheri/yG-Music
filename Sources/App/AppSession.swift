@@ -56,7 +56,8 @@ final class AppSession: ObservableObject {
     @AppStorage("downloadOverCellular") var downloadOverCellular: Bool = false
     @AppStorage("normalizeVolume") var normalizeVolume: Bool = true
     @AppStorage("loudness") var loudness: Loudness = .normal
-    @AppStorage("canvasEnabled") var canvasEnabled: Bool = true
+    @AppStorage("canvasWifi") var canvasWifi: Bool = true
+    @AppStorage("canvasCellular") var canvasCellular: Bool = true
 
     /// Ripristina la sessione salvata all'avvio; verifica che il server risponda ancora.
     func restore() async {

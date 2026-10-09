@@ -30,6 +30,12 @@ struct NowPlayingView: View {
     /// mostrava la copertina a tutto schermo).
     @State private var sheet: PlayerSheet?
     @ObservedObject private var connect = ConnectService.shared
+    @EnvironmentObject private var connectivity: Connectivity
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Il Canvas del brano in corso, se ne ha uno e le impostazioni lo consentono.
+    @State private var canvasURL: URL?
+    /// Vero da quando il video si vede: fino ad allora resta la copertina.
+    @State private var canvasOn = false
     @State private var cover: PlayerCover?
     /// Spostamento della copertina dopo il rilascio (uscita e rientro).
     @State private var artworkDrag: CGFloat = 0
@@ -73,6 +79,7 @@ struct NowPlayingView: View {
         GeometryReader { proxy in
             ZStack(alignment: .top) {
                 background
+                canvasLayer
 
                 if let song {
                     ScrollViewReader { scroller in
@@ -139,6 +146,7 @@ struct NowPlayingView: View {
             }
         }
         .task(id: song?.id) { await refreshForCurrentSong() }
+        .task(id: song?.id) { await refreshCanvas() }
         // Le copertine del brano prima e dopo si scaricano in anticipo: al
         // cambio brano con lo scorrimento la nuova entra subito, invece di
         // lasciare un vuoto finché arriva dalla rete.
@@ -222,6 +230,36 @@ struct NowPlayingView: View {
             }
             .ignoresSafeArea()
             .animation(.easeInOut(duration: 0.5), value: song?.coverArt)
+        }
+    }
+
+    /// ponytail: il video sta fermo dietro la pagina e non scorre col lettore come nella
+    /// webapp; da spostare dentro `playerPage` se, scorrendo ai testi, dà fastidio.
+    @ViewBuilder
+    private var canvasLayer: some View {
+        if let canvasURL {
+            ZStack {
+                CanvasView(url: canvasURL, isPlaying: player.isPlaying) {
+                    withAnimation(.easeInOut(duration: 0.6)) { canvasOn = true }
+                }
+                // come la webapp: scuro in alto e in fondo, dove stanno testi e comandi
+                LinearGradient(
+                    stops: [
+                        .init(color: .black.opacity(0.35), location: 0),
+                        .init(color: .clear, location: 0.18),
+                        .init(color: .clear, location: 0.4),
+                        .init(color: .black.opacity(0.7), location: 0.8),
+                        .init(color: Color(red: 0.07, green: 0.07, blue: 0.07), location: 1)
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+            }
+            .ignoresSafeArea()
+            .opacity(canvasOn ? 1 : 0)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+            .id(canvasURL)
         }
     }
 
@@ -377,6 +415,9 @@ struct NowPlayingView: View {
                 Artwork(coverArt: song.coverArt, size: artworkSize, cornerRadius: 6)
                     .offset(x: artworkOffset)
             }
+            // col Canvas la copertina grande lascia il posto al video (il tocco e lo
+            // scorrimento fra i brani restano)
+            .opacity(canvasOn ? 0 : 1)
             .shadow(color: .black.opacity(0.45), radius: 22, y: 12)
             .frame(width: artworkSize, height: artworkSize)
             .padding(.top, height * 0.062)
@@ -791,6 +832,19 @@ struct NowPlayingView: View {
     }
 
     // MARK: Aggiornamenti
+
+    private struct CanvasPayload: Decodable { let url: URL? }
+
+    /// Qualche MB a brano: si chiede solo se le impostazioni lo consentono su questa rete,
+    /// e mai con Riduci movimento.
+    private func refreshCanvas() async {
+        canvasURL = nil
+        canvasOn = false
+        let allowed = connectivity.isExpensive ? session.canvasCellular : session.canvasWifi
+        guard let song, allowed, !reduceMotion, !connectivity.isOffline, let ruscello = session.ruscello else { return }
+        let url = (try? await ruscello.get("brano/\(song.id)/canvas", as: CanvasPayload.self))?.url
+        if !Task.isCancelled { canvasURL = url }
+    }
 
     private func refreshForCurrentSong() async {
         guard let song else { return }

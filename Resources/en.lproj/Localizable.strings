@@ -484,3 +484,6 @@
 "Il controllo da altri dispositivi è spento." = "Control from other devices is off.";
 "Altoparlanti e TV vicini" = "Nearby speakers and TVs";
 "Il dispositivo non risponde" = "The device isn't responding";
+"Con il Wi-Fi" = "On Wi-Fi";
+"Con i dati mobili" = "On mobile data";
+"Brevi video in loop al posto della copertina, quando il brano ne ha uno. Consumano qualche MB a brano." = "Short looping videos in place of the cover art, when the song has one. They use a few MB per song.";

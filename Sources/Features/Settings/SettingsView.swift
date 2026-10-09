@@ -67,6 +67,12 @@ struct SettingsView: View {
                             .padding(.horizontal, Theme.Metric.screenPadding)
                             .padding(.vertical, 12)
                         }
+
+                        section("Canvas") {
+                            toggle("Con il Wi-Fi", isOn: $session.canvasWifi)
+                            toggle("Con i dati mobili", isOn: $session.canvasCellular)
+                            note("Brevi video in loop al posto della copertina, quando il brano ne ha uno. Consumano qualche MB a brano.")
+                        }
                     }
 
                     // come la webapp: una qualità col Wi-Fi e una coi dati mobili (`NWPath.isExpensive`)
