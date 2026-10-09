@@ -26,6 +26,9 @@ struct SlideUpSheet<SheetContent: View>: View {
     @GestureState(initialValue: AxisDrag(), resetTransaction: Transaction(animation: Theme.Motion.sheet))
     private var pan: AxisDrag
     @State private var isVisible = false
+    /// Sul Mac: dove stava il puntatore all'apertura, e quanto è grande il menu.
+    @State private var anchor = DesktopPointer.location
+    @State private var panelSize = CGSize.zero
     @State private var isExpanded = false
     /// Stato della lista dentro la scheda, dichiarato da lei.
     @State private var list = SheetContentState()
@@ -55,6 +58,56 @@ struct SlideUpSheet<SheetContent: View>: View {
     }
 
     var body: some View {
+        if Platform.isDesktop { desktopBody } else { phoneBody }
+    }
+
+    /// Sul Mac un menu si apre dove sta il puntatore, come il menu contestuale di
+    /// Spotify desktop: alto quanto il suo contenuto (al più l'80% della
+    /// finestra), spostato quel che serve per restare dentro. Un clic fuori o Esc
+    /// lo chiude.
+    private var desktopBody: some View {
+        GeometryReader { proxy in
+            let window = proxy.size
+            let width = min(320, window.width - 16)
+            ZStack(alignment: .topLeading) {
+                Color.black.opacity(0.001)
+                    .ignoresSafeArea()
+                    .onTapGesture { close() }
+
+                ViewThatFits(in: .vertical) {
+                    panel.fixedSize(horizontal: false, vertical: true)
+                    panel.frame(height: window.height * 0.8)
+                }
+                .frame(width: width)
+                .background(Theme.Color.sheet)
+                .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                .shadow(color: .black.opacity(0.5), radius: 16, y: 8)
+                .onGeometryChange(for: CGSize.self) { $0.size } action: { panelSize = $0 }
+                .offset(
+                    x: max(8, min(anchor.x, window.width - width - 8)),
+                    y: max(8, min(anchor.y, window.height - panelSize.height - 8))
+                )
+                .scaleEffect(isVisible ? 1 : 0.98, anchor: .topLeading)
+                .opacity(isVisible && panelSize != .zero ? 1 : 0)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        }
+        .ignoresSafeArea()
+        .presentationBackground(.clear)
+        // Esc chiude: un bottone invisibile con la scorciatoia, che non sposta il fuoco
+        .background(Button("", action: close).keyboardShortcut(.cancelAction).opacity(0))
+        .onAppear {
+            navigator.isSheetOpen = true
+            withAnimation(.easeOut(duration: 0.12)) { isVisible = true }
+        }
+        .onDisappear { navigator.isSheetOpen = false }
+    }
+
+    private var panel: some View {
+        content().environment(\.sheetDismiss, SheetDismissAction(close))
+    }
+
+    private var phoneBody: some View {
         GeometryReader { proxy in
             let screen = proxy.size.height
             let restingHeight = screen * (isExpanded ? (expandedRatio ?? heightRatio) : heightRatio)
@@ -160,10 +213,10 @@ struct SlideUpSheet<SheetContent: View>: View {
     }
 
     private func close() {
-        withAnimation(Theme.Motion.sheet) { isVisible = false }
+        withAnimation(Platform.isDesktop ? .easeOut(duration: 0.1) : Theme.Motion.sheet) { isVisible = false }
         // Si lascia finire l'animazione prima di togliere la presentazione.
         Task {
-            try? await Task.sleep(for: .milliseconds(260))
+            try? await Task.sleep(for: .milliseconds(Platform.isDesktop ? 110 : 260))
             dismiss()
         }
     }
@@ -177,8 +230,10 @@ extension View {
         expandedRatio: CGFloat? = nil,
         @ViewBuilder content: @escaping () -> SheetContent
     ) -> some View {
-        fullScreenCover(isPresented: isPresented) {
-            SlideUpSheet(heightRatio: heightRatio, expandedRatio: expandedRatio, content: content)
+        AppObjectsReader { objects in
+            fullScreenCover(isPresented: isPresented) {
+                objects.inject(SlideUpSheet(heightRatio: heightRatio, expandedRatio: expandedRatio, content: content))
+            }
         }
         // Solo la presentazione va senza animazione di sistema (la scheda
         // sale da sé). `.transaction { }` senza `value:` spegneva le
@@ -193,8 +248,10 @@ extension View {
         item: Binding<Item?>,
         @ViewBuilder content: @escaping (Item) -> SheetContent
     ) -> some View {
-        fullScreenCover(item: item) { value in
-            SlideUpSheet(heightRatio: value.heightRatio, expandedRatio: value.expandedRatio) { content(value) }
+        AppObjectsReader { objects in
+            fullScreenCover(item: item) { value in
+                objects.inject(SlideUpSheet(heightRatio: value.heightRatio, expandedRatio: value.expandedRatio) { content(value) })
+            }
         }
         .transaction(value: item.wrappedValue?.id) { $0.disablesAnimations = true }
     }
@@ -206,8 +263,10 @@ extension View {
         expandedRatio: CGFloat? = nil,
         @ViewBuilder content: @escaping (Item) -> SheetContent
     ) -> some View {
-        fullScreenCover(item: item) { value in
-            SlideUpSheet(heightRatio: heightRatio, expandedRatio: expandedRatio) { content(value) }
+        AppObjectsReader { objects in
+            fullScreenCover(item: item) { value in
+                objects.inject(SlideUpSheet(heightRatio: heightRatio, expandedRatio: expandedRatio) { content(value) })
+            }
         }
         .transaction(value: item.wrappedValue?.id) { $0.disablesAnimations = true }
     }
@@ -257,4 +316,50 @@ extension EnvironmentValues {
 protocol SheetSized {
     var heightRatio: CGFloat { get }
     var expandedRatio: CGFloat? { get }
+}
+
+/// Gli oggetti dell'app che le viste leggono dall'ambiente.
+///
+/// Sul Mac una presentazione a schermo intero non li eredita dalla vista che la
+/// apre (sul telefono sì): il menu di un brano cadeva con "No ObservableObject
+/// of type LibraryStore found". Chi presenta li legge qui e li ridà al contenuto.
+struct AppObjects {
+    let session: AppSession
+    let player: PlayerEngine
+    let library: LibraryStore
+    let downloads: DownloadManager
+    let navigator: Navigator
+    let connectivity: Connectivity
+    let themes: ThemeStore
+
+    func inject<Content: View>(_ content: Content) -> some View {
+        content
+            .environmentObject(session)
+            .environmentObject(player)
+            .environmentObject(library)
+            .environmentObject(downloads)
+            .environmentObject(navigator)
+            .environmentObject(connectivity)
+            .environmentObject(themes)
+    }
+}
+
+struct AppObjectsReader<Content: View>: View {
+
+    @EnvironmentObject private var session: AppSession
+    @EnvironmentObject private var player: PlayerEngine
+    @EnvironmentObject private var library: LibraryStore
+    @EnvironmentObject private var downloads: DownloadManager
+    @EnvironmentObject private var navigator: Navigator
+    @EnvironmentObject private var connectivity: Connectivity
+    @EnvironmentObject private var themes: ThemeStore
+
+    @ViewBuilder var content: (AppObjects) -> Content
+
+    var body: some View {
+        content(AppObjects(
+            session: session, player: player, library: library, downloads: downloads,
+            navigator: navigator, connectivity: connectivity, themes: themes
+        ))
+    }
 }

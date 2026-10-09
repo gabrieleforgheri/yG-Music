@@ -196,19 +196,24 @@ struct ActionRowLabel: View {
     let title: String
     var tint: Color = Theme.Color.textPrimary
 
+    @State private var isHovered = false
+
     var body: some View {
-        HStack(spacing: 16) {
+        // sul Mac le voci sono quelle fitte di un menu contestuale, e si evidenziano al passaggio
+        HStack(spacing: Platform.isDesktop ? 12 : 16) {
             Image(systemName: symbol)
-                .font(Typography.system(19))
-                .frame(width: 24)
+                .font(Typography.system(Platform.isDesktop ? 15 : 19))
+                .frame(width: Platform.isDesktop ? 20 : 24)
             Text(t(title))
-                .font(Typography.rowTitle)
+                .font(Platform.isDesktop ? Typography.system(14) : Typography.rowTitle)
             Spacer(minLength: 0)
         }
         .foregroundStyle(tint)
-        .padding(.horizontal, Theme.Metric.screenPadding)
-        .frame(height: 52)
+        .padding(.horizontal, Platform.isDesktop ? 12 : Theme.Metric.screenPadding)
+        .frame(height: Platform.isDesktop ? 40 : 52)
+        .background(RoundedRectangle(cornerRadius: 2).fill(Color.white.opacity(isHovered ? 0.1 : 0)).padding(.horizontal, 4))
         .contentShape(Rectangle())
+        .onHover { isHovered = Platform.isDesktop && $0 }
     }
 }
 

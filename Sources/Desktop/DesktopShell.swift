@@ -56,6 +56,7 @@ struct DesktopShell: View {
                     )
 
                     main
+                        .environment(\.desktopMainWidth, width - 16 - libWidth - 8 - (panel == nil ? 0 : panelWidth + 8))
                         .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
 
                     if let panel {
@@ -110,6 +111,17 @@ struct DesktopShell: View {
         .overlay(alignment: .bottom) {
             ToastView().padding(.bottom, 72 + 16)
         }
+        #if DEBUG
+        // Aggancio di sviluppo: apre direttamente una pagina (NAVIFY_ROUTE) o un pannello (NAVIFY_PANEL).
+        .onAppear {
+            if let route = DebugAutoLogin.initialRoute { layout.path = [route] }
+            if DebugAutoLogin.initialTab == .search { layout.path = [.search] }
+            if let panel = ProcessInfo.processInfo.environment["NAVIFY_PANEL"] {
+                layout.panel = DesktopLayout.Panel(rawValue: panel)
+            }
+            if let query = ProcessInfo.processInfo.environment["NAVIFY_QUERY"] { layout.query = query }
+        }
+        #endif
         .onChange(of: navigator.pendingRoute) { _, route in
             guard route != nil else { return }
             let closesPlayer = navigator.shouldCloseNowPlaying

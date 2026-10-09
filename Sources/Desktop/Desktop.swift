@@ -112,3 +112,88 @@ final class DesktopLayout: ObservableObject {
 private extension CGFloat {
     var nonZero: CGFloat? { self > 0 ? self : nil }
 }
+
+/// La larghezza della colonna di mezzo: sotto i 620 punti le righe dei brani
+/// perdono la colonna dell'album (nella webapp è una `@container` query).
+private struct DesktopMainWidthKey: EnvironmentKey {
+    static let defaultValue: CGFloat = 1000
+}
+
+extension EnvironmentValues {
+    var desktopMainWidth: CGFloat {
+        get { self[DesktopMainWidthKey.self] }
+        set { self[DesktopMainWidthKey.self] = newValue }
+    }
+}
+
+// MARK: - Tasto destro
+
+extension View {
+    /// Il clic col tasto destro (o con due dita sul trackpad). Sul telefono non fa niente.
+    @ViewBuilder
+    func onRightClick(_ action: @escaping () -> Void) -> some View {
+        if Platform.isDesktop { background(RightClickCatcher(action: action)) } else { self }
+    }
+}
+
+/// Dove sta il puntatore nella finestra: i menu si aprono lì.
+enum DesktopPointer {
+    static var location = CGPoint.zero
+}
+
+/// Il clic destro arriva dall'interazione di sistema per i menu contestuali,
+/// messa una volta sola sulla vista radice: i riconoscitori di tocco col tasto
+/// secondario su Catalyst non scattavano mai. L'interazione non mostra un menu
+/// suo: cerca la vista sotto il puntatore fra quelle registrate e la avvisa.
+private final class RightClickHub: NSObject, UIContextMenuInteractionDelegate {
+
+    static let shared = RightClickHub()
+    private let catchers = NSHashTable<RightClickCatcher.Catcher>.weakObjects()
+    private weak var root: UIView?
+
+    func add(_ catcher: RightClickCatcher.Catcher, in window: UIWindow) {
+        catchers.add(catcher)
+        guard let view = window.rootViewController?.view, view !== root else { return }
+        root = view
+        view.addInteraction(UIContextMenuInteraction(delegate: self))
+        view.addGestureRecognizer(UIHoverGestureRecognizer(target: self, action: #selector(hovered(_:))))
+    }
+
+    @objc private func hovered(_ hover: UIHoverGestureRecognizer) {
+        DesktopPointer.location = hover.location(in: nil)
+    }
+
+    func contextMenuInteraction(
+        _ interaction: UIContextMenuInteraction, configurationForMenuAtLocation location: CGPoint
+    ) -> UIContextMenuConfiguration? {
+        guard let view = interaction.view else { return nil }
+        DesktopPointer.location = view.convert(location, to: nil)
+        // la più piccola sotto il puntatore: una riga dentro una sezione vince sulla sezione
+        let hit = catchers.allObjects
+            .filter { $0.window != nil && $0.bounds.contains(view.convert(location, to: $0)) }
+            .min { $0.bounds.width * $0.bounds.height < $1.bounds.width * $1.bounds.height }
+        hit?.action()
+        return nil
+    }
+}
+
+private struct RightClickCatcher: UIViewRepresentable {
+
+    let action: () -> Void
+
+    func makeUIView(context: Context) -> Catcher {
+        let view = Catcher()
+        view.isUserInteractionEnabled = false
+        return view
+    }
+    func updateUIView(_ view: Catcher, context: Context) { view.action = action }
+
+    final class Catcher: UIView {
+        var action: () -> Void = {}
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            if let window { RightClickHub.shared.add(self, in: window) }
+        }
+    }
+}

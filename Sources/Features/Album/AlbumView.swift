@@ -11,6 +11,7 @@ struct AlbumView: View {
     @EnvironmentObject private var connectivity: Connectivity
     @EnvironmentObject private var navigator: Navigator
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.desktopMainWidth) private var mainWidth
 
     let albumId: String
     let placeholderTitle: String
@@ -30,7 +31,7 @@ struct AlbumView: View {
 
     /// Lato della copertina a riposo. Nell'originale occupa circa il 62% della
     /// larghezza dello schermo e parte subito sotto la barra di stato.
-    private var artworkSize: CGFloat { min(232, UIScreen.main.bounds.width * 0.58) }
+    private var artworkSize: CGFloat { Hero.artSize(232, 0.58, mainWidth) }
 
     private var allTracks: [Song] { album?.tracks ?? [] }
 
@@ -46,8 +47,7 @@ struct AlbumView: View {
             ScrollViewReader { proxy in
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
-                        artworkHeader
-                        titleBlock
+                        HeroStack { artworkHeader } info: { titleBlock }
                         actionRow
                         trackList
                         footer
@@ -111,23 +111,20 @@ struct AlbumView: View {
 
     /// La copertina rimpicciolisce e sbiadisce salendo, restando centrata.
     private var artworkHeader: some View {
-        let shrink = min(1, max(0, scrollOffset / (artworkSize * 1.2)))
+        let shrink = Platform.isDesktop ? 0 : min(1, max(0, scrollOffset / (artworkSize * 1.2)))
         let size = artworkSize * (1 - shrink * 0.35)
 
         return Artwork(coverArt: album?.coverArt, size: size)
             .shadow(color: .black.opacity(0.5), radius: 18, y: 10)
             .onTapGesture { isArtworkFullScreen = true }
             .opacity(1 - shrink)
-            .frame(maxWidth: .infinity)
-            .frame(height: artworkSize)
-            .padding(.top, 10)
-            .padding(.bottom, 20)
+            .heroArtFrame(artworkSize, top: 10, bottom: 20)
     }
 
     private var titleBlock: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(album?.name ?? placeholderTitle)
-                .font(Typography.display)
+                .font(Hero.titleFont(album?.name ?? placeholderTitle, mainWidth))
                 .accessibilityIdentifier("album.title")
                 .foregroundStyle(Theme.Color.textPrimary)
                 .lineLimit(3)
@@ -151,8 +148,7 @@ struct AlbumView: View {
                 .font(Typography.subtitle)
                 .foregroundStyle(Theme.Color.textSecondary)
         }
-        .padding(.horizontal, Theme.Metric.screenPadding)
-        .padding(.bottom, 12)
+        .heroInfoPadding(bottom: 12)
     }
 
     /// "Album • 2007". Il server non espone la data di uscita completa

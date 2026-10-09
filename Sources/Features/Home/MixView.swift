@@ -20,7 +20,8 @@ struct MixView: View {
     @State private var card: RuscelloMix?
     @EnvironmentObject private var navigator: Navigator
 
-    private let artworkSize: CGFloat = 200
+    @Environment(\.desktopMainWidth) private var mainWidth
+    private var artworkSize: CGFloat { Hero.artSize(200, 1, mainWidth) }
     private var tint: Color { Color(hex: mix.tintHex) }
 
     private var isPlayingThisMix: Bool {
@@ -33,8 +34,7 @@ struct MixView: View {
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    header
-                    titleBlock
+                    HeroStack { header } info: { titleBlock }
                     actionRow
                     trackList
                 }
@@ -57,22 +57,19 @@ struct MixView: View {
     }
 
     private var header: some View {
-        let shrink = min(1, max(0, scrollOffset / (artworkSize * 1.2)))
+        let shrink = Platform.isDesktop ? 0 : min(1, max(0, scrollOffset / (artworkSize * 1.2)))
         let size = artworkSize * (1 - shrink * 0.35)
 
         return MixArtwork(mix: mix, size: size)
         .shadow(color: .black.opacity(0.5), radius: 18, y: 10)
         .opacity(1 - shrink)
-        .frame(maxWidth: .infinity)
-        .frame(height: artworkSize)
-        .padding(.top, 96)
-        .padding(.bottom, 18)
+        .heroArtFrame(artworkSize, top: 96, bottom: 18)
     }
 
     private var titleBlock: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(mix.title)
-                .font(Typography.display)
+                .font(Hero.titleFont(mix.title, mainWidth))
                 .foregroundStyle(Theme.Color.textPrimary)
                 .lineLimit(2)
                 .fixedSize(horizontal: false, vertical: true)
@@ -94,8 +91,7 @@ struct MixView: View {
                     .foregroundStyle(Theme.Color.textSecondary)
             }
         }
-        .padding(.horizontal, Theme.Metric.screenPadding)
-        .padding(.bottom, 14)
+        .heroInfoPadding(bottom: 14)
     }
 
     private var isRuscelloMix: Bool {
@@ -211,7 +207,8 @@ struct MixView: View {
                     song: song,
                     isCurrent: player.currentSong?.id == song.id,
                     onTap: { player.play(songs: songs, startAt: index, context: context) },
-                    onMenu: { songMenuTarget = song }
+                    onMenu: { songMenuTarget = song },
+                    index: index
                 )
                 .padding(.horizontal, Theme.Metric.screenPadding)
                 .swipeToQueue(song)

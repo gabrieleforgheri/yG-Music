@@ -76,7 +76,160 @@ struct SongRow: View {
         style == .artwork && !Theme.layout.rowArtwork ? .plain : style
     }
 
+    @Environment(\.desktopMainWidth) private var mainWidth
+    @State private var isHovered = false
+
     var body: some View {
+        if Platform.isDesktop, style != .queue { desktopRow } else { phoneRow }
+    }
+
+    /// Sul Mac: colonne come Spotify desktop (webapp `SongRow.svelte`, `.drow`).
+    /// Il numero diventa play al passaggio del mouse, il tasto destro apre il menu.
+    private var desktopRow: some View {
+        let isPlayingHere = isCurrent && player.isPlaying
+        return HStack(spacing: 12) {
+            ZStack {
+                if isHovered {
+                    Button {
+                        if isCurrent { player.togglePlayPause() } else { onTap() }
+                    } label: {
+                        Image(systemName: isPlayingHere ? "pause.fill" : "play.fill")
+                            .font(Typography.system(12))
+                            .foregroundStyle(Theme.Color.textPrimary)
+                            .frame(width: 32, height: 32)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                } else if isPlayingHere {
+                    PlayingIndicator()
+                } else {
+                    Text(desktopNumber)
+                        .font(Typography.system(15))
+                        .monospacedDigit()
+                        .foregroundStyle(isCurrent ? Theme.Color.accent : Theme.Color.textSecondary)
+                }
+            }
+            .frame(width: 32)
+
+            HStack(spacing: 12) {
+                if shownStyle != .plain { Artwork(coverArt: song.coverArt, size: 40, cornerRadius: 4) }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(song.title)
+                        .font(Typography.system(16))
+                        .foregroundStyle(isCurrent ? Theme.Color.accent : Theme.Color.textPrimary)
+                        .lineLimit(1)
+                    HStack(spacing: 5) {
+                        if downloads.isDownloaded(song) {
+                            Image(systemName: "arrow.down.circle.fill")
+                                .font(Typography.system(12))
+                                .foregroundStyle(Theme.Color.accent)
+                                .accessibilityLabel("Scaricato")
+                        }
+                        if onSuggestRemove != nil {
+                            Image(systemName: "sparkle").font(Typography.system(9, .bold)).foregroundStyle(Theme.Color.accent)
+                        }
+                        if song.isExplicit {
+                            Text("E")
+                                .font(Typography.system(9, .bold))
+                                .foregroundStyle(Theme.Color.base)
+                                .padding(.horizontal, 4)
+                                .padding(.vertical, 2)
+                                .background(RoundedRectangle(cornerRadius: 2).fill(Theme.Color.textSecondary))
+                        }
+                        DesktopLinkText(text: song.artist ?? "", size: 13, color: Theme.Color.textSecondary) {
+                            if let id = song.artistId { DesktopLayout.shared.open(.artist(id: id, name: song.artist ?? "")) }
+                        }
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            // colonna centrale stretta (pannelli aperti su uno schermo piccolo): via l'album
+            if mainWidth > 620 {
+                Group {
+                    if let secondaryOverride {
+                        Text(secondaryOverride)
+                            .font(Typography.system(14))
+                            .monospacedDigit()
+                            .foregroundStyle(Theme.Color.textSecondary)
+                            .frame(width: 128, alignment: .trailing)
+                    } else {
+                        HStack(spacing: 0) {
+                            if shownStyle != .plain, let album = song.album, !album.isEmpty {
+                                DesktopLinkText(text: album, size: 14, color: Theme.Color.textSecondary) {
+                                    if let id = song.albumId { DesktopLayout.shared.open(.album(id: id, title: album)) }
+                                }
+                            }
+                            Spacer(minLength: 0)
+                        }
+                        // come la griglia della webapp: titolo 4 parti, album 3; 250 = colonne fisse e margini
+                        .frame(width: max(0, (mainWidth - 250) * 3 / 7))
+                    }
+                }
+            }
+
+            if let onSuggestAdd {
+                desktopIcon("plus.circle", help: "Aggiungi", shown: true, action: onSuggestAdd)
+            } else {
+                SaveToggleButton(
+                    isSaved: library.isLiked(song),
+                    size: 16,
+                    onSave: { library.toggleLike(song: song) },
+                    onOpenSaved: { onSavedTapped?(song) }
+                )
+                .frame(width: 32, height: 32)
+                .opacity(isHovered || library.isLiked(song) ? 1 : 0)
+            }
+
+            Text(song.duration.map { DesktopPlayerBar.clock(Double($0)) } ?? "")
+                .font(Typography.system(14))
+                .monospacedDigit()
+                .foregroundStyle(Theme.Color.textSecondary)
+                .frame(width: 52, alignment: .trailing)
+
+            if onSuggestAdd != nil {
+                desktopIcon("minus.circle", help: "Togli dai consigli", shown: onSuggestRemove != nil) { onSuggestRemove?() }
+            } else {
+                desktopIcon("ellipsis", help: "Altre opzioni", shown: isHovered && showsMenu) { onMenu?() }
+            }
+        }
+        .frame(height: 56)
+        .padding(.leading, 8)
+        .padding(.trailing, 16)
+        .background(RoundedRectangle(cornerRadius: 4).fill(Color.white.opacity(isHovered ? 0.07 : 0)))
+        // le pagine danno alla lista il margine del telefono: la riga evidenziata lo riprende in parte
+        .padding(.horizontal, -8)
+        .opacity(isSkipped ? 0.4 : 1)
+        .contentShape(Rectangle())
+        .onTapGesture(perform: onTap)
+        .onHover { isHovered = $0 }
+        .onRightClick { if showsMenu { onMenu?() } }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier(index.map { "song.row.\($0)" } ?? "song.row")
+    }
+
+    /// Il numero nella prima colonna: la posizione nei Popolari, altrimenti quella nella lista.
+    private var desktopNumber: String {
+        if case .ranked(let position) = style { return "\(position)" }
+        return index.map { "\($0 + 1)" } ?? ""
+    }
+
+    private func desktopIcon(_ symbol: String, help: String, shown: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(Typography.system(16))
+                .foregroundStyle(Theme.Color.textSecondary)
+                .frame(width: 32, height: 32)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .opacity(shown ? 1 : 0)
+        .disabled(!shown)
+        .help(t(help))
+    }
+
+    private var phoneRow: some View {
         HStack(spacing: shownStyle == .plain ? 0 : 12) {
             leading
 

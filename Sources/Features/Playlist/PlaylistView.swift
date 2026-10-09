@@ -41,7 +41,8 @@ struct PlaylistView: View {
     @State private var isAddPresented = false
     @State private var isConfirmingDelete = false
 
-    private var artworkSize: CGFloat { min(232, UIScreen.main.bounds.width * 0.58) }
+        @Environment(\.desktopMainWidth) private var mainWidth
+    private var artworkSize: CGFloat { Hero.artSize(232, 0.58, mainWidth) }
 
     /// Ordinamenti offerti dal comando "Ordina".
     enum PlaylistSort: String, CaseIterable, Identifiable {
@@ -115,8 +116,7 @@ struct PlaylistView: View {
                         findBar
                             .transition(.move(edge: .top).combined(with: .opacity))
                     }
-                    artworkHeader
-                    titleBlock
+                    HeroStack { artworkHeader } info: { titleBlock }
                     actionRow
                     commandRow
                     trackList
@@ -261,7 +261,7 @@ struct PlaylistView: View {
     // MARK: Intestazione
 
     private var artworkHeader: some View {
-        let shrink = min(1, max(0, scrollOffset / (artworkSize * 1.2)))
+        let shrink = Platform.isDesktop ? 0 : min(1, max(0, scrollOffset / (artworkSize * 1.2)))
         let size = artworkSize * (1 - shrink * 0.35)
 
         return Group {
@@ -274,16 +274,18 @@ struct PlaylistView: View {
         .shadow(color: .black.opacity(0.5), radius: 18, y: 10)
         .onTapGesture { isArtworkFullScreen = true }
         .opacity(1 - shrink)
-        .frame(maxWidth: .infinity)
-        .frame(height: artworkSize)
-        .padding(.top, isFindBarVisible ? 12 : 8)
-        .padding(.bottom, 16)
+        .heroArtFrame(artworkSize, top: isFindBarVisible ? 12 : 8, bottom: 16)
     }
 
     private var titleBlock: some View {
         VStack(alignment: .leading, spacing: 10) {
+            if Platform.isDesktop {
+                Text(playlist?.isPublic == true ? "Playlist pubblica" : "Playlist")
+                    .font(Typography.system(14))
+                    .foregroundStyle(Theme.Color.textPrimary)
+            }
             Text(playlist?.name ?? placeholderName)
-                .font(Typography.display)
+                .font(Hero.titleFont(playlist?.name ?? placeholderName, mainWidth))
                 .foregroundStyle(Theme.Color.textPrimary)
                 .lineLimit(3)
                 .fixedSize(horizontal: false, vertical: true)
@@ -306,8 +308,7 @@ struct PlaylistView: View {
                 .font(Typography.subtitle)
                 .foregroundStyle(Theme.Color.textSecondary)
         }
-        .padding(.horizontal, Theme.Metric.screenPadding)
-        .padding(.bottom, 12)
+        .heroInfoPadding(bottom: 12)
     }
 
     private var ownerName: String { isDeezer ? "Deezer" : playlist?.owner ?? session.username }
@@ -435,6 +436,7 @@ struct PlaylistView: View {
                         onTap: { player.play(songs: tracks, startAt: index, context: context) },
                         onMenu: { songMenuTarget = song },
                         onSavedTapped: { savedInTarget = $0 },
+                        index: index,
                         listId: isOwn ? nil : playlistId
                     )
                     .padding(.horizontal, Theme.Metric.screenPadding)

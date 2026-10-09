@@ -45,8 +45,9 @@ struct LikedSongsView: View {
     /// Identificativo con cui i preferiti compaiono fra le raccolte scaricate.
     static let collectionId = "liked"
 
+    @Environment(\.desktopMainWidth) private var mainWidth
     private var tint: Color { Theme.Color.likedTint }
-    private var artworkSize: CGFloat { min(230, UIScreen.main.bounds.width * 0.56) }
+    private var artworkSize: CGFloat { Hero.artSize(230, 0.56, mainWidth) }
 
     enum LikedSort: String, CaseIterable, Identifiable {
         case recent = "Aggiunti di recente"
@@ -99,8 +100,7 @@ struct LikedSongsView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     Color.clear.frame(height: 52)
                     searchRow
-                    artworkHeader
-                    titleBlock
+                    HeroStack(top: 0) { artworkHeader } info: { titleBlock }
                     actionRow
                     genreChips
                     trackList
@@ -193,29 +193,26 @@ struct LikedSongsView: View {
     }
 
     private var artworkHeader: some View {
-        let shrink = min(1, max(0, scrollOffset / (artworkSize * 1.2)))
+        let shrink = Platform.isDesktop ? 0 : min(1, max(0, scrollOffset / (artworkSize * 1.2)))
         let size = artworkSize * (1 - shrink * 0.35)
 
         return LikedSongsTile(size: size)
             .shadow(color: .black.opacity(0.5), radius: 18, y: 10)
             .opacity(1 - shrink)
-            .frame(maxWidth: .infinity)
-            .frame(height: artworkSize)
-            .padding(.bottom, 18)
+            .heroArtFrame(artworkSize, bottom: 18)
     }
 
     private var titleBlock: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text("Brani che ti piacciono")
-                .font(Typography.display)
+                .font(Hero.titleFont(t("Brani che ti piacciono"), mainWidth))
                 .foregroundStyle(Theme.Color.textPrimary)
 
             Text(tCount(source.count, one: "1 brano", many: "%lld brani"))
                 .font(Typography.subtitle)
                 .foregroundStyle(Theme.Color.textSecondary)
         }
-        .padding(.horizontal, Theme.Metric.screenPadding)
-        .padding(.bottom, 14)
+        .heroInfoPadding(bottom: 14)
     }
 
     private var actionRow: some View {
@@ -296,7 +293,8 @@ struct LikedSongsView: View {
                         showsSaveButton: true,
                         onTap: { player.play(songs: songs, startAt: index, context: context) },
                         onMenu: { songMenuTarget = song },
-                        onSavedTapped: { savedInTarget = $0 }
+                        onSavedTapped: { savedInTarget = $0 },
+                        index: index
                     )
                     .padding(.horizontal, Theme.Metric.screenPadding)
                     .swipeToQueue(song)

@@ -137,7 +137,8 @@ struct GenreView: View {
                                 style: session.isRuscello ? .ranked(index + 1) : .artwork,
                                 isCurrent: player.currentSong?.id == song.id,
                                 onTap: { player.play(songs: songs, startAt: index, context: context) },
-                                onMenu: { songMenuTarget = song }
+                                onMenu: { songMenuTarget = song },
+                                index: index
                             )
                             .padding(.horizontal, Theme.Metric.screenPadding)
                             .swipeToQueue(song)
