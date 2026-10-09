@@ -42,7 +42,11 @@ struct RootView: View {
             downloads.client = client
             connectivity.client = client
             // Con il client pronto si può riprendere la sessione precedente.
-            if client != nil { player.restoreState() }
+            if client != nil {
+                player.restoreState()
+                // un download interrotto (app chiusa a metà) riprende da solo
+                downloads.resumeDownloads()
+            }
             Task { await session.refreshMe() }
         }
         // Connect: acceso per l'utente (impostazioni sul server), solo con Ruscello
@@ -52,12 +56,19 @@ struct RootView: View {
             Task { await HiddenStore.shared.load(session.ruscello) }
             Task { await NewsStore.shared.load(session.ruscello) }
         }
+        // di nuovo col Wi-Fi o con la rete: i download rimasti a metà riprendono
+        .onReceive(connectivity.$isExpensive.combineLatest(connectivity.$isOffline)) { _ in
+            DispatchQueue.main.async { downloads.resumeDownloads() }
+        }
         .onReceive(library.$likedSongIds) { _ in
             // dopo la pubblicazione: `isLiked` legge il valore nuovo
             DispatchQueue.main.async { player.refreshLikeCommand() }
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { ConnectService.shared.start() }
+            if phase == .active {
+                ConnectService.shared.start()
+                downloads.resumeDownloads()
+            }
             // Uscendo si registra subito il punto raggiunto: se il sistema
             // chiude l'app in seguito, il salvataggio è già a posto.
             if phase != .active { player.saveState(force: true) }
@@ -77,6 +88,10 @@ struct RootView: View {
             player.loudness = session.loudness
             player.aheadCellular = session.aheadCellular
             downloads.quality = session.downloadQuality
+            downloads.isOffline = { [weak connectivity] in connectivity?.isOffline ?? false }
+            downloads.mayDownload = { [weak connectivity, weak session] in
+                connectivity?.isExpensive != true || session?.downloadOverCellular == true
+            }
             // Un brano già scaricato viene letto da disco invece che dalla rete.
             player.localFileResolver = { [weak downloads] songId in
                 downloads?.localURL(for: songId)

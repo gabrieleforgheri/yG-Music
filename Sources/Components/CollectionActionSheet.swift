@@ -342,7 +342,7 @@ struct CollectionActionSheet: View {
         let state = downloads.state(forCollection: id)
         ActionRow(
             symbol: state == .completed ? "arrow.down.circle.fill" : "arrow.down.circle",
-            title: state == .completed ? "Rimuovi il download" : "Scarica",
+            title: state == .completed ? "Rimuovi il download" : state == .partial ? "Riprendi download" : state.isActive ? "Annulla download" : "Scarica",
             tint: state == .completed ? Theme.Color.accent : Theme.Color.textPrimary
         ) {
             downloads.toggle(record, songs: tracks)

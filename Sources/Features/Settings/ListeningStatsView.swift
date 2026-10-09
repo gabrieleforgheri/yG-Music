@@ -213,15 +213,25 @@ struct DownloadsView: View {
             ScrollView {
                 LazyVStack(spacing: 0) {
                     ForEach(downloads.collections) { collection in
-                        NavigationLink(value: route(for: collection)) {
-                            ResultRow(
-                                coverArt: collection.coverArt,
-                                title: collection.title,
-                                subtitle: "\(t(collection.kind.label)) • " + tCount(collection.songIds.count, one: "1 brano", many: "%lld brani"),
-                                placeholderSymbol: collection.kind == .album ? "music.note" : "music.note.list"
-                            )
+                        let state = downloads.state(forCollection: collection.id)
+                        HStack(spacing: 0) {
+                            NavigationLink(value: route(for: collection)) {
+                                ResultRow(
+                                    coverArt: collection.coverArt,
+                                    title: collection.title,
+                                    subtitle: "\(t(collection.kind.label)) • " + (state == .completed
+                                        ? tCount(collection.songIds.count, one: "1 brano", many: "%lld brani")
+                                        : t("%lld di %lld brani", Int((downloads.fraction(forCollection: collection.id) * Double(collection.songIds.count)).rounded()), collection.songIds.count)),
+                                    placeholderSymbol: collection.kind == .album ? "music.note" : "music.note.list"
+                                )
+                            }
+                            .buttonStyle(.plain)
+                            // in corso: l'anello, e un tocco annulla; a metà: un tocco riprende
+                            if state != .completed {
+                                DownloadButton(state: state) { downloads.toggle(collection, songs: []) }
+                                    .padding(.trailing, Theme.Metric.screenPadding)
+                            }
                         }
-                        .buttonStyle(.plain)
                         .contextMenu {
                             Button(role: .destructive) {
                                 downloads.remove(collectionId: collection.id)

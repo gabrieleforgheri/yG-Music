@@ -22,7 +22,7 @@ final class Connectivity: ObservableObject {
     private let monitor = NWPathMonitor()
     private var hasNetwork = true
     /// Dati mobili (o hotspot): rete che costa, per la qualità dello streaming.
-    private(set) var isExpensive = false
+    @Published private(set) var isExpensive = false
     private var pollTask: Task<Void, Never>?
 
     init() {
@@ -30,7 +30,7 @@ final class Connectivity: ObservableObject {
             Task { @MainActor in
                 guard let self else { return }
                 let available = path.status == .satisfied
-                self.isExpensive = path.isExpensive
+                if self.isExpensive != path.isExpensive { self.isExpensive = path.isExpensive }
                 let changed = available != self.hasNetwork
                 self.hasNetwork = available
                 if !available {

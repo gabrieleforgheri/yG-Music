@@ -151,7 +151,7 @@ struct SettingsView: View {
                         }
                         toggle("Scarica solo via Wi-Fi", isOn: Binding(
                             get: { !session.downloadOverCellular },
-                            set: { session.downloadOverCellular = !$0 }
+                            set: { session.downloadOverCellular = !$0; downloads.resumeDownloads() }
                         ))
                     }
 

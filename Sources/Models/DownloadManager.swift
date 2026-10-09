@@ -6,6 +6,9 @@ enum DownloadState: Equatable {
     case none
     /// Frazione completata, da 0 a 1.
     case inProgress(Double)
+    /// Chiesta ma non finita, e non in corso: app chiusa a metà, brani non riusciti,
+    /// dati mobili senza permesso.
+    case partial
     case completed
 
     var isActive: Bool { if case .inProgress = self { return true }; return false }
@@ -52,6 +55,20 @@ final class DownloadManager: ObservableObject {
 
     var client: SubsonicClient?
     var quality: AudioQuality = .high
+    /// Falso coi dati mobili se i download sono solo via Wi-Fi (Impostazioni).
+    var mayDownload: () -> Bool = { true }
+    /// Vero quando il server non risponde (`Connectivity`): niente riprese a vuoto.
+    var isOffline: () -> Bool = { false }
+    /// Brani chiesti e non ancora sul telefono, per riprendere.
+    private var wanted: [String: Song] = [:]
+    /// "I download ripartono con il Wi-Fi" si dice una volta sola.
+    private var waitingToast = false
+
+    /// Da 0 a 1: quanto di una raccolta è già sul telefono.
+    func fraction(forCollection id: String) -> Double {
+        guard let ids = collections.first(where: { $0.id == id })?.songIds, !ids.isEmpty else { return 0 }
+        return Double(ids.filter { songs[$0] != nil }.count) / Double(ids.count)
+    }
 
     private let root: URL
     private let audioDirectory: URL
@@ -117,12 +134,13 @@ final class DownloadManager: ObservableObject {
 
     // MARK: Comandi
 
+    /// Il tasto: scarica, toglie mentre scarica o a download finito, riprende se è a metà.
     func toggle(_ collection: DownloadedCollection, songs tracks: [Song]) {
         switch state(forCollection: collection.id) {
-        case .completed:
+        case .completed, .inProgress:
             remove(collectionId: collection.id)
-        case .inProgress:
-            cancel(collectionId: collection.id)
+        case .partial:
+            sync(collection.id, songs: tracks.isEmpty ? wantedSongs(collection.id) : tracks)
         case .none:
             download(collection, songs: tracks)
         }
@@ -130,76 +148,115 @@ final class DownloadManager: ObservableObject {
 
     func download(_ collection: DownloadedCollection, songs tracks: [Song]) {
         guard !tracks.isEmpty, tasks[collection.id] == nil else { return }
-        collectionStates[collection.id] = .inProgress(0)
+        upsert(collection)
+        sync(collection.id, songs: tracks)
+    }
 
-        var record = collection
-        record.songIds = tracks.map(\.id)
-        upsert(record)
+    /// I brani chiesti per una raccolta, anche quelli non ancora sul telefono.
+    private func wantedSongs(_ id: String) -> [Song] {
+        collections.first { $0.id == id }?.songIds.compactMap { songs[$0] ?? wanted[$0] } ?? []
+    }
 
-        tasks[collection.id] = Task {
-            var completed = 0
-            for track in tracks {
-                if Task.isCancelled { break }
+    /// Porta una raccolta scaricata ad avere questi brani: scarica i nuovi, toglie quelli
+    /// usciti. Playlist e "Brani che ti piacciono" si risincronizzano così, e così riprende
+    /// un download rimasto a metà.
+    private func sync(_ id: String, songs tracks: [Song]) {
+        guard !tracks.isEmpty, tasks[id] == nil, let position = collections.firstIndex(where: { $0.id == id }) else { return }
+        collections[position].songIds = tracks.map(\.id)
+        for track in tracks where songs[track.id] == nil { wanted[track.id] = track }
+        let record = collections[position]
+        let missing = tracks.filter { songs[$0.id] == nil }
+        cleanup()
+        guard !missing.isEmpty else {
+            collectionStates[id] = .completed
+            return saveIndex()
+        }
+        // coi dati mobili senza permesso: resta a metà, `resumeDownloads` riparte col Wi-Fi
+        guard mayDownload() else {
+            collectionStates[id] = .partial
+            saveIndex()
+            if !waitingToast { toast(t("I download ripartono con il Wi-Fi")) }
+            waitingToast = true
+            return
+        }
+        if missing.count == tracks.count { toast(t("Download di %@ iniziato", record.title)) }
+        collectionStates[id] = .inProgress(Double(tracks.count - missing.count) / Double(tracks.count))
+        saveIndex()
+
+        tasks[id] = Task {
+            var done = tracks.count - missing.count
+            for track in missing {
+                if Task.isCancelled { return }
+                guard mayDownload() else { break }
                 await downloadSong(track)
-                completed += 1
-                collectionStates[collection.id] = .inProgress(Double(completed) / Double(tracks.count))
+                if Task.isCancelled { return }
+                done += 1
+                collectionStates[id] = .inProgress(Double(done) / Double(tracks.count))
                 // L'indice viene salvato a ogni brano: se l'app viene chiusa a metà
-                // scaricamento, quello che è già su disco resta utilizzabile.
+                // scaricamento, quello che è già su disco resta e alla riapertura si riprende.
                 saveIndex()
             }
             // La copertina della raccolta viene salvata a parte: senza rete
             // serve anche quando i brani hanno copertine proprie.
             await downloadArtwork(record.coverArt)
+            if Task.isCancelled { return }
 
-            tasks[collection.id] = nil
-            if Task.isCancelled {
-                collectionStates[collection.id] = .none
-                removeRecord(collection.id)
+            tasks[id] = nil
+            let failed = tracks.filter { songs[$0.id] == nil }.count
+            collectionStates[id] = failed == 0 ? .completed : .partial
+            if failed == 0 {
+                Haptics.success()
+                toast(t("%@ scaricato", record.title))
+            } else if !mayDownload() {
+                toast(t("I download ripartono con il Wi-Fi"))
+                waitingToast = true
             } else {
-                let complete = tracks.allSatisfy { songs[$0.id] != nil }
-                collectionStates[collection.id] = complete ? .completed : .none
-                if complete {
-                    Haptics.success()
-                } else {
-                    removeRecord(collection.id)
-                    Haptics.warning()
-                }
+                Haptics.warning()
+                toast(t("%lld brani non sono stati scaricati: tocca di nuovo il tasto per riprovare", failed))
             }
             saveIndex()
             recomputeUsedBytes()
         }
     }
 
-    func cancel(collectionId: String) {
-        tasks[collectionId]?.cancel()
-        tasks[collectionId] = nil
-        collectionStates[collectionId] = .none
+    /// Di nuovo col Wi-Fi (o permesso coi dati mobili), o app riaperta: i download rimasti
+    /// a metà vanno avanti.
+    func resumeDownloads() {
+        guard client != nil, !isOffline(), mayDownload() else { return }
+        waitingToast = false
+        for collection in collections where state(forCollection: collection.id) == .partial {
+            sync(collection.id, songs: wantedSongs(collection.id))
+        }
+    }
+
+    /// La raccolta com'è adesso sul server: se è scaricata, la si riallinea.
+    func resync(collectionId id: String, songs tracks: [Song]) {
+        guard let record = collections.first(where: { $0.id == id }) else { return }
+        if record.songIds != tracks.map(\.id) || state(forCollection: id) == .partial { sync(id, songs: tracks) }
     }
 
     func remove(collectionId: String) {
-        cancel(collectionId: collectionId)
-        guard let collection = collections.first(where: { $0.id == collectionId }) else { return }
+        tasks[collectionId]?.cancel()
+        tasks[collectionId] = nil
+        removeRecord(collectionId)
+        collectionStates[collectionId] = nil
+        cleanup()
+        saveIndex()
+        recomputeUsedBytes()
+    }
 
-        // Un brano presente anche in un'altra raccolta scaricata non va cancellato.
-        let others = collections.filter { $0.id != collectionId }
-        let stillNeeded = Set(others.flatMap(\.songIds))
-
-        for songId in collection.songIds where !stillNeeded.contains(songId) {
-            if let url = localURL(for: songId) {
-                try? FileManager.default.removeItem(at: url)
-            }
-            if let cover = songs[songId]?.coverArt,
-               let url = localArtworkURL(for: cover),
-               !stillNeededCovers(excluding: collectionId).contains(cover) {
+    /// Toglie dal telefono i file che nessuna raccolta usa più.
+    private func cleanup() {
+        let used = Set(collections.flatMap(\.songIds))
+        let covers = stillNeededCovers()
+        for (songId, song) in songs where !used.contains(songId) {
+            if let url = localURL(for: songId) { try? FileManager.default.removeItem(at: url) }
+            if let cover = song.coverArt, !covers.contains(cover), let url = localArtworkURL(for: cover) {
                 try? FileManager.default.removeItem(at: url)
             }
             songs[songId] = nil
         }
-
-        removeRecord(collectionId)
-        collectionStates[collectionId] = .none
-        saveIndex()
-        recomputeUsedBytes()
+        wanted = wanted.filter { used.contains($0.key) && songs[$0.key] == nil }
     }
 
     func removeAll() {
@@ -212,14 +269,8 @@ final class DownloadManager: ObservableObject {
         songs.removeAll()
         collections.removeAll()
         collectionStates.removeAll()
+        wanted.removeAll()
         usedBytes = 0
-    }
-
-    /// Riallinea lo stato di una raccolta con quello che c'è davvero su disco.
-    func restoreState(forCollection id: String, songs tracks: [Song]) {
-        guard !tracks.isEmpty, tasks[id] == nil else { return }
-        let complete = tracks.allSatisfy { songs[$0.id] != nil }
-        collectionStates[id] = complete ? .completed : .none
     }
 
     // MARK: Scaricamento
@@ -238,6 +289,8 @@ final class DownloadManager: ObservableObject {
             }
 
             // L'estensione conta: senza, il lettore non riconosce il formato del file.
+            // tolta nel frattempo: il file non deve restare senza raccolta
+            guard !Task.isCancelled else { return try FileManager.default.removeItem(at: temporary) }
             let ext = Self.fileExtension(for: song, quality: quality, response: http)
             let destination = audioDirectory.appendingPathComponent("\(song.id).\(ext)")
             try? FileManager.default.removeItem(at: destination)
@@ -295,6 +348,7 @@ final class DownloadManager: ObservableObject {
     private struct Index: Codable {
         var songs: [String: Song]
         var collections: [DownloadedCollection]
+        var wanted: [String: Song]? = nil
     }
 
     private func loadIndex() {
@@ -304,18 +358,17 @@ final class DownloadManager: ObservableObject {
 
         // Si tengono solo i brani il cui file esiste davvero.
         songs = index.songs.filter { localURL(for: $0.key) != nil }
-        collections = index.collections.compactMap { collection in
-            var updated = collection
-            updated.songIds = collection.songIds.filter { songs[$0] != nil }
-            return updated.songIds.isEmpty ? nil : updated
-        }
+        wanted = (index.wanted ?? [:]).filter { songs[$0.key] == nil }
+        // una raccolta rimasta a metà resta, con tutti i suoi brani: si riprende
+        collections = index.collections
         for collection in collections {
-            collectionStates[collection.id] = .completed
+            let complete = collection.songIds.allSatisfy { songs[$0] != nil }
+            collectionStates[collection.id] = complete ? .completed : .partial
         }
     }
 
     private func saveIndex() {
-        let index = Index(songs: songs, collections: collections)
+        let index = Index(songs: songs, collections: collections, wanted: wanted)
         guard let data = try? JSONEncoder().encode(index) else { return }
         try? data.write(to: indexURL, options: .atomic)
     }
@@ -332,10 +385,9 @@ final class DownloadManager: ObservableObject {
         collections.removeAll { $0.id == id }
     }
 
-    private func stillNeededCovers(excluding collectionId: String) -> Set<String> {
-        let others = collections.filter { $0.id != collectionId }
-        var covers = Set(others.compactMap(\.coverArt))
-        for songId in others.flatMap(\.songIds) {
+    private func stillNeededCovers() -> Set<String> {
+        var covers = Set(collections.compactMap(\.coverArt))
+        for songId in collections.flatMap(\.songIds) {
             if let cover = songs[songId]?.coverArt { covers.insert(cover) }
         }
         return covers
@@ -381,8 +433,8 @@ struct DownloadButton: View {
         } label: {
             ZStack {
                 switch state {
-                case .none:
-                    Image(systemName: "arrow.down.circle")
+                case .none, .partial:
+                    Image(systemName: state == .partial ? "arrow.down.circle.dotted" : "arrow.down.circle")
                         .font(Typography.system(size))
                         .foregroundStyle(Theme.Color.textSecondary)
                 case .inProgress(let fraction):
@@ -414,6 +466,7 @@ struct DownloadButton: View {
     private var accessibilityLabel: String {
         switch state {
         case .none: return "Scarica"
+        case .partial: return "Riprendi download"
         case .inProgress: return "Scaricamento in corso, tocca per annullare"
         case .completed: return "Scaricato, tocca per rimuovere"
         }

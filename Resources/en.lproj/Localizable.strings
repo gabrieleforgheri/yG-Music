@@ -487,3 +487,10 @@
 "Con il Wi-Fi" = "On Wi-Fi";
 "Con i dati mobili" = "On mobile data";
 "Brevi video in loop al posto della copertina, quando il brano ne ha uno. Consumano qualche MB a brano." = "Short looping videos in place of the cover art, when the song has one. They use a few MB per song.";
+"Riprendi download" = "Resume download";
+"Annulla download" = "Cancel download";
+"I download ripartono con il Wi-Fi" = "Downloads will continue on Wi-Fi";
+"Download di %@ iniziato" = "Downloading %@";
+"%@ scaricato" = "%@ downloaded";
+"%lld brani non sono stati scaricati: tocca di nuovo il tasto per riprovare" = "%lld songs couldn't be downloaded: tap the button again to retry";
+"%lld di %lld brani" = "%lld of %lld songs";

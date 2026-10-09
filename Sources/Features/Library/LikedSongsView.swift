@@ -125,7 +125,10 @@ struct LikedSongsView: View {
         .toolbar(.hidden, for: .navigationBar)
         .task {
             await library.refresh()
-            downloads.restoreState(forCollection: Self.collectionId, songs: source)
+            // solo con l'elenco del server: quello del telefono può essere a metà
+            if !connectivity.isOffline, !library.likedSongs.isEmpty {
+                downloads.resync(collectionId: Self.collectionId, songs: library.likedSongs)
+            }
         }
         .slideUpSheet(item: $songMenuTarget, heightRatio: 0.62) { SongActionSheet(song: $0) }
         .task(id: isSmartOn) { picks = isSmartOn ? await player.smartPicks(for: Self.collectionId) : [] }

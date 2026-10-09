@@ -333,7 +333,7 @@ struct AlbumView: View {
         do {
             let loaded = try await client.album(id: albumId)
             album = loaded
-            downloads.restoreState(forCollection: albumId, songs: loaded.tracks)
+            downloads.resync(collectionId: albumId, songs: loaded.tracks)
 
             // Tinta dell'intestazione e dati dell'artista viaggiano in parallelo:
             // in sequenza l'avatar comparirebbe con secondi di ritardo.

@@ -589,8 +589,10 @@ struct PlaylistView: View {
             return
         }
         guard let client = session.client else { return }
-        playlist = (try? await client.playlist(id: playlistId)) ?? localPlaylist()
-        downloads.restoreState(forCollection: playlistId, songs: allTracks)
+        let fresh = try? await client.playlist(id: playlistId)
+        playlist = fresh ?? localPlaylist()
+        // solo con l'elenco del server: quello del telefono può essere a metà
+        if fresh != nil { downloads.resync(collectionId: playlistId, songs: allTracks) }
         if session.isRuscello, isOwn, !allTracks.isEmpty, recommended.isEmpty, !isLoadingRecommended {
             Task { await loadRecommended(page: 0) }
         }
