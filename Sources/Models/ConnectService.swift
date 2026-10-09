@@ -176,7 +176,7 @@ final class ConnectService: ObservableObject {
     private func observe(_ player: PlayerEngine) {
         guard observers.isEmpty else { return }
         // coda, sorgente o ripetizione cambiate: la sessione nuova, insieme allo stato
-        Publishers.CombineLatest3(player.$queue, player.$context, player.$repeatMode)
+        Publishers.CombineLatest3(player.$q.map(\.list).removeDuplicates(), player.$context, player.$repeatMode)
             .debounce(for: .milliseconds(300), scheduler: RunLoop.main)
             .sink { [weak self] _, _, _ in
                 guard let self else { return }
@@ -185,7 +185,7 @@ final class ConnectService: ObservableObject {
             }
             .store(in: &observers)
         // play, pausa, brano, salto
-        Publishers.CombineLatest4(player.$isPlaying, player.$currentIndex, player.$seeks, player.$starts)
+        Publishers.CombineLatest4(player.$isPlaying, player.$q.map(\.index).removeDuplicates(), player.$seeks, player.$starts)
             .debounce(for: .milliseconds(150), scheduler: RunLoop.main)
             .sink { [weak self] _, _, _, _ in self?.report() }
             .store(in: &observers)
@@ -232,41 +232,23 @@ private struct ConnectReport: Encodable {
 /// La coda nel formato della webapp (`lib/queue.ts`), così un browser può
 /// prendere la musica di questo telefono e viceversa.
 struct ConnectSession: Codable {
-    struct Entry: Codable {
-        let key: Int
-        let song: Song
-        var manual: Bool?
-    }
-    struct Queue: Codable {
-        let list: [Entry]
-        let index: Int
-        let source: [Entry]
-        let shuffle: Bool
-    }
     struct Context: Codable {
         let kind: String
         let title: String
         let id: String?
     }
 
-    let q: Queue
+    let q: PlayQueue
     let context: Context
     let `repeat`: String
 
     @MainActor
     init(player: PlayerEngine) {
-        self.init(queue: player.queue, index: player.currentIndex, source: player.sourceOrder,
-                  manual: player.manualQueue, shuffle: player.shuffleEnabled,
-                  context: player.context, repeatMode: player.repeatMode)
+        self.init(q: player.q, context: player.context, repeatMode: player.repeatMode)
     }
 
-    init(queue: [Song], index: Int, source: [Song], manual: [Song], shuffle: Bool,
-         context: PlaybackContext, repeatMode: RepeatMode) {
-        let manualIds = Set(manual.map(\.id))
-        let list = queue.enumerated().map { i, song in
-            Entry(key: i + 1, song: song, manual: i > index && manualIds.contains(song.id) ? true : nil)
-        }
-        q = Queue(list: list, index: index, source: source.enumerated().map { Entry(key: 100_000 + $0.offset, song: $0.element) }, shuffle: shuffle)
+    init(q: PlayQueue, context: PlaybackContext, repeatMode: RepeatMode) {
+        self.q = q
         self.context = Self.context(context)
         switch repeatMode {
         case .off: self.repeat = "off"

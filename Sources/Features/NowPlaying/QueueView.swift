@@ -24,13 +24,10 @@ struct QueueView: View {
     /// Cornice (nello spazio della tendina) della riga presa per riordinare.
     @State private var draggedFrame: CGRect?
 
-    private var upcoming: [Song] {
-        guard player.queue.indices.contains(player.currentIndex + 1) else { return [] }
-        return Array(player.queue[(player.currentIndex + 1)...])
-    }
+    private var upcoming: [PlayQueue.Entry] { player.q.upcoming }
 
-    private var manualUpcoming: [Song] { Array(upcoming.prefix(player.manualCount)) }
-    private var sourceUpcoming: [Song] { Array(upcoming.dropFirst(player.manualCount)) }
+    private var manualUpcoming: [PlayQueue.Entry] { Array(upcoming.prefix(player.manualCount)) }
+    private var sourceUpcoming: [PlayQueue.Entry] { Array(upcoming.dropFirst(player.manualCount)) }
 
     /// Indice nella coda vera a partire dalla posizione nella lista "in arrivo".
     private func queueIndex(forUpcoming offset: Int) -> Int {
@@ -68,15 +65,15 @@ struct QueueView: View {
 
                     if !manualUpcoming.isEmpty {
                         sectionLabel(t("In arrivo"))
-                        ForEach(Array(manualUpcoming.enumerated()), id: \.element.id) { offset, song in
-                            queueRow(song, upcomingOffset: offset)
+                        ForEach(Array(manualUpcoming.enumerated()), id: \.element.key) { offset, entry in
+                            queueRow(entry, upcomingOffset: offset)
                         }
                     }
 
                     if !sourceUpcoming.isEmpty {
                         sectionLabel(sourceLabel)
-                        ForEach(Array(sourceUpcoming.enumerated()), id: \.element.id) { sourceOffset, song in
-                            queueRow(song, upcomingOffset: sourceOffset + player.manualCount)
+                        ForEach(Array(sourceUpcoming.enumerated()), id: \.element.key) { sourceOffset, entry in
+                            queueRow(entry, upcomingOffset: sourceOffset + player.manualCount)
                         }
                     }
 
@@ -226,11 +223,11 @@ struct QueueView: View {
 
     /// Riga di un brano in arrivo: maniglia per riordinare, meno in modifica,
     /// scorrimento laterale per rimuovere o anticipare.
-    private func queueRow(_ song: Song, upcomingOffset: Int) -> some View {
+    private func queueRow(_ entry: PlayQueue.Entry, upcomingOffset: Int) -> some View {
         let index = queueIndex(forUpcoming: upcomingOffset)
         let isDragged = dragging?.index == index
 
-        return rowContent(song, index: index)
+        return rowContent(entry.song, index: index, key: entry.key)
             .frame(height: rowHeight)
             .contentShape(Rectangle())
             .onTapGesture { player.jump(to: index) }
@@ -238,13 +235,13 @@ struct QueueView: View {
                 onRemove: {
                     Haptics.impact()
                     withAnimation(Theme.Motion.control) {
-                        player.removeFromQueue(at: IndexSet(integer: index))
+                        player.remove(key: entry.key)
                     }
                 },
                 onPlayNext: {
                     Haptics.check()
                     withAnimation(Theme.Motion.control) {
-                        player.moveInQueue(from: IndexSet(integer: index), to: player.currentIndex + 1)
+                        player.moveUpcoming(from: upcomingOffset, to: 0)
                     }
                 }
             )
@@ -259,13 +256,13 @@ struct QueueView: View {
 
     /// Contenuto della riga; con `index` monta anche la maniglia di riordino,
     /// senza è la copia galleggiante che segue il dito.
-    private func rowContent(_ song: Song, index: Int? = nil) -> some View {
+    private func rowContent(_ song: Song, index: Int? = nil, key: Int? = nil) -> some View {
         HStack(spacing: 12) {
-            if isEditing, let index {
+            if isEditing, let key {
                 Button {
                     Haptics.impact()
                     withAnimation(Theme.Motion.control) {
-                        player.removeFromQueue(at: IndexSet(integer: index))
+                        player.remove(key: key)
                     }
                 } label: {
                     Image(systemName: "minus.circle.fill")
@@ -331,12 +328,7 @@ struct QueueView: View {
                 guard target != index else { return }
                 Haptics.snap()
                 withAnimation(Theme.Motion.control) {
-                    // moveInQueue usa la semantica di `move(fromOffsets:toOffset:)`:
-                    // spostando in giù la destinazione è dopo la riga di arrivo.
-                    player.moveInQueue(
-                        from: IndexSet(integer: index),
-                        to: target > index ? target + 1 : target
-                    )
+                    player.moveUpcoming(from: index - lower, to: target - lower)
                 }
             }
     }

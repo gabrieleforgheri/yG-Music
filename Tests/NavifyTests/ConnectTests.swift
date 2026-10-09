@@ -10,8 +10,8 @@ final class ConnectTests: XCTestCase {
         let songs = try (1...3).map { i in
             try JSONDecoder().decode(Song.self, from: Data(#"{"id":"tr-\#(i)","title":"T\#(i)"}"#.utf8))
         }
-        let session = ConnectSession(queue: songs, index: 1, source: songs, manual: [songs[2]], shuffle: false,
-                                     context: PlaybackContext(kind: .album, title: "A", id: "al-1"), repeatMode: .off)
+        let queue = PlayQueue.start(Array(songs.prefix(2)), at: 1, shuffle: false).enqueuing([songs[2]], .last)
+        let session = ConnectSession(q: queue, context: PlaybackContext(kind: .album, title: "A", id: "al-1"), repeatMode: .off)
         let json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(session)) as! [String: Any]
         let q = json["q"] as! [String: Any]
         let list = q["list"] as! [[String: Any]]

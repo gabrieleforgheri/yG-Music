@@ -59,24 +59,19 @@ final class PlayerEngine: ObservableObject {
 
     // MARK: Stato pubblicato
 
-    @Published private(set) var queue: [Song] = []
-    @Published private(set) var currentIndex: Int = 0
+    /// La coda con le regole della webapp (`PlayQueue`).
+    @Published private(set) var q = PlayQueue()
+    var queue: [Song] { q.list.map(\.song) }
+    var currentIndex: Int { q.index }
     @Published private(set) var isPlaying: Bool = false
     /// Vero mentre il brano sta caricando e non è ancora partito.
     @Published private(set) var isBuffering: Bool = false
     @Published private(set) var context: PlaybackContext = .none
 
-    @Published var shuffleEnabled: Bool = false { didSet { rebuildOrderForShuffle(wasEnabled: oldValue) } }
-
-    /// Imposta la modalità casuale senza toccare l'ordine della coda.
-    private var storedShuffle: Bool {
-        get { shuffleEnabled }
-        set {
-            guard newValue != shuffleEnabled else { return }
-            isRestoring = true
-            shuffleEnabled = newValue
-            isRestoring = false
-        }
+    /// Accenderlo o spegnerlo riordina la coda senza fermare il brano in corso.
+    var shuffleEnabled: Bool {
+        get { q.shuffle }
+        set { q = q.settingShuffle(newValue) }
     }
     @Published var repeatMode: RepeatMode = .off
 
@@ -93,9 +88,7 @@ final class PlayerEngine: ObservableObject {
     /// Vero mentre un salto è in corso: il tempo osservato va ignorato.
     private var isSeeking = false
 
-    var currentSong: Song? {
-        queue.indices.contains(currentIndex) ? queue[currentIndex] : nil
-    }
+    var currentSong: Song? { q.current?.song }
 
     /// Vero quando c'è qualcosa da mostrare nella mini player.
     var hasActiveTrack: Bool { currentSong != nil }
@@ -110,7 +103,7 @@ final class PlayerEngine: ObservableObject {
     }
 
     var canSkipForward: Bool {
-        repeatMode != .off || currentIndex < queue.count - 1
+        repeatMode != .off || currentIndex < q.list.count - 1
     }
 
     // MARK: Dipendenze
@@ -127,18 +120,10 @@ final class PlayerEngine: ObservableObject {
     private var timeObserver: Any?
     private var endObserver: NSObjectProtocol?
     private var statusObservation: NSKeyValueObservation?
-    /// Ordine originale della coda, conservato per poter disattivare lo shuffle.
-    private var unshuffledQueue: [Song] = []
-    /// Brani messi in coda a mano dall'utente, in ordine di aggiunta.
-    /// Nell'originale vengono sempre prima del resto della sorgente, anche
-    /// quando la riproduzione casuale rimescola tutto il resto.
-    @Published private(set) var manualQueue: [Song] = []
     /// Cresce a ogni salto nel brano: Connect lo dice agli altri dispositivi.
     @Published private(set) var seeks = 0
     /// Cresce ogni volta che l'audio parte qui: per Connect la musica è di questo dispositivo.
     @Published private(set) var starts = 0
-    /// La sorgente nell'ordine originale, per la sessione di Connect.
-    var sourceOrder: [Song] { unshuffledQueue }
     var volume: Float {
         get { player.volume }
         set { player.volume = max(0, min(1, newValue)) }
@@ -165,25 +150,8 @@ final class PlayerEngine: ObservableObject {
     /// Sostituisce la coda e parte dal brano indicato.
     func play(songs: [Song], startAt index: Int = 0, context: PlaybackContext) {
         guard !songs.isEmpty else { return }
-        let safeIndex = min(max(index, 0), songs.count - 1)
-
-        // Avviare una nuova sorgente svuota quel che era in attesa.
-        manualQueue = []
-        unshuffledQueue = songs
         self.context = context
-
-        if shuffleEnabled {
-            // Il brano scelto resta primo, il resto viene mescolato dietro.
-            let chosen = songs[safeIndex]
-            var rest = songs
-            rest.remove(at: safeIndex)
-            queue = [chosen] + rest.shuffled()
-            currentIndex = 0
-        } else {
-            queue = songs
-            currentIndex = safeIndex
-        }
-
+        q = .start(songs, at: index, shuffle: q.shuffle)
         loadCurrent(autoplay: true)
     }
 
@@ -196,12 +164,8 @@ final class PlayerEngine: ObservableObject {
     /// Avvia una coda mescolata (pulsante shuffle grande delle intestazioni).
     func playShuffled(songs: [Song], context: PlaybackContext) {
         guard !songs.isEmpty else { return }
-        manualQueue = []
-        shuffleEnabled = true
-        unshuffledQueue = songs
         self.context = context
-        queue = songs.shuffled()
-        currentIndex = 0
+        q = .startShuffled(songs)
         loadCurrent(autoplay: true)
     }
 
@@ -227,13 +191,9 @@ final class PlayerEngine: ObservableObject {
         saveState()
     }
 
+    /// Il pulsante avanti ignora il repeat-one e passa comunque al brano dopo.
     func next() {
-        if repeatMode == .one {
-            // Il pulsante avanti ignora il repeat-one e passa comunque al brano dopo.
-            advance(by: 1, wrap: true, autoplay: true)
-        } else {
-            advance(by: 1, wrap: repeatMode == .all, autoplay: true)
-        }
+        advance(by: 1, repeat: repeatMode == .one ? .all : repeatMode)
     }
 
     /// Torna indietro solo se sono passati meno di 3 secondi, altrimenti riparte da capo.
@@ -242,7 +202,7 @@ final class PlayerEngine: ObservableObject {
             seek(to: 0)
             return
         }
-        advance(by: -1, wrap: repeatMode == .all, autoplay: true)
+        advance(by: -1, repeat: repeatMode)
     }
 
     func seek(to seconds: Double) {
@@ -305,107 +265,61 @@ final class PlayerEngine: ObservableObject {
 
     // MARK: - Modifica della coda
 
-    /// Inserisce subito dopo il brano corrente ("Aggiungi alla coda" mette in fondo,
-    /// "Riproduci dopo" subito dopo).
     /// "Riproduci dopo": in testa alla coda manuale.
-    func playNext(_ songs: [Song]) {
-        guard !songs.isEmpty else { return }
-        manualQueue.insert(contentsOf: songs, at: 0)
-        rebuildQueueAroundCurrent()
-    }
+    func playNext(_ songs: [Song]) { enqueue(songs, .next) }
 
     /// "Aggiungi alla coda": in fondo alla coda manuale, ma sempre prima
     /// dei brani della sorgente.
-    func addToQueue(_ songs: [Song]) {
+    func addToQueue(_ songs: [Song]) { enqueue(songs, .last) }
+
+    private func enqueue(_ songs: [Song], _ position: PlayQueue.Where) {
         guard !songs.isEmpty else { return }
-        manualQueue.append(contentsOf: songs)
-        rebuildQueueAroundCurrent()
+        let wasEmpty = q.list.isEmpty
+        q = q.enqueuing(songs, position)
+        // Nessuna sorgente: la coda manuale è tutto ciò che c'è.
+        if wasEmpty { loadCurrent(autoplay: true) }
     }
 
     /// Quanti brani, subito dopo quello in corso, vengono dalla coda manuale.
-    var manualCount: Int { manualQueue.count }
+    var manualCount: Int { q.upcoming.filter(\.isManual).count }
 
-    /// Ricompone la coda: brano in corso, poi i brani manuali, poi il resto
-    /// della sorgente nell'ordine attuale (mescolato o no).
-    private func rebuildQueueAroundCurrent() {
-        guard queue.indices.contains(currentIndex) else {
-            // Nessuna sorgente: la coda manuale è tutto ciò che c'è.
-            queue = manualQueue
-            unshuffledQueue = manualQueue
-            currentIndex = 0
-            if !manualQueue.isEmpty, player.currentItem == nil { loadCurrent(autoplay: true) }
-            return
-        }
-
-        let current = queue[currentIndex]
-        // I brani della sorgente ancora da suonare, escludendo quelli manuali già inseriti.
-        let manualIds = Set(manualQueue.map(\.id))
-        let upcomingSource = queue[(currentIndex + 1)...].filter { !manualIds.contains($0.id) }
-        let played = Array(queue[..<currentIndex])
-
-        queue = played + [current] + manualQueue + Array(upcomingSource)
-        // La coda manuale non partecipa al rimescolamento: si toglie dalla copia
-        // non mescolata e si rimette davanti quando serve.
-        unshuffledQueue = unshuffledQueue.filter { !manualIds.contains($0.id) }
+    func remove(key: Int) {
+        q = q.removing(key)
     }
 
-    func removeFromQueue(at offsets: IndexSet) {
-        // Non si rimuove il brano in riproduzione: la coda mostrata parte da quello successivo.
-        let removable = offsets.filter { $0 != currentIndex }
-        for index in removable.sorted(by: >) where queue.indices.contains(index) {
-            let removed = queue.remove(at: index)
-            manualQueue.removeAll { $0.id == removed.id }
-            if index < currentIndex { currentIndex -= 1 }
-        }
-        unshuffledQueue = queue.filter { song in !manualQueue.contains { $0.id == song.id } }
-    }
-
-    func moveInQueue(from source: IndexSet, to destination: Int) {
-        queue.move(fromOffsets: source, toOffset: destination)
-        unshuffledQueue = queue
+    /// Sposta una voce in arrivo: `from` e `to` contano da quella dopo il brano in corso,
+    /// e `to` è la posizione dopo averla tolta.
+    func moveUpcoming(from: Int, to: Int) {
+        q = q.moving(from: from, to: to)
     }
 
     /// Salta direttamente a un brano della coda (tap su una riga della schermata Coda).
     func jump(to index: Int) {
-        guard queue.indices.contains(index) else { return }
-        currentIndex = index
+        guard q.list.indices.contains(index) else { return }
+        q.index = index
         loadCurrent(autoplay: true)
     }
 
     func clearQueueAfterCurrent() {
-        guard queue.indices.contains(currentIndex) else { return }
-        queue = Array(queue[0...currentIndex])
-        unshuffledQueue = queue
+        q = q.clearingUpcoming()
     }
 
     // MARK: - Interno: caricamento
 
-    private func advance(by delta: Int, wrap: Bool, autoplay: Bool) {
-        guard !queue.isEmpty else { return }
-        let target = currentIndex + delta
-
-        if target < 0 {
-            currentIndex = wrap ? queue.count - 1 : 0
-        } else if target >= queue.count {
-            guard wrap else {
-                // Fine della coda: si ferma sull'ultimo brano.
-                pause()
-                seek(to: 0)
-                return
-            }
-            currentIndex = 0
-        } else {
-            currentIndex = target
+    private func advance(by delta: Int, repeat mode: RepeatMode) {
+        guard !q.list.isEmpty else { return }
+        guard let target = q.step(delta, repeat: mode) else {
+            // Fine della coda: si ferma sull'ultimo brano.
+            pause()
+            seek(to: 0)
+            return
         }
-        loadCurrent(autoplay: autoplay)
+        q.index = target
+        loadCurrent(autoplay: true)
     }
 
     private func loadCurrent(autoplay: Bool, startAt seconds: Double = 0) {
         guard let song = currentSong else { return }
-        // Un brano accodato a mano che parte non è più "in attesa".
-        if let index = manualQueue.firstIndex(where: { $0.id == song.id }) {
-            manualQueue.remove(at: index)
-        }
         // Se il brano è stato scaricato si legge da disco, altrimenti si trasmette dal server.
         guard let url = localFileResolver?(song.id)
             ?? client?.streamURL(for: song.id, quality: quality)
@@ -462,30 +376,6 @@ final class PlayerEngine: ObservableObject {
         saveState()
     }
 
-    private func rebuildOrderForShuffle(wasEnabled: Bool) {
-        // Durante il ripristino l'ordine salvato va tenuto com'è.
-        guard !isRestoring, shuffleEnabled != wasEnabled, !queue.isEmpty else { return }
-        let playing = currentSong
-
-        let manualIds = Set(manualQueue.map(\.id))
-        if shuffleEnabled {
-            var rest = queue.filter { !manualIds.contains($0.id) }
-            if let playing, let index = rest.firstIndex(of: playing) { rest.remove(at: index) }
-            // Il brano in corso, poi i manuali nell'ordine scelto, poi il resto mescolato.
-            queue = (playing.map { [$0] } ?? []) + manualQueue + rest.shuffled()
-            currentIndex = 0
-        } else {
-            let source = unshuffledQueue.filter { !manualIds.contains($0.id) }
-            if let playing, let index = source.firstIndex(of: playing) {
-                queue = Array(source[...index]) + manualQueue + Array(source[(index + 1)...])
-                currentIndex = index
-            } else {
-                queue = manualQueue + source
-                currentIndex = 0
-            }
-        }
-    }
-
     // MARK: - Osservazione del player
 
     private func observePlayer() {
@@ -516,7 +406,7 @@ final class PlayerEngine: ObservableObject {
                     self.seek(to: 0)
                     self.player.play()
                 } else {
-                    self.advance(by: 1, wrap: self.repeatMode == .all, autoplay: true)
+                    self.advance(by: 1, repeat: self.repeatMode)
                 }
             }
         }
@@ -544,13 +434,19 @@ final class PlayerEngine: ObservableObject {
 
     /// Quanto basta per riaprire l'app dov'era: coda, brano, posizione e modalità.
     private struct SavedSession: Codable {
-        var queue: [Song]
-        var index: Int
+        var q: PlayQueue?
+        /// Sessioni di prima di `PlayQueue`: solo la lista dei brani.
+        var queue: [Song]? = nil
+        var index: Int? = nil
         var elapsed: Double
         var context: PlaybackContext
-        var shuffle: Bool
         var repeatMode: Int
-        var manual: [Song]? = nil
+
+        var playQueue: PlayQueue? {
+            if let q { return q }
+            guard let queue else { return nil }
+            return .start(queue, at: index ?? 0, shuffle: false)
+        }
     }
 
     private static let sessionKey = "playbackSession"
@@ -565,19 +461,11 @@ final class PlayerEngine: ObservableObject {
 
     func saveState(force: Bool = false) {
         guard !Self.isTesting else { return }
-        guard !queue.isEmpty, queue.indices.contains(currentIndex) else { return }
+        guard q.current != nil else { return }
         if !force, Date().timeIntervalSince(lastSaved) < 4 { return }
         lastSaved = Date()
 
-        let session = SavedSession(
-            queue: queue,
-            index: currentIndex,
-            elapsed: elapsed,
-            context: context,
-            shuffle: shuffleEnabled,
-            repeatMode: repeatMode.rawValue,
-            manual: manualQueue
-        )
+        let session = SavedSession(q: q, elapsed: elapsed, context: context, repeatMode: repeatMode.rawValue)
         guard let data = try? JSONEncoder().encode(session) else { return }
         UserDefaults.standard.set(data, forKey: Self.sessionKey)
     }
@@ -585,24 +473,28 @@ final class PlayerEngine: ObservableObject {
     /// Riprende la sessione precedente senza far partire l'audio: la barra in
     /// basso riappare esattamente dov'era, e basta un tocco per continuare.
     func restoreState() {
-        guard queue.isEmpty,
+        guard q.list.isEmpty,
               let data = UserDefaults.standard.data(forKey: Self.sessionKey),
               let session = try? JSONDecoder().decode(SavedSession.self, from: data),
-              !session.queue.isEmpty,
-              session.queue.indices.contains(session.index)
+              var restored = session.playQueue,
+              restored.current != nil
         else { return }
 
         isRestoring = true
         defer { isRestoring = false }
 
-        manualQueue = session.manual ?? []
-        unshuffledQueue = session.queue
-        queue = session.queue
-        currentIndex = session.index
+        // chiavi nuove, le stesse in lista e sorgente: le salvate si scontrerebbero con le prossime
+        var keys: [Int: Int] = [:]
+        let renew = { (e: PlayQueue.Entry) -> PlayQueue.Entry in
+            var r = e
+            if let key = keys[e.key] { r.key = key } else { r = PlayQueue.renew(e); keys[e.key] = r.key }
+            return r
+        }
+        restored.list = restored.list.map(renew)
+        restored.source = restored.source.map(renew)
+        q = restored
         context = session.context
         repeatMode = RepeatMode(rawValue: session.repeatMode) ?? .off
-        // Assegnato senza passare dal `didSet`, che rimescolerebbe la coda.
-        storedShuffle = session.shuffle
 
         duration = Double(currentSong?.duration ?? 0)
         loadCurrent(autoplay: false, startAt: session.elapsed)
