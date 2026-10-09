@@ -1,5 +1,5 @@
 #!/bin/bash
-# Compila yG Music per iPhone e impacchetta un .ipa non firmato,
+# Compila yG Music per iPhone e impacchetta un .ipa con firma ad-hoc,
 # pronto per essere installato con Sideloadly o AltStore.
 #
 #   ./Scripts/build_ipa.sh            → build/yGMusic.ipa
@@ -41,8 +41,12 @@ rm -rf "$PAYLOAD" "$IPA"
 mkdir -p "$PAYLOAD"
 cp -R "$APP" "$PAYLOAD/"
 
+# Firma ad-hoc: AltStore rifirma con l'Apple ID di chi installa, ma un binario senza
+# nessuna firma lo rifiuta ("invalid parameters"). Come l'ipa di Massimali.
+codesign -f -s - "$PAYLOAD/Navify.app"
+
 # L'archivio deve avere Payload/ alla radice: è quello che si aspetta l'installer.
-(cd "$BUILD_DIR" && zip -qr "yGMusic.ipa" "Payload")
+(cd "$BUILD_DIR" && zip -qry "yGMusic.ipa" "Payload")
 rm -rf "$PAYLOAD"
 
 SIZE=$(du -h "$IPA" | cut -f1)
