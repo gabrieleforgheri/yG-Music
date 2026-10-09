@@ -37,6 +37,8 @@ final class AppSession: ObservableObject {
 
     /// Impostazioni utente persistite fuori dal portachiavi.
     @AppStorage("audioQuality") var audioQuality: AudioQuality = .lossless
+    /// Coi dati mobili; `audioQuality` vale col Wi-Fi e per i download.
+    @AppStorage("cellularQuality") var cellularQuality: AudioQuality = .normal
     @AppStorage("downloadOverCellular") var downloadOverCellular: Bool = false
     @AppStorage("gaplessPlayback") var gaplessPlayback: Bool = true
     @AppStorage("normalizeVolume") var normalizeVolume: Bool = true

@@ -64,12 +64,14 @@ struct RootView: View {
                 Task { await LibraryCache.shared.clear() }
             }
             player.quality = session.audioQuality
+            player.cellularQuality = session.cellularQuality
             downloads.quality = session.audioQuality
             // Un brano già scaricato viene letto da disco invece che dalla rete.
             player.localFileResolver = { [weak downloads] songId in
                 downloads?.localURL(for: songId)
             }
             player.isOffline = { [weak connectivity] in connectivity?.isOffline ?? false }
+            player.isOnCellular = { [weak connectivity] in connectivity?.isExpensive ?? false }
             // espliciti spenti per l'account e brani nascosti in questa sorgente: si saltano
             player.skips = { [weak session] song, context in
                 (session?.me?.explicit == false && song.isExplicit)

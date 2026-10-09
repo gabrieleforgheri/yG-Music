@@ -108,7 +108,11 @@ final class PlayerEngine: ObservableObject {
 
     /// Iniettato dalla sessione una volta effettuato l'accesso.
     var client: SubsonicClient?
+    /// Col Wi-Fi.
     var quality: AudioQuality = .high
+    var cellularQuality: AudioQuality = .normal
+    /// Vero coi dati mobili (`Connectivity.isExpensive`).
+    var isOnCellular: () -> Bool = { false }
     /// Restituisce il file già scaricato per un brano, quando esiste.
     var localFileResolver: ((String) -> URL?)?
     /// Vero quando il server non risponde (`Connectivity`).
@@ -322,6 +326,7 @@ final class PlayerEngine: ObservableObject {
     private func file(for song: Song, ahead: Bool = false) async throws -> URL {
         if let local = localFileResolver?(song.id) { return local }
         guard let client else { throw URLError(.userAuthenticationRequired) }
+        let quality = isOnCellular() ? cellularQuality : quality
         return try await cache.file(for: song, quality: quality, client: client, ahead: ahead, isPrivate: PrivateSession.shared.isOn)
     }
 

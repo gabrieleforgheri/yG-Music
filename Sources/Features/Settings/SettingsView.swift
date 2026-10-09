@@ -39,33 +39,22 @@ struct SettingsView: View {
                         row(title: "Stato", value: statusText, valueColor: statusColor)
                     }
 
-                    section("Qualità audio") {
+                    // come la webapp: una qualità col Wi-Fi e una coi dati mobili (`NWPath.isExpensive`)
+                    section("Streaming con il Wi-Fi") {
                         ForEach(AudioQuality.allCases) { quality in
-                            Button {
+                            choice(quality.title, detail: t(quality.detail), isSelected: session.audioQuality == quality) {
                                 session.audioQuality = quality
                                 player.quality = quality
-                            } label: {
-                                HStack(spacing: 12) {
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text(t(quality.title))
-                                            .font(Typography.rowTitle)
-                                            .foregroundStyle(Theme.Color.textPrimary)
-                                        Text(t(quality.detail))
-                                            .font(Typography.subtitle)
-                                            .foregroundStyle(Theme.Color.textSecondary)
-                                    }
-                                    Spacer(minLength: 0)
-                                    if session.audioQuality == quality {
-                                        Image(systemName: "checkmark")
-                                            .font(Typography.system(15, .semibold))
-                                            .foregroundStyle(Theme.Color.accent)
-                                    }
-                                }
-                                .padding(.horizontal, Theme.Metric.screenPadding)
-                                .padding(.vertical, 12)
-                                .contentShape(Rectangle())
                             }
-                            .buttonStyle(.plain)
+                        }
+                    }
+
+                    section("Streaming con i dati mobili") {
+                        ForEach(AudioQuality.allCases) { quality in
+                            choice(quality.title, detail: t(quality.detail), isSelected: session.cellularQuality == quality) {
+                                session.cellularQuality = quality
+                                player.cellularQuality = quality
+                            }
                         }
 
                         Text("La qualità si applica al brano successivo. \"Molto alta\" trasmette il file originale senza conversione: usa più banda ma non perde nulla.")
