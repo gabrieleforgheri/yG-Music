@@ -12,13 +12,18 @@ struct LibraryView: View {
     @EnvironmentObject private var navigator: Navigator
 
     @State private var filter: LibraryFilter = .all
-    @AppStorage("librarySort") private var storedSort: String = LibrarySort.recent.rawValue
+    @AppStorage("librarySort") private var storedSort: String = LibrarySort.played.rawValue
+    @ObservedObject private var recents = RecentsStore.shared
+    /// "Cerca nella tua libreria": la lente apre il campo, valgono titolo e sottotitolo.
+    @State private var query = ""
+    @State private var isSearching = false
+    @FocusState private var isSearchFocused: Bool
     /// Verso dell'ordinamento: si inverte toccando di nuovo la voce.
     @AppStorage("librarySortDescending") private var isDescending = true
     @AppStorage("libraryLayoutGrid") private var isGridLayout = false
 
     private var sort: LibrarySort {
-        get { LibrarySort(rawValue: storedSort) ?? .recent }
+        get { LibrarySort(rawValue: storedSort) ?? .played }
         nonmutating set { storedSort = newValue.rawValue }
     }
     private var layout: LibraryLayout {
@@ -51,6 +56,8 @@ struct LibraryView: View {
     }
 
     enum LibrarySort: String, CaseIterable, Identifiable {
+        /// Come Spotify: prima quello che si è appena ascoltato su questo telefono.
+        case played = "Recenti"
         case recent = "Aggiunti di recente"
         case alphabetical = "Ordine alfabetico"
         case creator = "Autore"
@@ -67,6 +74,7 @@ struct LibraryView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     sortRow
+                    if isSearching { searchField }
 
                     if layout == .list {
                         listContent
@@ -183,6 +191,21 @@ struct LibraryView: View {
 
             Button {
                 withAnimation(Theme.Motion.control) {
+                    isSearching.toggle()
+                    if !isSearching { query = "" }
+                }
+                isSearchFocused = isSearching
+            } label: {
+                Image(systemName: "magnifyingglass")
+                    .font(Typography.system(17))
+                    .foregroundStyle(isSearching ? Theme.Color.accent : Theme.Color.textPrimary)
+            }
+            .buttonStyle(PressableButtonStyle(scale: 0.9))
+            .accessibilityLabel("Cerca nella tua libreria")
+            .padding(.trailing, 14)
+
+            Button {
+                withAnimation(Theme.Motion.control) {
                     layout = layout == .list ? .grid : .list
                 }
             } label: {
@@ -197,11 +220,25 @@ struct LibraryView: View {
         .padding(.bottom, 10)
     }
 
+    private var searchField: some View {
+        TextField("", text: $query, prompt: Text("Cerca nella tua libreria").foregroundStyle(Theme.Color.textTertiary))
+            .font(Typography.rowTitle)
+            .foregroundStyle(Theme.Color.textPrimary)
+            .focused($isSearchFocused)
+            .autocorrectionDisabled()
+            .textInputAutocapitalization(.never)
+            .padding(.horizontal, 12)
+            .frame(height: 40)
+            .background(RoundedRectangle(cornerRadius: 6).fill(Theme.Color.field))
+            .padding(.horizontal, Theme.Metric.screenPadding)
+            .padding(.bottom, 10)
+    }
+
     // MARK: Contenuti
 
     private var listContent: some View {
         LazyVStack(spacing: 0) {
-            if !connectivity.isOffline, filter == .all || filter == .playlists {
+            if showsLiked {
                 NavigationLink(value: Route.likedSongs) {
                     LikedSongsRow(count: library.likedSongs.count)
                 }
@@ -232,7 +269,7 @@ struct LibraryView: View {
             columns: [GridItem(.flexible(), spacing: 16), GridItem(.flexible(), spacing: 16)],
             spacing: 20
         ) {
-            if !connectivity.isOffline, filter == .all || filter == .playlists {
+            if showsLiked {
                 NavigationLink(value: Route.likedSongs) {
                     VStack(alignment: .leading, spacing: 8) {
                         LikedSongsTile(size: gridItemSize)
@@ -288,10 +325,20 @@ struct LibraryView: View {
 
     // MARK: Composizione dell'elenco
 
+    private var showsLiked: Bool {
+        !connectivity.isOffline && (filter == .all || filter == .playlists)
+            && (query.isEmpty || t("Brani che ti piacciono").localizedCaseInsensitiveContains(query))
+    }
+
+    private func matchesQuery(_ entry: LibraryEntry) -> Bool {
+        let text = query.trimmingCharacters(in: .whitespaces)
+        return text.isEmpty || entry.title.localizedCaseInsensitiveContains(text) || entry.subtitle.localizedCaseInsensitiveContains(text)
+    }
+
     private var entries: [LibraryEntry] {
         // Senza server si può mostrare soltanto ciò che è già su questo telefono.
         if connectivity.isOffline || filter == .downloaded {
-            return downloadedEntries
+            return downloadedEntries.filter(matchesQuery)
         }
 
         var result: [LibraryEntry] = []
@@ -308,6 +355,38 @@ struct LibraryView: View {
                     placeholderSymbol: "music.note.list",
                     sortKey: $0.name,
                     route: .playlist(id: $0.id, name: $0.name)
+                )
+            }
+        }
+        if filter == .all || filter == .playlists {
+            // i mix della Home salvati (Ruscello): pagine playlist rifatte dal server
+            result += library.savedMixes.map {
+                LibraryEntry(
+                    id: "playlist-\($0.id)",
+                    title: $0.title,
+                    subtitle: t("Playlist • %@", "yG Music"),
+                    coverArt: $0.coverArt,
+                    isCircular: false,
+                    placeholderSymbol: "music.note.list",
+                    sortKey: $0.title,
+                    route: .mix($0.asMix)
+                )
+            }
+        }
+        if filter == .all || filter == .artists {
+            // gli artisti appena ascoltati, anche se non li segui: come i recenti di Spotify
+            let followed = Set(library.followedArtists.map(\.id))
+            result += recents.people.filter { !followed.contains($0.id) }.prefix(5).map {
+                LibraryEntry(
+                    id: "artist-\($0.id)",
+                    title: $0.name,
+                    subtitle: t("Artista"),
+                    coverArt: nil,
+                    artistId: $0.id,
+                    isCircular: true,
+                    placeholderSymbol: "person.fill",
+                    sortKey: $0.name,
+                    route: .artist(id: $0.id, name: $0.name)
                 )
             }
         }
@@ -343,8 +422,16 @@ struct LibraryView: View {
             }
         }
 
+        result = result.filter(matchesQuery)
+
         let ordered: [LibraryEntry]
         switch sort {
+        case .played:
+            // gli stessi id delle voci: "playlist-…", "album-…", "artist-…"
+            let rank = Dictionary(recents.items.enumerated().map { ("\($1.kind.rawValue)-\($1.id)", $0) }, uniquingKeysWith: min)
+            ordered = result.enumerated()
+                .sorted { (rank[$0.element.id] ?? .max, $0.offset) < (rank[$1.element.id] ?? .max, $1.offset) }
+                .map(\.element)
         case .recent:
             // L'ordine di arrivo dal server è già dal più recente.
             ordered = result
@@ -355,7 +442,7 @@ struct LibraryView: View {
         }
         // Per la data il verso naturale è dal più recente; per gli altri
         // ordinamenti è dall'inizio dell'alfabeto.
-        let wantsReverse = sort == .recent ? !isDescending : isDescending
+        let wantsReverse = sort == .recent || sort == .played ? !isDescending : isDescending
         return wantsReverse ? ordered.reversed() : ordered
     }
 

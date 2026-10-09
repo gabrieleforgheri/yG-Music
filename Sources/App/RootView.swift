@@ -82,6 +82,7 @@ struct RootView: View {
             }
             player.isOffline = { [weak connectivity] in connectivity?.isOffline ?? false }
             player.isOnCellular = { [weak connectivity] in connectivity?.isExpensive ?? false }
+            RecentsStore.shared.isPaused = { PrivateSession.shared.isOn }
             player.isLiked = { [weak library] in library?.isLiked($0) ?? false }
             player.toggleLike = { [weak library] in library?.toggleLike(song: $0) }
             // espliciti spenti per l'account e brani nascosti in questa sorgente: si saltano
