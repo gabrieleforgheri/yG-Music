@@ -12,6 +12,9 @@ struct LibraryView: View {
     @EnvironmentObject private var navigator: Navigator
 
     @State private var filter: LibraryFilter = .all
+    @ObservedObject private var pins = PinsStore.shared
+    /// Sul Mac, la playlist su cui stanno passando dei brani trascinati.
+    @State private var dropTargetId: String?
     @AppStorage("librarySort") private var storedSort: String = LibrarySort.played.rawValue
     @ObservedObject private var recents = RecentsStore.shared
     /// "Cerca nella tua libreria": la lente apre il campo, valgono titolo e sottotitolo.
@@ -456,7 +459,11 @@ struct LibraryView: View {
         // Per la data il verso naturale è dal più recente; per gli altri
         // ordinamenti è dall'inizio dell'alfabeto.
         let wantsReverse = sort == .recent || sort == .played ? !isDescending : isDescending
-        return wantsReverse ? ordered.reversed() : ordered
+        let final = wantsReverse ? ordered.reversed() : ordered
+        // sul Mac i fissati stanno in cima, nell'ordine in cui sono stati fissati
+        guard Platform.isDesktop, !pins.keys.isEmpty else { return final }
+        let pinned = pins.keys.compactMap { key in final.first { $0.id == key } }
+        return pinned + final.filter { !pins.isPinned($0.id) }
     }
 
     /// Raccolte presenti su disco, con i dati salvati al momento dello scaricamento.
@@ -787,7 +794,9 @@ private extension LibraryView {
             title: title, subtitle: subtitle,
             isNow: route.isSource(of: player.context),
             isGrid: isGrid, isCompact: desktop.isCompact,
-            isCircular: entry?.isCircular ?? false
+            isCircular: entry?.isCircular ?? false,
+            isPinned: entry.map { pins.isPinned($0.id) } ?? false,
+            isDropTarget: entry != nil && dropTargetId == entry?.id
         ) { side in
             if let entry {
                 if let artistId = entry.artistId {
@@ -802,6 +811,26 @@ private extension LibraryView {
             desktop.open(route)
         }
         .collectionContextMenu(entry?.target, in: navigator)
+        .songDrop(ownPlaylist(entry) != nil) { over in
+            if over { dropTargetId = entry?.id } else if dropTargetId == entry?.id { dropTargetId = nil }
+        } perform: { ids in
+            guard let playlist = ownPlaylist(entry), let client = session.client else { return false }
+            Task {
+                guard (try? await client.addToPlaylist(playlist.id, songIds: ids)) != nil else {
+                    return toast(t("Non è stato possibile salvare"))
+                }
+                toast(t("Aggiunto a %@", playlist.name))
+                await library.refresh()
+            }
+            return true
+        }
+    }
+
+    /// La playlist della voce, se è propria: solo quelle accettano brani trascinati.
+    private func ownPlaylist(_ entry: LibraryEntry?) -> Playlist? {
+        guard case .playlist(let playlist)? = entry?.target, !playlist.id.hasPrefix("dp-"), !playlist.id.hasPrefix("mx-") else { return nil }
+        let me = session.me?.username ?? session.username
+        return !session.isRuscello || playlist.owner == nil || playlist.owner == me ? playlist : nil
     }
 }
 
@@ -828,6 +857,8 @@ private struct DesktopLibraryItem<Art: View>: View {
     let isGrid: Bool
     let isCompact: Bool
     let isCircular: Bool
+    var isPinned = false
+    var isDropTarget = false
     @ViewBuilder var art: (CGFloat) -> Art
     let action: () -> Void
 
@@ -856,7 +887,10 @@ private struct DesktopLibraryItem<Art: View>: View {
                 }
             }
             .padding(8)
-            .background(RoundedRectangle(cornerRadius: 6).fill(Color.white.opacity(isHovered ? 0.07 : 0)))
+            .background(RoundedRectangle(cornerRadius: 6).fill(Color.white.opacity(isDropTarget ? 0.15 : isHovered ? 0.07 : 0)))
+            .overlay {
+                if isDropTarget { RoundedRectangle(cornerRadius: 6).strokeBorder(Theme.Color.accent, lineWidth: 1) }
+            }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -870,10 +904,18 @@ private struct DesktopLibraryItem<Art: View>: View {
                 .font(Typography.system(15))
                 .foregroundStyle(isNow ? Theme.Color.accent : Theme.Color.textPrimary)
                 .lineLimit(1)
-            Text(subtitle)
-                .font(Typography.system(13))
-                .foregroundStyle(Theme.Color.textSecondary)
-                .lineLimit(1)
+            HStack(spacing: 4) {
+                if isPinned {
+                    Image(systemName: "pin.fill")
+                        .font(Typography.system(10))
+                        .foregroundStyle(Theme.Color.accent)
+                        .accessibilityLabel("Fissato")
+                }
+                Text(subtitle)
+                    .font(Typography.system(13))
+                    .foregroundStyle(Theme.Color.textSecondary)
+                    .lineLimit(1)
+            }
         }
     }
 }

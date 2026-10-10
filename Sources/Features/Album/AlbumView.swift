@@ -254,7 +254,8 @@ struct AlbumView: View {
                     onMenu: { songMenuTarget = song },
                     onSavedTapped: { savedInTarget = $0 },
                     index: index,
-                    listId: albumId
+                    listId: albumId,
+                    select: SongSelect(list: "album:" + albumId, row: index, songs: { tracks })
                 )
                 .padding(.horizontal, Theme.Metric.screenPadding)
                 .background(Theme.Color.textPrimary.opacity(flashedSongId == song.id ? 0.18 : 0))

@@ -41,6 +41,8 @@ final class DesktopLayout: ObservableObject {
     @Published var panelWidth: CGFloat { didSet { defaults.set(Double(panelWidth), forKey: "desktop.panelWidth") } }
     /// "In riproduzione" allargato a tutta la finestra, sopra tutto tranne la barra dei comandi.
     @Published var expanded = false
+    /// La finestra ridotta a mini player.
+    @Published var mini = false
 
     /// Il testo del campo di ricerca nella barra in alto.
     @Published var query = ""
@@ -66,6 +68,8 @@ final class DesktopLayout: ObservableObject {
     /// Le pagine aperte sopra la Home, e quelle da cui si è tornati indietro.
     @Published var path: [Route] = [] {
         didSet {
+            // le righe scelte erano di un'altra pagina
+            if path != oldValue { DesktopSelection.shared.clear() }
             guard !isReplaying else { return }
             if path.count < oldValue.count, path == Array(oldValue.prefix(path.count)) {
                 // tornati indietro: le pagine tolte si possono riaprire con "Avanti"
@@ -148,6 +152,11 @@ enum DesktopWindow {
     static func toggleFullScreen() {
         _ = window?.perform(Selector(("toggleFullScreen:")), with: nil)
     }
+
+    /// Sempre in primo piano (NSWindow.Level.floating), per il mini player.
+    static func setFloating(_ on: Bool) {
+        window?.setValue(on ? 3 : 0, forKey: "level")
+    }
 }
 
 private extension CGFloat {
@@ -180,6 +189,8 @@ extension View {
 /// Dove sta il puntatore nella finestra: i menu si aprono lì.
 enum DesktopPointer {
     static var location = CGPoint.zero
+    /// I tasti tenuti premuti all'ultimo movimento del puntatore.
+    static var modifiers: UIKeyModifierFlags = []
 }
 
 /// Il clic destro arriva dall'interazione di sistema per i menu contestuali,
@@ -202,6 +213,7 @@ private final class RightClickHub: NSObject, UIContextMenuInteractionDelegate {
 
     @objc private func hovered(_ hover: UIHoverGestureRecognizer) {
         DesktopPointer.location = hover.location(in: nil)
+        DesktopPointer.modifiers = hover.modifierFlags
     }
 
     func contextMenuInteraction(

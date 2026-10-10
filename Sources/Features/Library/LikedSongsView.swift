@@ -294,7 +294,8 @@ struct LikedSongsView: View {
                         onTap: { player.play(songs: songs, startAt: index, context: context) },
                         onMenu: { songMenuTarget = song },
                         onSavedTapped: { savedInTarget = $0 },
-                        index: index
+                        index: index,
+                        select: SongSelect(list: "liked", row: index, songs: { songs })
                     )
                     .padding(.horizontal, Theme.Metric.screenPadding)
                     .swipeToQueue(song)

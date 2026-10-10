@@ -10,6 +10,7 @@ struct DesktopShell: View {
     @EnvironmentObject private var navigator: Navigator
     @EnvironmentObject private var connectivity: Connectivity
     @ObservedObject private var layout = DesktopLayout.shared
+    @ObservedObject private var selection = DesktopSelection.shared
 
     @State private var savedInTarget: Song?
     @State private var isDevicesPresented = false
@@ -22,6 +23,10 @@ struct DesktopShell: View {
     }
 
     var body: some View {
+        if layout.mini { DesktopMiniPlayer() } else { shell }
+    }
+
+    private var shell: some View {
         GeometryReader { proxy in
             let width = proxy.size.width
             let compact = layout.isCompact
@@ -109,6 +114,7 @@ struct DesktopShell: View {
         .slideUpSheet(item: $savedInTarget, heightRatio: 0.62) { SavedInSheet(song: $0) }
         .slideUpSheet(item: $navigator.contextTarget, heightRatio: 0.62) { CollectionActionSheet(target: $0) }
         .slideUpSheet(isPresented: $isDevicesPresented, heightRatio: 0.6) { DeviceSheet() }
+        .slideUpSheet(item: $selection.menu, heightRatio: 0.45) { SelectionActionSheet(batch: $0) }
         .overlay {
             if layout.expanded, player.hasActiveTrack {
                 // sopra tutto tranne la barra dei comandi (e la striscia del dispositivo)

@@ -52,6 +52,18 @@ struct CollectionActionSheet: View {
                         .padding(.horizontal, Theme.Metric.screenPadding)
                         .padding(.bottom, 8)
 
+                    if Platform.isDesktop, let pinTitle {
+                        let pinned = pins.isPinned(target.id)
+                        ActionRow(
+                            symbol: pinned ? "pin.fill" : "pin",
+                            title: pinned ? "Togli dai fissati" : pinTitle,
+                            tint: pinned ? Theme.Color.accent : Theme.Color.textPrimary
+                        ) {
+                            pins.toggle(target.id)
+                            dismiss()
+                        }
+                    }
+
                     switch target {
                     case .album(let album): albumRows(album)
                     case .playlist(let playlist): playlistRows(playlist)
@@ -92,6 +104,18 @@ struct CollectionActionSheet: View {
             }
         } message: {
             Text("L'operazione non si può annullare.")
+        }
+    }
+
+    @ObservedObject private var pins = PinsStore.shared
+
+    /// "Fissa…" per quello che sta nella libreria; i mix no.
+    private var pinTitle: String? {
+        switch target {
+        case .album: return "Fissa album"
+        case .playlist: return "Fissa playlist"
+        case .artist: return "Fissa artista"
+        case .mix: return nil
         }
     }
 

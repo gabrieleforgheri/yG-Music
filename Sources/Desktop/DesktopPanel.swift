@@ -290,7 +290,115 @@ struct DesktopLyricsPanel: View {
     }
 }
 
-/// ponytail: segnaposto, il mini player in finestra arriva nel suo passo
+/// Il mini player (webapp `MiniWindow.svelte`, il "Miniplayer" di Spotify desktop):
+/// copertina, brano e comandi in una finestrella sempre in primo piano.
+/// ponytail: non è una seconda finestra, è questa che si rimpicciolisce; una scena
+/// a parte se servirà tenere aperte tutte e due.
 enum DesktopMiniWindow {
-    static func toggle() {}
+
+    private static var savedFrame: CGRect?
+    private static let side: CGFloat = 320
+
+    @MainActor
+    static func toggle() {
+        let layout = DesktopLayout.shared
+        #if targetEnvironment(macCatalyst)
+        guard let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first else { return }
+        let frame = scene.effectiveGeometry.systemFrame
+        if layout.mini {
+            scene.sizeRestrictions?.minimumSize = CGSize(width: 940, height: 600)
+            scene.sizeRestrictions?.maximumSize = CGSize(width: 10000, height: 10000)
+            if let savedFrame { scene.requestGeometryUpdate(.Mac(systemFrame: savedFrame)) }
+        } else {
+            if DesktopWindow.isFullScreen { DesktopWindow.toggleFullScreen() }
+            layout.expanded = false
+            savedFrame = frame
+            scene.sizeRestrictions?.minimumSize = CGSize(width: 200, height: 200)
+            scene.sizeRestrictions?.maximumSize = CGSize(width: 480, height: 480)
+            // nello stesso angolo in alto a destra della finestra grande
+            scene.requestGeometryUpdate(.Mac(systemFrame: CGRect(x: frame.maxX - side, y: frame.minY, width: side, height: side)))
+        }
+        #endif
+        layout.mini.toggle()
+        DesktopWindow.setFloating(layout.mini)
+    }
+}
+
+struct DesktopMiniPlayer: View {
+
+    @EnvironmentObject private var session: AppSession
+    @EnvironmentObject private var player: PlayerEngine
+    @State private var isHovered = false
+
+    var body: some View {
+        let song = player.currentSong
+        return GeometryReader { proxy in
+            ZStack(alignment: .bottom) {
+                Color(hex: 0x282828)
+                Artwork(coverArt: song?.coverArt, size: max(proxy.size.width, proxy.size.height), cornerRadius: 0)
+                LinearGradient(colors: [.clear, .black.opacity(0.85)], startPoint: UnitPoint(x: 0.5, y: 0.35), endPoint: .bottom)
+
+                VStack(alignment: .leading, spacing: 10) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(song?.title ?? "")
+                            .font(Typography.system(16, .bold))
+                            .foregroundStyle(.white)
+                            .lineLimit(1)
+                        Text(song?.artist ?? "")
+                            .font(Typography.system(13))
+                            .foregroundStyle(Color.white.opacity(0.75))
+                            .lineLimit(1)
+                    }
+                    HStack(spacing: 24) {
+                        button("backward.end.fill", help: "Precedente") { player.previous() }
+                        Button { player.togglePlayPause() } label: {
+                            Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
+                                .font(Typography.system(18))
+                                .foregroundStyle(.black)
+                                .frame(width: 44, height: 44)
+                                .background(Circle().fill(.white))
+                        }
+                        .buttonStyle(PressableButtonStyle())
+                        .help(t(player.isPlaying ? "Metti in pausa" : "Riproduci"))
+                        button("forward.end.fill", help: "Successivo") { player.next() }
+                    }
+                    .frame(maxWidth: .infinity)
+                    GeometryReader { bar in
+                        ZStack(alignment: .leading) {
+                            Capsule().fill(Color.white.opacity(0.3))
+                            Capsule().fill(.white).frame(width: bar.size.width * min(1, max(0, player.progress)))
+                        }
+                    }
+                    .frame(height: 4)
+                }
+                .padding(16)
+            }
+            .frame(width: proxy.size.width, height: proxy.size.height)
+            .clipped()
+        }
+        .overlay(alignment: .topTrailing) {
+            // torna alla finestra grande
+            Button { DesktopMiniWindow.toggle() } label: {
+                Image(systemName: "arrow.up.left.and.arrow.down.right")
+                    .font(Typography.system(12, .bold))
+                    .foregroundStyle(.white)
+                    .frame(width: 28, height: 28)
+                    .background(Circle().fill(Color.black.opacity(0.6)))
+            }
+            .buttonStyle(PressableButtonStyle())
+            .help(t("Chiudi il mini player"))
+            .padding(8)
+            .opacity(isHovered ? 1 : 0)
+        }
+        .onHover { isHovered = $0 }
+        .ignoresSafeArea()
+    }
+
+    private func button(_ symbol: String, help: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol).font(Typography.system(20)).foregroundStyle(.white)
+        }
+        .buttonStyle(PressableButtonStyle())
+        .help(t(help))
+    }
 }

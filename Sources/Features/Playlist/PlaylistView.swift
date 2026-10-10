@@ -46,8 +46,7 @@ struct PlaylistView: View {
     @State private var filter = ""
     @State private var isFilterOpen = false
     @FocusState private var isFilterFocused: Bool
-    /// La riga che si sta trascinando e il punto dove cadrebbe (fra 0 e il numero dei brani).
-    @State private var dragFrom: Int?
+    /// Dove cadrebbero i brani trascinati (fra 0 e il numero dei brani).
     @State private var dropAt: Int?
     /// L'ordine appena scelto, finché il server non lo conferma.
     @State private var pendingOrder: [Song]?
@@ -548,13 +547,18 @@ struct PlaylistView: View {
                         onMenu: { songMenuTarget = song },
                         onSavedTapped: { savedInTarget = $0 },
                         index: index,
-                        listId: isOwn ? nil : playlistId
+                        listId: isOwn ? nil : playlistId,
+                        select: SongSelect(
+                            list: selectKey, row: index, songs: { tracks },
+                            remove: isOwn ? { rows in Task { await remove(rows: rows) } } : nil
+                        )
                     )
                     .padding(.horizontal, Theme.Metric.screenPadding)
                     .swipeToQueue(song)
                     .phoneRemoveMenu(isOwn) { Task { await remove(song) } }
-                    .opacity(dragFrom == index ? 0.5 : 1)
-                    .gesture(isReorderable ? reorderDrag(index) : nil)
+                    .songDrop(isReorderable) { over in
+                        if over { dropAt = index } else if dropAt == index { dropAt = nil }
+                    } perform: { _ in drop(before: index) }
                 case .pick(let song):
                     SongRow(
                         song: song,
@@ -568,6 +572,12 @@ struct PlaylistView: View {
                     .padding(.horizontal, Theme.Metric.screenPadding)
                 }
             }
+
+            // in fondo alla lista: i brani trascinati vanno dopo l'ultimo
+            Color.clear.frame(height: 20)
+                .songDrop(isReorderable) { over in
+                    if over { dropAt = tracks.count } else if dropAt == tracks.count { dropAt = nil }
+                } perform: { _ in drop(before: tracks.count) }
 
             if tracks.isEmpty {
                 EmptyStateView(
@@ -594,27 +604,22 @@ struct PlaylistView: View {
     /// Altezza di una riga sul Mac (`SongRow.desktopRow`).
     private static let rowHeight: CGFloat = 56
 
-    private func reorderDrag(_ index: Int) -> some Gesture {
-        DragGesture(minimumDistance: 8)
-            .onChanged { drag in
-                dragFrom = index
-                let middle = (CGFloat(index) + 0.5) * Self.rowHeight + drag.translation.height
-                dropAt = min(allTracks.count, max(0, Int((middle / Self.rowHeight).rounded())))
-            }
-            .onEnded { _ in
-                let target = dropAt
-                dragFrom = nil
-                dropAt = nil
-                // lasciato sopra o sotto se stesso: non si è mosso
-                guard let target, target != index, target != index + 1 else { return }
-                Task { await move(from: index, to: target > index ? target - 1 : target) }
-            }
+    private var selectKey: String { "playlist:" + playlistId }
+
+    /// I brani scelti cadono prima della riga `target` (`tracks.count` = in fondo).
+    private func drop(before target: Int) -> Bool {
+        let selection = DesktopSelection.shared
+        // solo righe di questa stessa playlist: da un'altra lista qui non si aggiunge
+        guard isReorderable, selection.list == selectKey else { return false }
+        let list = DesktopSelection.moveMany(allTracks, at: selection.sorted, to: target)
+        guard list.map(\.id) != allTracks.map(\.id) else { return false }
+        selection.clear()
+        Task { await saveOrder(list) }
+        return true
     }
 
-    private func move(from: Int, to: Int) async {
+    private func saveOrder(_ list: [Song]) async {
         guard let client = session.client else { return }
-        var list = allTracks
-        list.insert(list.remove(at: from), at: to)
         pendingOrder = list
         if (try? await client.reorderPlaylist(playlistId, songIds: list.map(\.id), previousCount: list.count)) == nil {
             toast(t("Non è stato possibile salvare"))
@@ -715,17 +720,28 @@ struct PlaylistView: View {
     /// Rimuove il brano usando la sua posizione reale nella playlist,
     /// non quella nella lista ordinata o filtrata che si sta guardando.
     private func remove(_ song: Song) async {
-        guard let client = session.client,
-              let index = allTracks.firstIndex(where: { $0.id == song.id })
-        else { return }
+        guard let index = allTracks.firstIndex(where: { $0.id == song.id }) else { return }
+        await remove(at: [index])
+    }
+
+    /// Le righe scelte sul Mac, contate nella lista a schermo.
+    private func remove(rows: [Int]) async {
+        let shown = tracks
+        let ids = Set(rows.compactMap { shown.indices.contains($0) ? shown[$0].id : nil })
+        await remove(at: ids.compactMap { id in allTracks.firstIndex { $0.id == id } }.sorted())
+        DesktopSelection.shared.clear()
+    }
+
+    private func remove(at indices: [Int]) async {
+        guard let client = session.client, !indices.isEmpty else { return }
         let before = allTracks
-        guard (try? await client.removeFromPlaylist(playlistId, indices: [index])) != nil else {
+        guard (try? await client.removeFromPlaylist(playlistId, indices: indices)) != nil else {
             return toast(t("Non è stato possibile salvare"))
         }
         // Annulla riscrive l'elenco di prima: il brano torna al suo posto
         toast(t("Rimosso da %@", playlist?.name ?? placeholderName)) {
             Task {
-                try? await client.reorderPlaylist(playlistId, songIds: before.map(\.id), previousCount: before.count - 1)
+                try? await client.reorderPlaylist(playlistId, songIds: before.map(\.id), previousCount: before.count - indices.count)
                 await load()
             }
         }

@@ -70,6 +70,17 @@ struct SongRow: View {
     /// Riga di un consiglio: "+" lo aggiunge, "−" (se c'è) non lo consiglia più.
     var onSuggestAdd: (() -> Void)? = nil
     var onSuggestRemove: (() -> Void)? = nil
+    /// Sul Mac: la riga si seleziona con un clic e si suona col doppio clic.
+    var select: SongSelect? = nil
+    @ObservedObject private var selection = DesktopSelection.shared
+
+    private var isSelected: Bool { select.map(selection.isOn) ?? false }
+
+    /// Con più righe scelte il menu è quello comune, altrimenti quello della pagina.
+    private func openMenu() {
+        if let select, selection.opensBatchMenu(select) { return }
+        onMenu?()
+    }
 
     /// Il tema può togliere le copertine dalle liste: la riga diventa semplice.
     private var shownStyle: Style {
@@ -89,7 +100,7 @@ struct SongRow: View {
         let isPlayingHere = isCurrent && player.isPlaying
         return HStack(spacing: 12) {
             ZStack {
-                if isHovered {
+                if isHovered || isSelected {
                     Button {
                         if isCurrent { player.togglePlayPause() } else { onTap() }
                     } label: {
@@ -191,20 +202,23 @@ struct SongRow: View {
             if onSuggestAdd != nil {
                 desktopIcon("minus.circle", help: "Togli dai consigli", shown: onSuggestRemove != nil) { onSuggestRemove?() }
             } else {
-                desktopIcon("ellipsis", help: "Altre opzioni", shown: isHovered && showsMenu) { onMenu?() }
+                desktopIcon("ellipsis", help: "Altre opzioni", shown: (isHovered || isSelected) && showsMenu, action: openMenu)
             }
         }
         .frame(height: 56)
         .padding(.leading, 8)
         .padding(.trailing, 16)
-        .background(RoundedRectangle(cornerRadius: 4).fill(Color.white.opacity(isHovered ? 0.07 : 0)))
+        .background(RoundedRectangle(cornerRadius: 4).fill(Color.white.opacity(isSelected ? 0.15 : isHovered ? 0.07 : 0)))
         // le pagine danno alla lista il margine del telefono: la riga evidenziata lo riprende in parte
         .padding(.horizontal, -8)
         .opacity(isSkipped ? 0.4 : 1)
         .contentShape(Rectangle())
-        .onTapGesture(perform: onTap)
+        .onTapGesture {
+            if let select { if selection.click(select) { onTap() } } else { onTap() }
+        }
         .onHover { isHovered = $0 }
-        .onRightClick { if showsMenu { onMenu?() } }
+        .onRightClick { if showsMenu { openMenu() } }
+        .songDrag(select)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(index.map { "song.row.\($0)" } ?? "song.row")
     }
