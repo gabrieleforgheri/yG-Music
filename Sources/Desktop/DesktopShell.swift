@@ -109,7 +109,15 @@ struct DesktopShell: View {
         .slideUpSheet(item: $savedInTarget, heightRatio: 0.62) { SavedInSheet(song: $0) }
         .slideUpSheet(item: $navigator.contextTarget, heightRatio: 0.62) { CollectionActionSheet(target: $0) }
         .slideUpSheet(isPresented: $isDevicesPresented, heightRatio: 0.6) { DeviceSheet() }
-        .overlay { NowPlayingOverlay(isPresented: $layout.fullScreen) }
+        .overlay {
+            if layout.expanded, player.hasActiveTrack {
+                // sopra tutto tranne la barra dei comandi (e la striscia del dispositivo)
+                DesktopExpandedNow()
+                    .padding(.bottom, 72 + (player.remote == nil ? 0 : 24))
+                    .transition(.opacity.combined(with: .scale(scale: 0.98)))
+            }
+        }
+        .animation(.easeOut(duration: 0.25), value: layout.expanded)
         .overlay(alignment: .bottom) {
             ToastView().padding(.bottom, 72 + 16)
         }
@@ -127,8 +135,7 @@ struct DesktopShell: View {
         .onChange(of: navigator.pendingRoute) { _, route in
             guard route != nil else { return }
             let closesPlayer = navigator.shouldCloseNowPlaying
-            if closesPlayer { layout.fullScreen = false }
-            layout.expanded = false
+            layout.closeExpanded()
             Task {
                 // la tendina (o il lettore grande) si chiude prima che la pagina cambi sotto
                 if closesPlayer || navigator.hasOpenSheet {

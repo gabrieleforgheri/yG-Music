@@ -23,6 +23,8 @@ struct QueueView: View {
     @State private var dragging: (index: Int, offset: CGFloat)?
     /// Cornice (nello spazio della tendina) della riga presa per riordinare.
     @State private var draggedFrame: CGRect?
+    /// Sul Mac, la riga sotto il puntatore: mostra la "x" per toglierla.
+    @State private var hoveredKey: Int?
 
     private var upcoming: [PlayQueue.Entry] { player.q.upcoming }
 
@@ -115,7 +117,8 @@ struct QueueView: View {
                 )
             })
 
-            bottomBar
+            // sul Mac casuale, ripeti e timer stanno nella barra dei comandi
+            if !Platform.isDesktop { bottomBar }
         }
         .coordinateSpace(name: "queue.sheet")
         .onPreferenceChange(DraggedRowFrameKey.self) { draggedFrame = $0 }
@@ -143,7 +146,7 @@ struct QueueView: View {
         HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Coda")
-                    .font(Typography.system(24, .bold))
+                    .font(Typography.system(Platform.isDesktop ? 20 : 24, .bold))
                     .foregroundStyle(Theme.Color.textPrimary)
                     .accessibilityIdentifier("queue.title")
                 Text(t("In riproduzione da %@", player.context.title))
@@ -154,19 +157,24 @@ struct QueueView: View {
 
             Spacer(minLength: 8)
 
-            Button {
-                withAnimation(Theme.Motion.control) { isEditing.toggle() }
-            } label: {
-                Text(isEditing ? "Fine" : "Modifica")
-                    .font(Typography.system(14, .bold))
-                    .foregroundStyle(Theme.Color.textPrimary)
-                    .padding(.horizontal, 16)
-                    .frame(height: 34)
-                    .background(Capsule().fill(Theme.Color.surfaceHighlight))
+            if Platform.isDesktop {
+                // le righe si tolgono con la "x" al passaggio: qui solo chiudere il pannello
+                DesktopBarButton(symbol: "xmark", help: "Chiudi") { DesktopLayout.shared.panel = nil }
+            } else {
+                Button {
+                    withAnimation(Theme.Motion.control) { isEditing.toggle() }
+                } label: {
+                    Text(isEditing ? "Fine" : "Modifica")
+                        .font(Typography.system(14, .bold))
+                        .foregroundStyle(Theme.Color.textPrimary)
+                        .padding(.horizontal, 16)
+                        .frame(height: 34)
+                        .background(Capsule().fill(Theme.Color.surfaceHighlight))
+                }
+                .buttonStyle(PressableButtonStyle(scale: 0.96))
             }
-            .buttonStyle(PressableButtonStyle(scale: 0.96))
         }
-        .padding(.top, 2)
+        .padding(.top, Platform.isDesktop ? 14 : 2)
     }
 
     private var sourceLabel: String {
@@ -238,8 +246,13 @@ struct QueueView: View {
 
         return rowContent(entry.song, index: index, key: entry.key, isSuggested: entry.isSuggested)
             .frame(height: rowHeight)
+            .background(Color.white.opacity(hoveredKey == entry.key ? 0.06 : 0))
             .contentShape(Rectangle())
             .onTapGesture { player.jump(to: index) }
+            .onHover { inside in
+                guard Platform.isDesktop else { return }
+                if inside { hoveredKey = entry.key } else if hoveredKey == entry.key { hoveredKey = nil }
+            }
             .queueSwipe(
                 onRemove: {
                     Haptics.impact()
@@ -305,6 +318,19 @@ struct QueueView: View {
             }
 
             Spacer(minLength: 8)
+
+            if Platform.isDesktop, let key {
+                Button { player.remove(key: key) } label: {
+                    Image(systemName: "xmark")
+                        .font(Typography.system(12, .semibold))
+                        .foregroundStyle(Theme.Color.textSecondary)
+                        .frame(width: 28, height: 28)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .opacity(hoveredKey == key ? 1 : 0)
+                .help(t("Rimuovi %@ dalla coda", song.title))
+            }
 
             // Maniglia: si trascina per riordinare.
             Image(systemName: "line.3.horizontal")

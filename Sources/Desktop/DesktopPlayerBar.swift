@@ -154,7 +154,15 @@ struct DesktopPlayerBar: View {
 
             DesktopBarButton(symbol: "pip", help: "Apri il mini player") { DesktopMiniWindow.toggle() }
                 .disabled(song == nil)
-            DesktopBarButton(symbol: "arrow.up.left.and.arrow.down.right", help: "Schermo intero") { layout.fullScreen = true }
+            DesktopBarButton(symbol: "arrow.up.left.and.arrow.down.right", help: "Schermo intero") {
+                // come nella webapp: la vista allargata, con la finestra a tutto schermo
+                if layout.expanded {
+                    layout.closeExpanded()
+                } else {
+                    layout.expanded = true
+                    if !DesktopWindow.isFullScreen { DesktopWindow.toggleFullScreen() }
+                }
+            }
                 .disabled(song == nil)
         }
         .padding(.trailing, 8)

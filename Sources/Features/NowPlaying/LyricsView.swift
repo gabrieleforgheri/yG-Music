@@ -96,9 +96,14 @@ struct LyricsView: View {
     let song: Song
     let lyric: LyricsPayload.Lyric
     let tint: Color
+    /// Sul Mac, dentro il pannello a destra o la vista allargata: solo le righe,
+    /// senza testata né comandi (ci sono già attorno), con questo corpo del carattere.
+    var embeddedFontSize: CGFloat? = nil
 
     @State private var isVisible = false
     @State private var dragOffset: CGFloat = 0
+
+    private var isEmbedded: Bool { embeddedFontSize != nil }
 
     private var background: Color { LyricsPalette.background(from: tint) }
     private var lines: [LyricsPayload.Line] { lyric.line ?? [] }
@@ -117,14 +122,14 @@ struct LyricsView: View {
                 background.ignoresSafeArea()
 
                 VStack(spacing: 0) {
-                    header
+                    if !isEmbedded { header }
 
                     ScrollViewReader { scroller in
                         ScrollView(showsIndicators: false) {
                             VStack(alignment: .leading, spacing: 20) {
                                 ForEach(Array(lines.enumerated()), id: \.offset) { index, line in
                                     Text(line.value.isEmpty ? "♪" : line.value)
-                                        .font(Typography.system(25, .bold))
+                                        .font(Typography.system(embeddedFontSize ?? 25, .bold))
                                         .foregroundStyle(colour(for: index))
                                         .fixedSize(horizontal: false, vertical: true)
                                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -160,12 +165,12 @@ struct LyricsView: View {
                         }
                     }
 
-                    footer
+                    if !isEmbedded { footer }
                 }
             }
-            .offset(y: isVisible ? dragOffset : proxy.size.height)
+            .offset(y: isEmbedded ? 0 : isVisible ? dragOffset : proxy.size.height)
             .gesture(
-                DragGesture(minimumDistance: 12)
+                isEmbedded ? nil : DragGesture(minimumDistance: 12)
                     .onChanged { value in
                         dragOffset = max(0, value.translation.height)
                     }

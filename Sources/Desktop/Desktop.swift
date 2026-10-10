@@ -41,8 +41,6 @@ final class DesktopLayout: ObservableObject {
     @Published var panelWidth: CGFloat { didSet { defaults.set(Double(panelWidth), forKey: "desktop.panelWidth") } }
     /// "In riproduzione" allargato a tutta la finestra, sopra tutto tranne la barra dei comandi.
     @Published var expanded = false
-    /// Il lettore grande a tutto schermo.
-    @Published var fullScreen = false
 
     /// Il testo del campo di ricerca nella barra in alto.
     @Published var query = ""
@@ -75,6 +73,12 @@ final class DesktopLayout: ObservableObject {
 
     var isCompact: Bool { libWidth <= Self.libIcons }
 
+    /// Chiude la vista allargata e, se serve, esce dallo schermo intero.
+    func closeExpanded() {
+        if DesktopWindow.isFullScreen { DesktopWindow.toggleFullScreen() }
+        expanded = false
+    }
+
     func toggle(_ which: Panel) { panel = panel == which ? nil : which }
 
     // MARK: Pagine
@@ -106,6 +110,29 @@ final class DesktopLayout: ObservableObject {
     /// Il campo di ricerca è cambiato: scrivendo si passa alla pagina Cerca.
     func showSearch() {
         if path.last != .search { path.append(.search) }
+    }
+}
+
+/// La finestra del Mac. Catalyst non ha un comando per lo schermo intero: lo si
+/// chiede alla finestra di AppKit che sta sotto.
+enum DesktopWindow {
+
+    private static var window: NSObject? {
+        #if targetEnvironment(macCatalyst)
+        let app = (NSClassFromString("NSApplication") as? NSObject.Type)?.value(forKey: "sharedApplication") as? NSObject
+        return (app?.value(forKey: "keyWindow") ?? app?.value(forKey: "mainWindow")) as? NSObject
+        #else
+        return nil
+        #endif
+    }
+
+    static var isFullScreen: Bool {
+        // NSWindow.StyleMask.fullScreen
+        ((window?.value(forKey: "styleMask") as? UInt) ?? 0) & (1 << 14) != 0
+    }
+
+    static func toggleFullScreen() {
+        _ = window?.perform(Selector(("toggleFullScreen:")), with: nil)
     }
 }
 

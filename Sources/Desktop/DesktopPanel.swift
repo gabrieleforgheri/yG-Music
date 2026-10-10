@@ -238,6 +238,7 @@ struct DesktopNextCard: View {
                         .foregroundStyle(Theme.Color.textPrimary)
                     Spacer()
                     DesktopLinkText(text: t("Apri la coda"), size: 14, weight: .bold, color: Theme.Color.textSecondary) {
+                        layout.closeExpanded()
                         layout.panel = .queue
                     }
                 }
@@ -277,7 +278,7 @@ struct DesktopLyricsPanel: View {
     var body: some View {
         Group {
             if let song = player.currentSong, let lyrics = details.lyrics {
-                LyricsView(song: song, lyric: lyrics, tint: details.tint)
+                LyricsView(song: song, lyric: lyrics, tint: details.tint, embeddedFontSize: 22)
             } else {
                 Text(player.currentSong == nil ? "" : t("Nessun testo per questo brano"))
                     .font(Typography.system(16, .bold))
