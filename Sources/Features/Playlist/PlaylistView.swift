@@ -201,7 +201,7 @@ struct PlaylistView: View {
             )
         }
         .slideUpSheet(item: $savedInTarget, heightRatio: 0.62) { SavedInSheet(song: $0) }
-        .fullScreenCover(isPresented: $isArtworkFullScreen) {
+        .appCover(isPresented: $isArtworkFullScreen) {
             ArtworkViewer(coverArt: playlist?.coverArt ?? allTracks.first?.coverArt, tint: tint)
         }
         .slideUpSheet(isPresented: $isMenuPresented, heightRatio: 0.55) {
@@ -219,7 +219,7 @@ struct PlaylistView: View {
                 shareURL: session.isRuscello ? playlist.flatMap { YGLink.playlist($0, base: session.client?.server.baseURL) } : nil
             )
         }
-        .fullScreenCover(isPresented: $isFinding) {
+        .appCover(isPresented: $isFinding) {
             FindInListView(
                 title: "Cerca in questa playlist",
                 songs: allTracks,

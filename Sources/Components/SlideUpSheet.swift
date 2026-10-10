@@ -223,6 +223,14 @@ struct SlideUpSheet<SheetContent: View>: View {
 }
 
 extension View {
+    /// Una pagina a tutto schermo (copertina grande, "Cerca in questa playlist") che
+    /// riceve gli oggetti dell'app: sul Mac la presentazione non li eredita e cadeva.
+    func appCover<Cover: View>(isPresented: Binding<Bool>, @ViewBuilder content: @escaping () -> Cover) -> some View {
+        AppObjectsReader { objects in
+            fullScreenCover(isPresented: isPresented) { objects.inject(content()) }
+        }
+    }
+
     /// Presenta una tendina a filo schermo al posto del foglio di sistema.
     func slideUpSheet<SheetContent: View>(
         isPresented: Binding<Bool>,

@@ -38,6 +38,10 @@ enum DebugAutoLogin {
         case "genre" where parts.count == 2: return .genre(name: parts[1])
         case "liked": return .likedSongs
         case "settings": return .settings
+        case "stats": return .listeningStats
+        case "recent": return .recentlyPlayed
+        case "downloads": return .downloads
+        case "news": return .whatsNew
         default: return nil
         }
     }

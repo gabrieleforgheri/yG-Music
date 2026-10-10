@@ -81,7 +81,7 @@ struct AlbumView: View {
             SongActionSheet(song: $0, list: (albumId, album?.name ?? placeholderTitle))
         }
         .slideUpSheet(item: $savedInTarget, heightRatio: 0.62) { SavedInSheet(song: $0) }
-        .fullScreenCover(isPresented: $isArtworkFullScreen) {
+        .appCover(isPresented: $isArtworkFullScreen) {
             ArtworkViewer(coverArt: album?.coverArt, tint: tint)
         }
         #if DEBUG

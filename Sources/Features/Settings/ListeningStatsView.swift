@@ -197,7 +197,8 @@ struct StatTile: View {
     }
 
     private var tileArtworkSize: CGFloat {
-        (UIScreen.main.bounds.width - Theme.Metric.screenPadding * 2 - 12) / 2 - 28
+        // sul Mac la colonna è larga quanto si vuole: l'immagine resta a misura di card
+        Platform.isDesktop ? 146 : (UIScreen.main.bounds.width - Theme.Metric.screenPadding * 2 - 12) / 2 - 28
     }
 }
 

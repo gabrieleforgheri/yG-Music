@@ -15,6 +15,14 @@ struct ArtworkViewer: View {
     @State private var isVisible = false
 
     var body: some View {
+        GeometryReader { proxy in
+            // sul Mac lo schermo non è la finestra: la copertina sta dentro questa
+            content(side: Platform.isDesktop ? max(120, min(proxy.size.width, proxy.size.height) - 96) : UIScreen.main.bounds.width - 24)
+                .frame(width: proxy.size.width, height: proxy.size.height)
+        }
+    }
+
+    private func content(side: CGFloat) -> some View {
         ZStack {
             // Un fondo tinto dalla copertina, come nel resto del lettore.
             LinearGradient(
@@ -25,7 +33,7 @@ struct ArtworkViewer: View {
             .ignoresSafeArea()
             .opacity(isVisible ? 1 : 0)
 
-            image
+            image(side: side)
                 .scaleEffect(zoom)
                 .offset(dragOffset)
                 .gesture(
@@ -84,10 +92,8 @@ struct ArtworkViewer: View {
         }
     }
 
-    private var image: some View {
-        let side = UIScreen.main.bounds.width - 24
-
-        return Group {
+    private func image(side: CGFloat) -> some View {
+        Group {
             if let local = downloads.localArtworkURL(for: coverArt) ?? session.client?.coverArtURL(coverArt, size: 1200) {
                 AsyncImage(url: local, transaction: Transaction(animation: .easeOut(duration: 0.2))) { phase in
                     if case .success(let loaded) = phase {

@@ -66,7 +66,7 @@ struct GenreView: View {
                             .padding(.bottom, 12)
 
                         LazyVGrid(
-                            columns: [GridItem(.flexible(), spacing: 16), GridItem(.flexible(), spacing: 16)],
+                            columns: gridColumns,
                             spacing: 20
                         ) {
                             ForEach(playlists) { playlist in
@@ -99,7 +99,7 @@ struct GenreView: View {
                             .padding(.bottom, 12)
 
                         LazyVGrid(
-                            columns: [GridItem(.flexible(), spacing: 16), GridItem(.flexible(), spacing: 16)],
+                            columns: gridColumns,
                             spacing: 20
                         ) {
                             ForEach(albums) { album in
@@ -170,8 +170,15 @@ struct GenreView: View {
         .slideUpSheet(item: $songMenuTarget, heightRatio: 0.62) { SongActionSheet(song: $0) }
     }
 
+    /// Sul telefono due colonne larghe mezza pagina; sul Mac quante ne stanno nella colonna.
     private var gridItemSize: CGFloat {
-        (UIScreen.main.bounds.width - Theme.Metric.screenPadding * 2 - 16) / 2
+        Platform.isDesktop ? 160 : (UIScreen.main.bounds.width - Theme.Metric.screenPadding * 2 - 16) / 2
+    }
+
+    private var gridColumns: [GridItem] {
+        Platform.isDesktop
+            ? [GridItem(.adaptive(minimum: 160), spacing: 16, alignment: .topLeading)]
+            : [GridItem(.flexible(), spacing: 16), GridItem(.flexible(), spacing: 16)]
     }
 
     private var isPlayingThisGenre: Bool {

@@ -144,7 +144,7 @@ struct LikedSongsView: View {
                 isDescending: $isDescending
             )
         }
-        .fullScreenCover(isPresented: $isFinding) {
+        .appCover(isPresented: $isFinding) {
             FindInListView(
                 title: "Cerca nei brani che ti piacciono",
                 songs: source,
