@@ -69,7 +69,15 @@ struct LibraryView: View {
     enum LibraryLayout { case list, grid }
 
     var body: some View {
-        if Platform.isDesktop { desktopBody } else { phoneBody }
+        if Platform.isDesktop {
+            desktopBody
+                // le scorciatoie ⌥⇧0/1/3/4 scelgono il filtro
+                .onReceive(DesktopLayout.shared.$libraryFilter) { raw in
+                    if let wanted = LibraryFilter(rawValue: raw) { filter = wanted }
+                }
+        } else {
+            phoneBody
+        }
     }
 
     private var phoneBody: some View {

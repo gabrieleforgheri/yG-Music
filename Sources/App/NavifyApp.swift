@@ -30,5 +30,8 @@ struct NavifyApp: App {
                 .preferredColorScheme(Theme.scheme)
                 .tint(Theme.Color.accent)
         }
+        #if targetEnvironment(macCatalyst)
+        .commands { DesktopCommands(session: session, player: player, library: library) }
+        #endif
     }
 }

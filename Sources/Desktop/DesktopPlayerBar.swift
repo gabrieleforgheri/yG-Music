@@ -18,7 +18,6 @@ struct DesktopPlayerBar: View {
     /// Valore mostrato mentre si trascina la barra del tempo.
     @State private var scrubValue: Double = 0
     /// Il volume da ridare togliendo il silenzioso.
-    @State private var volumeBeforeMute: Float?
 
     private var song: Song? { player.currentSong }
 
@@ -145,7 +144,7 @@ struct DesktopPlayerBar: View {
                 help: player.volume > 0 ? "Silenzia" : "Riattiva audio", action: toggleMute
             )
             DesktopSlider(value: Double(player.volume)) { _, value in
-                volumeBeforeMute = nil
+                layout.volumeBeforeMute = nil
                 player.volume = Float(value)
             }
             .frame(width: 93)
@@ -168,15 +167,7 @@ struct DesktopPlayerBar: View {
         .padding(.trailing, 8)
     }
 
-    private func toggleMute() {
-        if player.volume > 0 {
-            volumeBeforeMute = player.volume
-            player.volume = 0
-        } else {
-            player.volume = volumeBeforeMute ?? 1
-            volumeBeforeMute = nil
-        }
-    }
+    private func toggleMute() { layout.toggleMute(player) }
 
     static func clock(_ seconds: Double) -> String {
         let total = Int(max(0, seconds.isFinite ? seconds : 0))

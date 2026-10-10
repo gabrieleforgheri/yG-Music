@@ -173,6 +173,12 @@ struct PlaylistView: View {
             )
         }
         .toolbar(.hidden, for: .navigationBar)
+        // ⌘F sul Mac, se questa è la pagina in vista
+        .onReceive(DesktopLayout.shared.$findInPage.dropFirst()) { _ in
+            guard case .playlist(let id, _) = DesktopLayout.shared.path.last, id == playlistId else { return }
+            isFilterOpen = true
+            isFilterFocused = true
+        }
         .task { await load() }
         .task(id: isSmartOn) { picks = isSmartOn ? await player.smartPicks(for: playlistId) : [] }
         #if DEBUG

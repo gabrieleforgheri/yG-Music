@@ -48,6 +48,20 @@ final class DesktopLayout: ObservableObject {
     @Published var focusSearch = 0
     /// Cresce quando ⌘F chiede "Cerca in questa pagina".
     @Published var findInPage = 0
+    /// Il filtro della libreria chiesto da una scorciatoia (`LibraryView.LibraryFilter`).
+    @Published var libraryFilter = ""
+    /// Il volume da ritrovare togliendo il silenzioso.
+    var volumeBeforeMute: Float?
+
+    func toggleMute(_ player: PlayerEngine) {
+        if player.volume > 0 {
+            volumeBeforeMute = player.volume
+            player.volume = 0
+        } else {
+            player.volume = volumeBeforeMute ?? 1
+            volumeBeforeMute = nil
+        }
+    }
 
     /// Le pagine aperte sopra la Home, e quelle da cui si è tornati indietro.
     @Published var path: [Route] = [] {
