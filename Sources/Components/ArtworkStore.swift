@@ -24,7 +24,7 @@ final class ArtworkStore: ObservableObject {
     init() {
         memory.countLimit = 600
         memory.totalCostLimit = 120 << 20
-        let base = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+        let base = Platform.folder(.cachesDirectory)
         directory = base.appendingPathComponent("artwork", isDirectory: true)
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
     }

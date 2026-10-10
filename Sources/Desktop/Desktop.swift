@@ -9,6 +9,27 @@ enum Platform {
     #else
     static let isDesktop = false
     #endif
+
+    /// Una cartella di sistema dell'app. Sul Mac l'app non è in una sandbox e
+    /// quelle cartelle sono di tutte le app: ci va una sottocartella col suo nome,
+    /// o cache e download finiscono sciolti in `~/Library`.
+    static func folder(_ which: FileManager.SearchPathDirectory) -> URL {
+        let base = FileManager.default.urls(for: which, in: .userDomainMask)[0]
+        guard isDesktop else { return base }
+        let own = base.appendingPathComponent(Bundle.main.bundleIdentifier ?? "com.gabrieleforghieri.ygmusic", isDirectory: true)
+        try? FileManager.default.createDirectory(at: own, withIntermediateDirectories: true)
+        return own
+    }
+
+    /// Il nome con cui il dispositivo si presenta (Connect, password per le app).
+    /// Sul Mac `UIDevice` dice solo "Mac": si prende il nome di rete del computer.
+    static var deviceName: String {
+        guard isDesktop else { return UIDevice.current.name }
+        var buffer = [CChar](repeating: 0, count: 256)
+        guard gethostname(&buffer, buffer.count) == 0 else { return "Mac" }
+        let host = String(cString: buffer).components(separatedBy: ".")[0].replacingOccurrences(of: "-", with: " ")
+        return host.isEmpty ? "Mac" : host
+    }
 }
 
 /// Stato dell'impalcatura da scrivania: pannello a destra, larghezze delle

@@ -20,7 +20,7 @@ actor LibraryCache {
     private let directory: URL
 
     init() {
-        let base = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+        let base = Platform.folder(.cachesDirectory)
         directory = base.appendingPathComponent("library", isDirectory: true)
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
     }

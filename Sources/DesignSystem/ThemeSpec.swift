@@ -282,7 +282,7 @@ final class ThemeStore: ObservableObject {
     }
 
     static var customURL: URL {
-        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        Platform.folder(.applicationSupportDirectory)
             .appendingPathComponent("theme.json")
     }
 

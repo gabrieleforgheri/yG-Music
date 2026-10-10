@@ -80,7 +80,7 @@ final class DownloadManager: ObservableObject {
     private static let knownExtensions = ["mp3", "flac", "m4a", "aac", "ogg", "opus", "wav"]
 
     init() {
-        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        let base = Platform.folder(.applicationSupportDirectory)
         root = base.appendingPathComponent("Downloads", isDirectory: true)
         audioDirectory = root.appendingPathComponent("audio", isDirectory: true)
         artworkDirectory = root.appendingPathComponent("artwork", isDirectory: true)

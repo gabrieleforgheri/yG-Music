@@ -18,7 +18,7 @@ enum YrbLogin {
         let verifier: String
     }
 
-    static func start(deviceName: String = UIDevice.current.name) -> Start {
+    static func start(deviceName: String = Platform.deviceName) -> Start {
         let verifier = Data((0..<32).map { _ in UInt8.random(in: .min ... .max) }).base64URL
         let challenge = Data(SHA256.hash(data: Data(verifier.utf8))).base64URL
         var components = URLComponents(url: server.appendingPathComponent("auth/login"), resolvingAgainstBaseURL: false)!

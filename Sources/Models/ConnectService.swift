@@ -49,7 +49,7 @@ final class ConnectService: ObservableObject {
     }()
 
     var deviceName: String {
-        get { UserDefaults.standard.string(forKey: "connect.nome") ?? UIDevice.current.name }
+        get { UserDefaults.standard.string(forKey: "connect.nome") ?? Platform.deviceName }
         set {
             let name = String(newValue.trimmingCharacters(in: .whitespaces).prefix(60))
             UserDefaults.standard.set(name.isEmpty ? nil : name, forKey: "connect.nome")
@@ -95,7 +95,7 @@ final class ConnectService: ObservableObject {
         let query = [
             URLQueryItem(name: "device", value: deviceId),
             URLQueryItem(name: "name", value: deviceName),
-            URLQueryItem(name: "kind", value: "phone")
+            URLQueryItem(name: "kind", value: Platform.isDesktop ? "computer" : "phone")
         ]
         guard let url = ruscello.url("connect", query: query) else { return }
         streamTask = Task { [weak self] in

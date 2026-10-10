@@ -7,7 +7,7 @@ import Foundation
 final class AudioCache {
     static let shared = AudioCache()
 
-    private let directory = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+    private let directory = Platform.folder(.cachesDirectory)
         .appendingPathComponent("riproduzione", isDirectory: true)
     private var inFlight: [String: Task<URL, Error>] = [:]
     /// ponytail: tetto a numero di file, non a spazio; a misura se i FLAC lo riempiono troppo.
