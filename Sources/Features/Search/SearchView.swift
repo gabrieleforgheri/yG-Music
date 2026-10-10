@@ -12,6 +12,7 @@ struct SearchView: View {
     @EnvironmentObject private var connectivity: Connectivity
 
     @StateObject private var model = SearchViewModel()
+    @ObservedObject private var layout = DesktopLayout.shared
     /// Percorso di navigazione della scheda Cerca, per spingere le pagine
     /// direttamente senza passare dal coordinatore e dalla sua attesa.
     @State private var isSearching = false
@@ -30,6 +31,51 @@ struct SearchView: View {
     }
 
     var body: some View {
+        Group {
+            if Platform.isDesktop { desktopContent } else { phoneContent }
+        }
+        .toolbar(.hidden, for: .navigationBar)
+        // La tastiera copre il contenuto invece di spingerlo: così la barra
+        // inferiore resta ferma al suo posto sotto di essa.
+        .ignoresSafeArea(.keyboard, edges: .bottom)
+        .animation(Theme.Motion.control, value: isSearching)
+        .task {
+            model.client = session.client
+            model.typingDelayMs = session.me?.searchTypingMs ?? 280
+            await model.loadBrowse()
+        }
+
+        #if DEBUG
+        .onAppear {
+            if DebugAutoLogin.initialOverlay == "search" {
+                isSearching = true
+                isFieldFocused = true
+            }
+        }
+        #endif
+        .slideUpSheet(item: $songMenuTarget, heightRatio: 0.62) { SongActionSheet(song: $0) }
+    }
+
+    /// Sul Mac il campo è nella barra in alto (`DesktopLayout.query`): qui solo
+    /// i generi da sfogliare, o i filtri e i risultati (`Search.svelte`, `layout.desktop`).
+    private var desktopContent: some View {
+        VStack(spacing: 0) {
+            if model.query.trimmingCharacters(in: .whitespaces).isEmpty {
+                browseContent.padding(.top, 16)
+            } else {
+                scopeChips
+                    .padding(.horizontal, Theme.Metric.screenPadding)
+                    .padding(.vertical, 16)
+                resultsContent
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .background(Theme.Color.base)
+        .onAppear { model.query = layout.query }
+        .onChange(of: layout.query) { _, text in model.query = text }
+    }
+
+    private var phoneContent: some View {
         ZStack(alignment: .top) {
             Theme.Color.base.ignoresSafeArea()
 
@@ -61,26 +107,6 @@ struct SearchView: View {
             .offset(y: isSearching ? 0 : 16)
             .allowsHitTesting(isSearching)
         }
-        .toolbar(.hidden, for: .navigationBar)
-        // La tastiera copre il contenuto invece di spingerlo: così la barra
-        // inferiore resta ferma al suo posto sotto di essa.
-        .ignoresSafeArea(.keyboard, edges: .bottom)
-        .animation(Theme.Motion.control, value: isSearching)
-        .task {
-            model.client = session.client
-            model.typingDelayMs = session.me?.searchTypingMs ?? 280
-            await model.loadBrowse()
-        }
-
-        #if DEBUG
-        .onAppear {
-            if DebugAutoLogin.initialOverlay == "search" {
-                isSearching = true
-                isFieldFocused = true
-            }
-        }
-        #endif
-        .slideUpSheet(item: $songMenuTarget, heightRatio: 0.62) { SongActionSheet(song: $0) }
     }
 
     // MARK: Pagina di partenza
@@ -137,7 +163,9 @@ struct SearchView: View {
                     .padding(.horizontal, Theme.Metric.screenPadding)
 
                 LazyVGrid(
-                    columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)],
+                    columns: Platform.isDesktop
+                        ? [GridItem(.adaptive(minimum: 150), spacing: 12)]
+                        : [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)],
                     spacing: 12
                 ) {
                     ForEach(model.genres) { genre in
@@ -222,21 +250,24 @@ struct SearchView: View {
             }
 
             if !model.query.isEmpty {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        ForEach(SearchScope.allCases) { option in
-                            FilterChip(title: t(option.rawValue), isSelected: scope == option) {
-                                withAnimation(Theme.Motion.control) { scope = option }
-                            }
-                        }
-                    }
-                }
-                .transition(.opacity)
+                scopeChips.transition(.opacity)
             }
         }
         .padding(.horizontal, Theme.Metric.screenPadding)
         .padding(.top, 6)
         .padding(.bottom, 12)
+    }
+
+    private var scopeChips: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(SearchScope.allCases) { option in
+                    FilterChip(title: t(option.rawValue), isSelected: scope == option) {
+                        withAnimation(Theme.Motion.control) { scope = option }
+                    }
+                }
+            }
+        }
     }
 
     /// Elenco dei contenuti aperti di recente, con il pulsante per salvarli

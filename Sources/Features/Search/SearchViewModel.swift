@@ -25,10 +25,13 @@ final class SearchViewModel: ObservableObject {
     private static let recentKey = "recentSearchItems"
 
     init() {
-        if let data = UserDefaults.standard.data(forKey: Self.recentKey),
-           let stored = try? JSONDecoder().decode([RecentSearchItem].self, from: data) {
-            recentItems = stored
-        }
+        recentItems = Self.storedRecents()
+    }
+
+    /// Le ricerche recenti salvate: le legge anche la tendina sotto il campo del Mac.
+    static func storedRecents() -> [RecentSearchItem] {
+        guard let data = UserDefaults.standard.data(forKey: recentKey) else { return [] }
+        return (try? JSONDecoder().decode([RecentSearchItem].self, from: data)) ?? []
     }
 
     var hasResults: Bool {

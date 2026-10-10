@@ -17,6 +17,9 @@ struct DesktopTopBar: View {
 
     @FocusState private var isFieldFocused: Bool
     @State private var isFieldHovered = false
+    /// Le ricerche recenti nella tendina sotto il campo, lette quando ci si entra.
+    @State private var recents: [RecentSearchItem] = []
+    @State private var showsRecents = false
 
     var body: some View {
         ZStack {
@@ -43,6 +46,34 @@ struct DesktopTopBar: View {
             if !text.isEmpty { layout.showSearch() }
         }
         .onChange(of: layout.focusSearch) { _, _ in isFieldFocused = true }
+        .onChange(of: isFieldFocused) { _, focused in
+            if focused { recents = SearchViewModel.storedRecents() }
+            showsRecents = focused
+        }
+        // ponytail: su Catalyst un clic fuori non toglie il fuoco al campo; la tendina
+        // si chiude scegliendo, scrivendo, con Esc o cambiando pagina, non con un clic qualsiasi
+        .onChange(of: layout.path) { _, _ in showsRecents = false }
+    }
+
+    /// Le ricerche recenti sotto il campo vuoto, come la tendina di Spotify.
+    private var recentsDropdown: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text("Ricerche recenti")
+                .font(Typography.system(16, .bold))
+                .foregroundStyle(Theme.Color.textPrimary)
+                .padding(.horizontal, 8)
+                .padding(.bottom, 8)
+            ForEach(recents.prefix(8)) { item in
+                DesktopRecentRow(item: item) {
+                    isFieldFocused = false
+                    showsRecents = false
+                    layout.open(item.route)
+                }
+            }
+        }
+        .padding(EdgeInsets(top: 12, leading: 8, bottom: 8, trailing: 8))
+        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color(hex: 0x282828)))
+        .shadow(color: .black.opacity(0.3), radius: 12, y: 16)
     }
 
     private func arrow(_ symbol: String, help: String, isEnabled: Bool, action: @escaping () -> Void) -> some View {
@@ -80,6 +111,10 @@ struct DesktopTopBar: View {
             .textInputAutocapitalization(.never)
             .focused($isFieldFocused)
             .onSubmit { isFieldFocused = false }
+            .onKeyPress(.escape) {
+                isFieldFocused = false
+                return .handled
+            }
             .accessibilityIdentifier("search.field")
 
             if !layout.query.isEmpty {
@@ -116,6 +151,11 @@ struct DesktopTopBar: View {
         .contentShape(Capsule())
         .onTapGesture { isFieldFocused = true }
         .onHover { isFieldHovered = $0 }
+        .overlay(alignment: .top) {
+            if showsRecents, layout.query.trimmingCharacters(in: .whitespaces).isEmpty, !recents.isEmpty {
+                recentsDropdown.offset(y: 54)
+            }
+        }
     }
 
     // MARK: A destra
@@ -192,5 +232,43 @@ struct DesktopRoundButton: View {
         .onHover { isHovered = $0 }
         .help(t(help))
         .accessibilityLabel(t(help))
+    }
+}
+
+/// Una riga della tendina delle ricerche recenti.
+private struct DesktopRecentRow: View {
+
+    let item: RecentSearchItem
+    let action: () -> Void
+
+    @State private var isHovered = false
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 12) {
+                if item.kind == .artist {
+                    ArtistAvatar(artistId: item.id, size: 48)
+                } else {
+                    Artwork(coverArt: item.coverArt, size: 48, cornerRadius: 4, placeholderSymbol: item.kind.placeholderSymbol)
+                }
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(item.title)
+                        .font(Typography.system(15))
+                        .foregroundStyle(Theme.Color.textPrimary)
+                        .lineLimit(1)
+                    Text(item.subtitle)
+                        .font(Typography.system(13))
+                        .foregroundStyle(Theme.Color.textSecondary)
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 8)
+            .padding(.vertical, 6)
+            .background(RoundedRectangle(cornerRadius: 4).fill(Color.white.opacity(isHovered ? 0.08 : 0)))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { isHovered = $0 }
     }
 }

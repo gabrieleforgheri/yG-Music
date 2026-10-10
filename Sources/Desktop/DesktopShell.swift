@@ -37,6 +37,8 @@ struct DesktopShell: View {
             VStack(spacing: 0) {
                 DesktopTopBar()
                     .frame(height: 64)
+                    // la tendina delle ricerche recenti scende sopra le pagine
+                    .zIndex(1)
 
                 HStack(spacing: 0) {
                     LibraryView()
