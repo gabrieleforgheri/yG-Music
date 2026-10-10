@@ -38,14 +38,13 @@ struct DesktopExpandedNow: View {
     }
 
     @State private var chosen: Mode?
-    @State private var canvasURL: URL?
     @State private var menuTarget: Song?
     @State private var isFullScreen = DesktopWindow.isFullScreen
 
     private func isAvailable(_ mode: Mode) -> Bool {
         switch mode {
         case .cover: return true
-        case .canvas: return canvasURL != nil
+        case .canvas: return details.canvasURL != nil
         case .artist: return details.artist != nil
         case .lyrics: return !(details.lyrics?.line ?? []).isEmpty
         }
@@ -53,7 +52,7 @@ struct DesktopExpandedNow: View {
 
     private var mode: Mode {
         if let chosen, chosen != .canvas, isAvailable(chosen) { return chosen }
-        return canvasURL != nil ? .canvas : .cover
+        return details.canvasURL != nil ? .canvas : .cover
     }
 
     var body: some View {
@@ -100,7 +99,9 @@ struct DesktopExpandedNow: View {
                     .opacity(0)
             }
             .task(id: song.id) { await details.load(song, client: session.client) }
-            .task(id: song.id) { await loadCanvas(song) }
+            .task(id: song.id) {
+                await details.loadCanvas(song, session: session, connectivity: connectivity, reduceMotion: reduceMotion)
+            }
             .slideUpSheet(item: $menuTarget, heightRatio: 0.62) { SongActionSheet(song: $0) }
         }
     }
@@ -141,7 +142,7 @@ struct DesktopExpandedNow: View {
     private func stage(_ song: Song, height: CGFloat, width: CGFloat) -> some View {
         switch mode {
         case .canvas:
-            if let canvasURL {
+            if let canvasURL = details.canvasURL {
                 CanvasView(url: canvasURL, isPlaying: player.isPlaying)
                     .id(canvasURL)
                     .frame(width: height * 9 / 16, height: height)
@@ -191,16 +192,5 @@ struct DesktopExpandedNow: View {
             DesktopNextCard()
         }
         .frame(maxWidth: 1400)
-    }
-
-    private struct CanvasPayload: Decodable { let url: URL? }
-
-    /// Come nel lettore del telefono: solo su Ruscello, se le impostazioni lo consentono.
-    private func loadCanvas(_ song: Song) async {
-        canvasURL = nil
-        let allowed = connectivity.isExpensive ? session.canvasCellular : session.canvasWifi
-        guard allowed, !reduceMotion, !connectivity.isOffline, let ruscello = session.ruscello else { return }
-        let url = (try? await ruscello.get("brano/\(song.id)/canvas", as: CanvasPayload.self))?.url
-        if !Task.isCancelled { canvasURL = url }
     }
 }

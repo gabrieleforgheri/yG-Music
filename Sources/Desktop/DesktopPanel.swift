@@ -26,7 +26,24 @@ final class NowDetails: ObservableObject {
     @Published var lyrics: LyricsPayload.Lyric?
     @Published var artist: Artist?
     @Published var artistInfo: ArtistInfo?
+    /// Il Canvas di Spotify del brano, se ne ha uno e le impostazioni lo consentono.
+    @Published var canvasURL: URL?
     private var songId: String?
+    private var canvasSongId: String?
+
+    private struct CanvasPayload: Decodable { let url: URL? }
+
+    /// Come nel lettore del telefono: solo su Ruscello, per rete secondo le
+    /// Impostazioni, mai con Riduci movimento.
+    func loadCanvas(_ song: Song?, session: AppSession, connectivity: Connectivity, reduceMotion: Bool) async {
+        guard canvasSongId != song?.id else { return }
+        canvasSongId = song?.id
+        canvasURL = nil
+        let allowed = connectivity.isExpensive ? session.canvasCellular : session.canvasWifi
+        guard let song, allowed, !reduceMotion, !connectivity.isOffline, let ruscello = session.ruscello else { return }
+        let url = (try? await ruscello.get("brano/\(song.id)/canvas", as: CanvasPayload.self))?.url
+        if canvasSongId == song.id { canvasURL = url }
+    }
 
     func load(_ song: Song?, client: SubsonicClient?) async {
         guard let song, let client else { return }
@@ -67,19 +84,54 @@ struct DesktopNowPanel: View {
     @EnvironmentObject private var library: LibraryStore
     @ObservedObject private var layout = DesktopLayout.shared
     @StateObject private var details = NowDetails()
+    @EnvironmentObject private var connectivity: Connectivity
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var menuTarget: Song?
     @State private var savedInTarget: Song?
+    /// Il primo fotogramma del Canvas è pronto: prende il posto della copertina.
+    @State private var canvasOn = false
 
     var body: some View {
         if let song = player.currentSong {
-            VStack(spacing: 0) {
-                header(song)
+            // col Canvas il video parte dal bordo in alto del pannello, sotto la testata
+            // trasparente, e il titolo gli sta sopra (webapp `NowPanel.svelte`)
+            ZStack(alignment: .top) {
                 GeometryReader { proxy in
                     ScrollView {
                         VStack(alignment: .leading, spacing: 16) {
-                            Artwork(coverArt: song.coverArt, size: proxy.size.width - 32, cornerRadius: 8)
-                            titleRow(song)
+                            if let url = details.canvasURL {
+                                CanvasView(url: url, isPlaying: player.isPlaying) {
+                                    withAnimation(.easeInOut(duration: 0.4)) { canvasOn = true }
+                                }
+                                .id(url)
+                                .frame(
+                                    width: proxy.size.width,
+                                    height: canvasOn ? min(proxy.size.width * 16 / 9, proxy.size.height * 0.8) : 1
+                                )
+                                .clipped()
+                                .overlay {
+                                    LinearGradient(
+                                        stops: [
+                                            .init(color: .black.opacity(0.45), location: 0),
+                                            .init(color: .clear, location: 0.22),
+                                            .init(color: .clear, location: 0.55),
+                                            .init(color: .black.opacity(0.75), location: 1)
+                                        ],
+                                        startPoint: .top, endPoint: .bottom
+                                    )
+                                    .allowsHitTesting(false)
+                                }
+                                .overlay(alignment: .bottom) {
+                                    if canvasOn { titleRow(song, size: 32).padding(16) }
+                                }
+                                .opacity(canvasOn ? 1 : 0)
+                                .padding(.horizontal, -16)
+                            }
+                            if !canvasOn {
+                                Artwork(coverArt: song.coverArt, size: proxy.size.width - 32, cornerRadius: 8)
+                                titleRow(song)
+                            }
                             if let lyrics = details.lyrics {
                                 LyricsCard(lyric: lyrics, tint: details.tint, elapsed: player.elapsed) {
                                     layout.toggle(.lyrics)
@@ -89,12 +141,19 @@ struct DesktopNowPanel: View {
                             DesktopNextCard()
                         }
                         .padding(.horizontal, 16)
-                        .padding(.top, 8)
+                        // 64 = la testata, che senza Canvas sta sopra la copertina
+                        .padding(.top, canvasOn ? 0 : 64)
                         .padding(.bottom, 16)
                     }
                 }
+                header(song)
+                    .shadow(color: .black.opacity(canvasOn ? 0.5 : 0), radius: 6, y: 1)
             }
             .task(id: song.id) { await details.load(song, client: session.client) }
+            .task(id: song.id) {
+                await details.loadCanvas(song, session: session, connectivity: connectivity, reduceMotion: reduceMotion)
+            }
+            .onChange(of: details.canvasURL) { _, _ in canvasOn = false }
             .slideUpSheet(item: $menuTarget, heightRatio: 0.62) { SongActionSheet(song: $0) }
             .slideUpSheet(item: $savedInTarget, heightRatio: 0.62) { SavedInSheet(song: $0) }
         }
@@ -122,10 +181,10 @@ struct DesktopNowPanel: View {
         .padding(.bottom, 8)
     }
 
-    private func titleRow(_ song: Song) -> some View {
+    private func titleRow(_ song: Song, size: CGFloat = 24) -> some View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
-                DesktopLinkText(text: song.title, size: 24, weight: .bold, color: Theme.Color.textPrimary) {
+                DesktopLinkText(text: song.title, size: size, weight: .bold, color: Theme.Color.textPrimary) {
                     if let id = song.albumId { layout.open(.album(id: id, title: song.album ?? "")) }
                 }
                 DesktopLinkText(text: song.artist ?? "", size: 16, color: Theme.Color.textSecondary) {
