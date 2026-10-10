@@ -158,6 +158,9 @@ struct LoginView: View {
                         .padding(.top, 26)
                         .padding(.bottom, 40)
                 }
+                // sul Mac una colonna al centro, non campi larghi quanto la finestra
+                .frame(maxWidth: Platform.isDesktop ? 440 : .infinity)
+                .frame(maxWidth: .infinity)
                 // Toccando fuori dai campi la tastiera scende.
                 .contentShape(Rectangle())
                 .onTapGesture { focusedField = nil }
