@@ -15,6 +15,7 @@ struct HomeView: View {
     @State private var ygFilter: YGHomeFilter = .all
     /// Quanto è stata scorsa la pagina: la barra in alto si opacizza salendo.
     @State private var scrollOffset: CGFloat = 0
+    @Environment(\.desktopMainWidth) private var mainWidth
 
     enum HomeFilter: String, CaseIterable, Identifiable {
         case all = "Tutti"
@@ -82,13 +83,16 @@ struct HomeView: View {
 
     private var topBar: some View {
         HStack(spacing: 10) {
-            Button {
-                withAnimation(Theme.Motion.sheet) { navigator.isSideMenuOpen = true }
-            } label: {
-                ProfileAvatar(name: session.username, size: 32)
+            // sul Mac il profilo è nella barra in alto
+            if !Platform.isDesktop {
+                Button {
+                    withAnimation(Theme.Motion.sheet) { navigator.isSideMenuOpen = true }
+                } label: {
+                    ProfileAvatar(name: session.username, size: 32)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Profilo e impostazioni")
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Profilo e impostazioni")
 
             if session.isRuscello {
                 ForEach(YGHomeFilter.allCases) { option in
@@ -166,7 +170,7 @@ struct HomeView: View {
                 .padding(.horizontal, Theme.Metric.screenPadding)
 
                 LazyVGrid(
-                    columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)],
+                    columns: quickPickColumns(mainWidth),
                     spacing: 8
                 ) {
                     ForEach(downloads.collections) { collection in
@@ -291,7 +295,7 @@ struct HomeView: View {
     /// Griglia 2×4 in cima alla Home: riquadri bassi con copertina a sinistra e titolo accanto.
     private var quickPicksGrid: some View {
         LazyVGrid(
-            columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)],
+            columns: quickPickColumns(mainWidth),
             spacing: 8
         ) {
             ForEach(model.quickPicks) { album in
@@ -313,7 +317,8 @@ struct HomeView: View {
                     ShelfCard(
                         coverArt: album.coverArt,
                         title: album.name,
-                        subtitle: album.artist
+                        subtitle: album.artist,
+                        playAlbumId: album.id
                     )
                 }
                 .buttonStyle(PressableButtonStyle(scale: 0.97))
@@ -388,6 +393,7 @@ struct MixCard: View {
                 .frame(width: side, alignment: .leading)
         }
         .frame(width: side)
+        .desktopCard(side: side)
     }
 }
 

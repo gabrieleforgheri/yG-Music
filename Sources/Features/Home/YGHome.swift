@@ -84,6 +84,7 @@ struct YGHomeContent: View {
     @EnvironmentObject private var navigator: Navigator
     @ObservedObject private var recents = RecentsStore.shared
     @StateObject private var model = YGHomeModel()
+    @Environment(\.desktopMainWidth) private var mainWidth
 
     private var isGrid: Bool { Theme.layout.home == .grid }
     private var data: YGHomeModel.Data { model.data }
@@ -128,7 +129,7 @@ struct YGHomeContent: View {
                 section(t("Consigliati per te")) {
                     Shelf(items: data.home.forYou, asGrid: isGrid) { pick in
                         NavigationLink(value: Route.album(id: pick.id, title: pick.name)) {
-                            ShelfCard(coverArt: pick.coverArt, title: pick.name, subtitle: pick.artist)
+                            ShelfCard(coverArt: pick.coverArt, title: pick.name, subtitle: pick.artist, playAlbumId: pick.id)
                         }
                         .buttonStyle(PressableButtonStyle(scale: 0.97))
                     }
@@ -244,7 +245,7 @@ struct YGHomeContent: View {
 
     private var tilesGrid: some View {
         LazyVGrid(
-            columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)],
+            columns: quickPickColumns(mainWidth),
             spacing: 8
         ) {
             ForEach(shownTiles) { tile in
@@ -372,7 +373,7 @@ struct YGHomeContent: View {
             section(title, showAll: showAll) {
                 Shelf(items: albums, asGrid: isGrid) { album in
                     NavigationLink(value: Route.album(id: album.id, title: album.name)) {
-                        ShelfCard(coverArt: album.coverArt, title: album.name, subtitle: album.artist)
+                        ShelfCard(coverArt: album.coverArt, title: album.name, subtitle: album.artist, playAlbumId: album.id)
                     }
                     .buttonStyle(PressableButtonStyle(scale: 0.97))
                     .collectionContextMenu(.album(album), in: navigator)
