@@ -41,7 +41,18 @@ struct PlaylistView: View {
     @State private var isAddPresented = false
     @State private var isConfirmingDelete = false
 
-        @Environment(\.desktopMainWidth) private var mainWidth
+    // Sul Mac: "Cerca in questa pagina" filtra la lista sul posto, e le righe di una
+    // playlist propria si riordinano trascinandole (`Playlist.svelte`, `layout.desktop`).
+    @State private var filter = ""
+    @State private var isFilterOpen = false
+    @FocusState private var isFilterFocused: Bool
+    /// La riga che si sta trascinando e il punto dove cadrebbe (fra 0 e il numero dei brani).
+    @State private var dragFrom: Int?
+    @State private var dropAt: Int?
+    /// L'ordine appena scelto, finché il server non lo conferma.
+    @State private var pendingOrder: [Song]?
+
+    @Environment(\.desktopMainWidth) private var mainWidth
     private var artworkSize: CGFloat { Hero.artSize(232, 0.58, mainWidth) }
 
     /// Ordinamenti offerti dal comando "Ordina".
@@ -55,7 +66,7 @@ struct PlaylistView: View {
         var id: String { rawValue }
     }
 
-    private var allTracks: [Song] { playlist?.tracks ?? [] }
+    private var allTracks: [Song] { pendingOrder ?? playlist?.tracks ?? [] }
 
     // Su Ruscello l'id dice che playlist è: le proprie si modificano; quelle di Deezer
     // (`dp-`) e di un altro utente (pubbliche, o da un link) si ascoltano soltanto.
@@ -95,7 +106,18 @@ struct PlaylistView: View {
             break
         }
         if isDescending { result.reverse() }
+        let words = filter.trimmingCharacters(in: .whitespaces)
+        if !words.isEmpty {
+            result = result.filter { song in
+                [song.title, song.artist ?? "", song.album ?? ""].contains { $0.localizedCaseInsensitiveContains(words) }
+            }
+        }
         return result
+    }
+
+    /// Solo nell'ordine della playlist, senza ricerca e senza consigli fra le righe.
+    private var isReorderable: Bool {
+        Platform.isDesktop && isOwn && sort == .custom && !isDescending && filter.isEmpty && picks.isEmpty
     }
 
     private var isPlayingThisPlaylist: Bool {
@@ -117,8 +139,14 @@ struct PlaylistView: View {
                             .transition(.move(edge: .top).combined(with: .opacity))
                     }
                     HeroStack { artworkHeader } info: { titleBlock }
-                    actionRow
-                    commandRow
+                    if Platform.isDesktop {
+                        desktopActionRow
+                        commandRow
+                        DesktopTrackHeader()
+                    } else {
+                        actionRow
+                        commandRow
+                    }
                     trackList
                     recommendedSection
                 }
@@ -159,7 +187,13 @@ struct PlaylistView: View {
         #endif
         .slideUpSheet(item: $songMenuTarget, heightRatio: 0.62) {
             // "Nascondi il brano" solo dove non si può togliere: nelle playlist non proprie
-            SongActionSheet(song: $0, list: isOwn ? nil : (playlistId, playlist?.name ?? placeholderName))
+            let song = $0
+            SongActionSheet(
+                song: song,
+                list: isOwn ? nil : (playlistId, playlist?.name ?? placeholderName),
+                // sul telefono è nel menu della pressione lunga
+                onRemoveFromPlaylist: Platform.isDesktop && isOwn ? { Task { await remove(song) } } : nil
+            )
         }
         .slideUpSheet(item: $savedInTarget, heightRatio: 0.62) { SavedInSheet(song: $0) }
         .fullScreenCover(isPresented: $isArtworkFullScreen) {
@@ -327,68 +361,134 @@ struct PlaylistView: View {
 
     private var actionRow: some View {
         HStack(spacing: 20) {
-            if isDeezer {
-                let saved = library.isSaved(playlistId: playlistId)
-                Button {
-                    if !saved { Haptics.check() }
-                    Task { await library.toggleSave(playlistId: playlistId) }
-                } label: {
-                    Image(systemName: saved ? "checkmark.circle.fill" : "plus.circle")
-                        .font(Typography.system(24))
-                        .foregroundStyle(saved ? Theme.Color.accent : Theme.Color.textSecondary)
-                }
-                .buttonStyle(PressableButtonStyle())
-                .accessibilityLabel(saved ? "Rimuovi dalla libreria" : "Salva nella libreria")
-            }
-
-            DownloadButton(state: downloads.state(forCollection: playlistId)) {
-                downloads.toggle(downloadRecord, songs: allTracks)
-            }
-
-            Button {
-                isMenuPresented = true
-            } label: {
-                Image(systemName: "ellipsis")
-                    .font(Typography.system(20))
-                    .foregroundStyle(Theme.Color.textSecondary)
-            }
-            .buttonStyle(PressableButtonStyle())
-            .accessibilityLabel("Altre opzioni per la playlist")
-
+            if isDeezer { saveButton }
+            downloadButton
+            moreButton
             Spacer()
-
-            Button {
-                player.toggleShuffle(smartOk: smartOk)
-            } label: {
-                Image(systemName: "shuffle")
-                    .font(Typography.system(22))
-                    .foregroundStyle(player.shuffleEnabled ? Theme.Color.accent : Theme.Color.textSecondary)
-                    .overlay(alignment: .topTrailing) {
-                        if isSmartOn {
-                            Image(systemName: "sparkle")
-                                .font(Typography.system(9, .bold))
-                                .foregroundStyle(Theme.Color.accent)
-                                .offset(x: 7, y: -5)
-                        }
-                    }
-            }
-            .buttonStyle(PressableButtonStyle())
-            .accessibilityLabel(player.shuffleEnabled ? "Disattiva riproduzione casuale" : "Attiva riproduzione casuale")
-
-            PrimaryPlayButton(isPlaying: isPlayingThisPlaylist) {
-                if isPlayingThisPlaylist {
-                    player.pause()
-                } else if player.shuffleEnabled {
-                    // Con la riproduzione casuale accesa il pulsante play parte
-                    // mescolato, invece di ignorare l'interruttore.
-                    player.playShuffled(songs: tracks, context: context)
-                } else {
-                    player.play(songs: tracks, startAt: 0, context: context)
-                }
-            }
+            shuffleButton
+            PrimaryPlayButton(isPlaying: isPlayingThisPlaylist, action: playTapped)
         }
         .padding(.horizontal, Theme.Metric.screenPadding)
         .padding(.bottom, 16)
+    }
+
+    /// Sul Mac prima play e casuale, a destra la ricerca nella pagina e l'ordinamento.
+    private var desktopActionRow: some View {
+        HStack(spacing: 24) {
+            PrimaryPlayButton(isPlaying: isPlayingThisPlaylist, size: 56, action: playTapped)
+            shuffleButton
+            if isDeezer { saveButton }
+            downloadButton
+            moreButton
+            Spacer()
+            HStack(spacing: 8) {
+                Button {
+                    isFilterOpen.toggle()
+                    isFilterFocused = isFilterOpen
+                    if !isFilterOpen { filter = "" }
+                } label: {
+                    Image(systemName: "magnifyingglass")
+                        .font(Typography.system(16))
+                        .foregroundStyle(Theme.Color.textSecondary)
+                }
+                .buttonStyle(.plain)
+                .help(t("Cerca in questa pagina"))
+                if isFilterOpen || !filter.isEmpty {
+                    TextField("", text: $filter, prompt: Text("Cerca in questa pagina").foregroundStyle(Theme.Color.textSecondary))
+                        .textFieldStyle(.plain)
+                        .font(Typography.system(14))
+                        .foregroundStyle(Theme.Color.textPrimary)
+                        .tint(Theme.Color.accent)
+                        .autocorrectionDisabled()
+                        .focused($isFilterFocused)
+                        .frame(width: 180)
+                        .onKeyPress(.escape) {
+                            filter = ""
+                            isFilterOpen = false
+                            return .handled
+                        }
+                }
+            }
+            .padding(.horizontal, isFilterOpen || !filter.isEmpty ? 10 : 0)
+            .frame(height: 32)
+            .background(RoundedRectangle(cornerRadius: 4).fill(Color.white.opacity(isFilterOpen || !filter.isEmpty ? 0.1 : 0)))
+
+            Button { isSortPresented = true } label: {
+                HStack(spacing: 8) {
+                    Text(t(sort.rawValue)).font(Typography.system(14))
+                    Image(systemName: "list.bullet").font(Typography.system(14))
+                }
+                .foregroundStyle(Theme.Color.textSecondary)
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.horizontal, 24)
+        .padding(.top, 8)
+        .padding(.bottom, 24)
+    }
+
+    private var saveButton: some View {
+        let saved = library.isSaved(playlistId: playlistId)
+        return Button {
+            if !saved { Haptics.check() }
+            Task { await library.toggleSave(playlistId: playlistId) }
+        } label: {
+            Image(systemName: saved ? "checkmark.circle.fill" : "plus.circle")
+                .font(Typography.system(24))
+                .foregroundStyle(saved ? Theme.Color.accent : Theme.Color.textSecondary)
+        }
+        .buttonStyle(PressableButtonStyle())
+        .accessibilityLabel(saved ? "Rimuovi dalla libreria" : "Salva nella libreria")
+    }
+
+    private var downloadButton: some View {
+        DownloadButton(state: downloads.state(forCollection: playlistId)) {
+            downloads.toggle(downloadRecord, songs: allTracks)
+        }
+    }
+
+    private var moreButton: some View {
+        Button {
+            isMenuPresented = true
+        } label: {
+            Image(systemName: "ellipsis")
+                .font(Typography.system(20))
+                .foregroundStyle(Theme.Color.textSecondary)
+        }
+        .buttonStyle(PressableButtonStyle())
+        .accessibilityLabel("Altre opzioni per la playlist")
+    }
+
+    private var shuffleButton: some View {
+        Button {
+            player.toggleShuffle(smartOk: smartOk)
+        } label: {
+            Image(systemName: "shuffle")
+                .font(Typography.system(22))
+                .foregroundStyle(player.shuffleEnabled ? Theme.Color.accent : Theme.Color.textSecondary)
+                .overlay(alignment: .topTrailing) {
+                    if isSmartOn {
+                        Image(systemName: "sparkle")
+                            .font(Typography.system(9, .bold))
+                            .foregroundStyle(Theme.Color.accent)
+                            .offset(x: 7, y: -5)
+                    }
+                }
+        }
+        .buttonStyle(PressableButtonStyle())
+        .accessibilityLabel(player.shuffleEnabled ? "Disattiva riproduzione casuale" : "Attiva riproduzione casuale")
+    }
+
+    private func playTapped() {
+        if isPlayingThisPlaylist {
+            player.pause()
+        } else if player.shuffleEnabled {
+            // Con la riproduzione casuale accesa il pulsante play parte
+            // mescolato, invece di ignorare l'interruttore.
+            player.playShuffled(songs: tracks, context: context)
+        } else {
+            player.play(songs: tracks, startAt: 0, context: context)
+        }
     }
 
     private var downloadRecord: DownloadedCollection {
@@ -408,16 +508,21 @@ struct PlaylistView: View {
             HStack(spacing: 8) {
                 if isOwn {
                     CommandChip(symbol: "plus", title: "Aggiungi") { isAddPresented = true }
-                    CommandChip(symbol: "line.3.horizontal", title: "Modifica") { isEditPresented = true }
+                    // sul Mac si riordina trascinando le righe e l'ordinamento è nella riga sopra
+                    if !Platform.isDesktop {
+                        CommandChip(symbol: "line.3.horizontal", title: "Modifica") { isEditPresented = true }
+                    }
                 }
-                CommandChip(symbol: "arrow.up.arrow.down", title: "Ordina") { isSortPresented = true }
+                if !Platform.isDesktop {
+                    CommandChip(symbol: "arrow.up.arrow.down", title: "Ordina") { isSortPresented = true }
+                }
                 if isOwn {
                     CommandChip(symbol: "pencil", title: "Nome e dettagli") { isDetailsPresented = true }
                 }
             }
-            .padding(.horizontal, Theme.Metric.screenPadding)
+            .padding(.horizontal, Platform.isDesktop ? 24 : Theme.Metric.screenPadding)
         }
-        .padding(.bottom, 16)
+        .padding(.bottom, Platform.isDesktop ? 20 : 16)
     }
 
     // MARK: Brani
@@ -441,15 +546,9 @@ struct PlaylistView: View {
                     )
                     .padding(.horizontal, Theme.Metric.screenPadding)
                     .swipeToQueue(song)
-                    .contextMenu {
-                        if isOwn {
-                            Button(role: .destructive) {
-                                Task { await remove(song) }
-                            } label: {
-                                Label("Rimuovi da questa playlist", systemImage: "minus.circle")
-                            }
-                        }
-                    }
+                    .phoneRemoveMenu(isOwn) { Task { await remove(song) } }
+                    .opacity(dragFrom == index ? 0.5 : 1)
+                    .gesture(isReorderable ? reorderDrag(index) : nil)
                 case .pick(let song):
                     SongRow(
                         song: song,
@@ -467,12 +566,56 @@ struct PlaylistView: View {
             if tracks.isEmpty {
                 EmptyStateView(
                     symbol: "music.note.list",
-                    title: "Questa playlist è vuota",
-                    message: "Tocca Aggiungi per riempirla."
+                    title: filter.isEmpty ? "Questa playlist è vuota" : "Nessun risultato per \"\(filter)\"",
+                    message: filter.isEmpty ? "Tocca Aggiungi per riempirla." : nil
                 )
                 .padding(.top, 50)
             }
         }
+        // la riga verde dove cadrebbe il brano trascinato
+        .overlay(alignment: .top) {
+            if let dropAt {
+                Rectangle()
+                    .fill(Theme.Color.accent)
+                    .frame(height: 2)
+                    .padding(.horizontal, 16)
+                    .offset(y: CGFloat(dropAt) * Self.rowHeight - 1)
+                    .allowsHitTesting(false)
+            }
+        }
+    }
+
+    /// Altezza di una riga sul Mac (`SongRow.desktopRow`).
+    private static let rowHeight: CGFloat = 56
+
+    private func reorderDrag(_ index: Int) -> some Gesture {
+        DragGesture(minimumDistance: 8)
+            .onChanged { drag in
+                dragFrom = index
+                let middle = (CGFloat(index) + 0.5) * Self.rowHeight + drag.translation.height
+                dropAt = min(allTracks.count, max(0, Int((middle / Self.rowHeight).rounded())))
+            }
+            .onEnded { _ in
+                let target = dropAt
+                dragFrom = nil
+                dropAt = nil
+                // lasciato sopra o sotto se stesso: non si è mosso
+                guard let target, target != index, target != index + 1 else { return }
+                Task { await move(from: index, to: target > index ? target - 1 : target) }
+            }
+    }
+
+    private func move(from: Int, to: Int) async {
+        guard let client = session.client else { return }
+        var list = allTracks
+        list.insert(list.remove(at: from), at: to)
+        pendingOrder = list
+        if (try? await client.reorderPlaylist(playlistId, songIds: list.map(\.id), previousCount: list.count)) == nil {
+            toast(t("Non è stato possibile salvare"))
+        }
+        await load()
+        pendingOrder = nil
+        await library.refresh()
     }
 
     /// Il "+" su un consiglio fra le righe: entra nella playlist e al suo posto arrivano i simili.
@@ -764,6 +907,25 @@ struct PlaylistActionSheet: View {
                     ShareRow(url: shareURL, title: name)
                 }
                 .padding(.bottom, 32)
+            }
+        }
+    }
+}
+
+private extension View {
+    /// "Rimuovi da questa playlist" con la pressione lunga, solo sul telefono: sul Mac
+    /// il menu di sistema si sommava a quello dell'app, e la voce sta in quello.
+    @ViewBuilder
+    func phoneRemoveMenu(_ isOwn: Bool, remove: @escaping () -> Void) -> some View {
+        if Platform.isDesktop {
+            self
+        } else {
+            contextMenu {
+                if isOwn {
+                    Button(role: .destructive, action: remove) {
+                        Label("Rimuovi da questa playlist", systemImage: "minus.circle")
+                    }
+                }
             }
         }
     }

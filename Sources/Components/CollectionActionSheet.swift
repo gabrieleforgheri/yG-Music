@@ -421,6 +421,7 @@ extension View {
                     navigator.contextTarget = target
                 }
             )
+            .onRightClick { navigator.contextTarget = target }
         } else {
             self
         }

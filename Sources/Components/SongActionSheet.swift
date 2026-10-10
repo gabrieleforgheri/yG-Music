@@ -17,6 +17,8 @@ struct SongActionSheet: View {
     var opensOverNowPlaying: Bool = false
     /// L'album o la playlist da cui è aperto il menu: lì il brano si può nascondere.
     var list: (id: String, title: String)? = nil
+    /// Dalla pagina di una playlist propria: toglie il brano da lì.
+    var onRemoveFromPlaylist: (() -> Void)? = nil
     @ObservedObject private var hidden = HiddenStore.shared
 
     @State private var isChoosingPlaylist = false
@@ -48,6 +50,13 @@ struct SongActionSheet: View {
 
                     ActionRow(symbol: "plus.circle", title: "Aggiungi a una playlist") {
                         isChoosingPlaylist = true
+                    }
+
+                    if let onRemoveFromPlaylist {
+                        ActionRow(symbol: "minus.circle", title: "Rimuovi da questa playlist") {
+                            onRemoveFromPlaylist()
+                            dismiss()
+                        }
                     }
 
                     ActionRow(symbol: "text.line.first.and.arrowtriangle.forward", title: "Riproduci dopo") {

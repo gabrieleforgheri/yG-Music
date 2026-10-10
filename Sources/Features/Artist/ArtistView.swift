@@ -29,6 +29,7 @@ struct ArtistView: View {
     /// così la pagina non cambia forma un attimo dopo.
     @State private var isReady = false
     @State private var isAboutOpen = false
+    @Environment(\.desktopMainWidth) private var mainWidth
 
     /// Altezza dell'immagine di testa a riposo.
     private let headerHeight: CGFloat = 340
@@ -117,7 +118,8 @@ struct ArtistView: View {
 
                 VStack(alignment: .leading, spacing: 6) {
                     Text(name)
-                        .font(Typography.system(42, .black))
+                        // sul Mac il titolo grande di Spotify: `clamp(48px, 6vw, 96px)`
+                        .font(Typography.system(Platform.isDesktop ? min(96, max(48, mainWidth * 0.09)) : 42, .black))
                         .accessibilityIdentifier("artist.title")
                         .foregroundStyle(Theme.Color.textPrimary)
                         .lineLimit(2)
@@ -129,8 +131,8 @@ struct ArtistView: View {
                     }
                 }
                 .shadow(color: .black.opacity(0.5), radius: 8, y: 2)
-                .padding(.horizontal, Theme.Metric.screenPadding)
-                .padding(.bottom, 14)
+                .padding(.horizontal, Platform.isDesktop ? 24 : Theme.Metric.screenPadding)
+                .padding(.bottom, Platform.isDesktop ? 24 : 14)
             }
             .frame(width: proxy.size.width, height: headerHeight + stretch)
             .offset(y: -stretch)

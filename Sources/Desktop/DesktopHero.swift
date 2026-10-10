@@ -68,3 +68,30 @@ extension View {
         }
     }
 }
+
+/// L'intestazione delle colonne sopra una lista di brani sul Mac (`.thead`
+/// della webapp): le stesse misure di `SongRow.desktopRow`.
+struct DesktopTrackHeader: View {
+
+    @Environment(\.desktopMainWidth) private var mainWidth
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Text("#").frame(width: 32)
+            Text("Titolo").frame(maxWidth: .infinity, alignment: .leading)
+            if mainWidth > 620 {
+                Text("Album").frame(width: max(0, (mainWidth - 250) * 3 / 7), alignment: .leading)
+            }
+            Color.clear.frame(width: 32, height: 1)
+            Image(systemName: "clock").frame(width: 52, alignment: .trailing)
+            Color.clear.frame(width: 32, height: 1)
+        }
+        .font(Typography.system(14))
+        .foregroundStyle(Theme.Color.textSecondary)
+        .frame(height: 36)
+        .padding(.leading, 16)
+        .padding(.trailing, 24)
+        .overlay(alignment: .bottom) { Rectangle().fill(Theme.Color.divider).frame(height: 1).padding(.horizontal, 8) }
+        .padding(.bottom, 8)
+    }
+}
