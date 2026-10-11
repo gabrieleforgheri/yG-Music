@@ -4,30 +4,35 @@ import XCTest
 /// La riga evidenziata deve seguire il tempo del brano.
 final class LyricsSyncTests: XCTestCase {
 
-    private func line(_ start: Int?, _ text: String) -> LyricsPayload.Line {
-        LyricsPayload.Line(start: start, value: text)
+    private func lyric(synced: Bool, _ lines: [(Int?, String)]) -> LyricsPayload.Lyric {
+        LyricsPayload.Lyric(lang: nil, synced: synced, line: lines.map { LyricsPayload.Line(start: $0.0, value: $0.1) })
     }
 
-    /// Stessa regola usata dalla schermata: l'ultima riga il cui inizio è passato.
-    private func activeIndex(elapsedSeconds: Double, lines: [LyricsPayload.Line]) -> Int? {
-        let milliseconds = Int(elapsedSeconds * 1000)
-        return lines.lastIndex { ($0.start ?? 0) <= milliseconds }
-    }
-
+    /// La regola della schermata: l'ultima riga il cui inizio è passato.
     func testFollowsElapsedTime() {
-        let lines = [line(0, "a"), line(5000, "b"), line(12_000, "c")]
-        XCTAssertEqual(activeIndex(elapsedSeconds: 0, lines: lines), 0)
-        XCTAssertEqual(activeIndex(elapsedSeconds: 4.9, lines: lines), 0)
-        XCTAssertEqual(activeIndex(elapsedSeconds: 5.0, lines: lines), 1)
-        XCTAssertEqual(activeIndex(elapsedSeconds: 11.9, lines: lines), 1)
-        XCTAssertEqual(activeIndex(elapsedSeconds: 12.0, lines: lines), 2)
-        XCTAssertEqual(activeIndex(elapsedSeconds: 500, lines: lines), 2)
+        let l = lyric(synced: true, [(1000, "a"), (5000, "b"), (12_000, "c")])
+        XCTAssertNil(l.activeIndex(at: 0.5))
+        XCTAssertEqual(l.activeIndex(at: 1), 0)
+        XCTAssertEqual(l.activeIndex(at: 4.9), 0)
+        XCTAssertEqual(l.activeIndex(at: 5.0), 1)
+        XCTAssertEqual(l.activeIndex(at: 11.9), 1)
+        XCTAssertEqual(l.activeIndex(at: 12.0), 2)
+        XCTAssertEqual(l.activeIndex(at: 500), 2)
     }
 
     /// Il ripiego piatto non ha tempi: nessuna riga va evidenziata a tempo.
     func testPlainLyricsAreNotSynced() {
-        let lyric = LyricsPayload.Lyric(lang: nil, synced: false, line: [line(nil, "x"), line(nil, "y")])
-        let isSynced = lyric.synced == true && (lyric.line ?? []).contains { $0.start != nil }
-        XCTAssertFalse(isSynced)
+        let l = lyric(synced: false, [(nil, "x"), (nil, "y")])
+        XCTAssertFalse(l.isSynced)
+        XCTAssertNil(l.activeIndex(at: 30))
+    }
+
+    /// L'anteprima parte dalla riga in corso; senza tempi dalla prima (mostrava solo l'ultima).
+    func testPreviewStartsAtTheCurrentLine() {
+        let synced = lyric(synced: true, [(0, "a"), (5000, "b"), (9000, ""), (12_000, "d"), (15_000, "e"), (18_000, "f")])
+        XCTAssertEqual(synced.preview(at: 6), ["b", "♪", "d", "e"])
+        XCTAssertEqual(synced.preview(at: 100), ["f"])
+        let plain = lyric(synced: false, [(nil, "x"), (nil, "y"), (nil, "z")])
+        XCTAssertEqual(plain.preview(at: 100), ["x", "y", "z"])
     }
 }

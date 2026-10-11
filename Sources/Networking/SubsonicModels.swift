@@ -294,6 +294,25 @@ struct LyricsPayload: Decodable {
     }
 }
 
+/// La regola del testo a tempo, una sola per anteprima e pagina intera (webapp `lib/lyrics.ts`).
+extension LyricsPayload.Lyric {
+    /// Ha i tempi riga per riga: il ripiego piatto no, e non si accende niente.
+    var isSynced: Bool { synced == true && (line ?? []).contains { $0.start != nil } }
+
+    /// La riga che si sta cantando: l'ultima il cui inizio è passato. Nil senza tempi o
+    /// prima della prima riga.
+    func activeIndex(at seconds: Double) -> Int? {
+        guard isSynced else { return nil }
+        let milliseconds = Int(seconds * 1000)
+        return (line ?? []).lastIndex { ($0.start ?? 0) <= milliseconds }
+    }
+
+    /// Le righe dell'anteprima: da quella in corso, o dalla prima se il testo non ha tempi.
+    func preview(at seconds: Double) -> [String] {
+        (line ?? []).dropFirst(activeIndex(at: seconds) ?? 0).prefix(4).map { $0.value.isEmpty ? "♪" : $0.value }
+    }
+}
+
 /// Testo piatto dell'endpoint Subsonic classico, senza tempi.
 struct PlainLyricsPayload: Decodable {
     struct Lyrics: Decodable {
