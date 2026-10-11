@@ -158,18 +158,57 @@ final class PlayerEngine: ObservableObject {
     /// intero è arrivato si passa al motore, nello stesso punto. Il server manda circa
     /// 1 MB al secondo: aspettare un FLAC intero voleva dire 20–40 secondi di silenzio.
     /// Non va mai fatto saltare: in un FLAC AVPlayer suona secondi prima di dove dice
-    /// (`.claude/kb/pitfalls.md`).
+    /// (`.claude/kb/pitfalls.md`). Per partire non da zero lo stream arriva già tagliato da
+    /// Ruscello (`stream?timeOffset=`), e il suo tempo conta da `starterBase`.
     private var starter: AVPlayer?
     private var starterWatch: [NSObjectProtocol] = []
+    /// Il punto del brano in cui comincia lo stream in corso, in secondi.
+    private var starterBase = 0.0
+    /// I millisecondi chiesti al server per lo stream tagliato, nil se parte da zero.
+    private var starterCut: Int?
 
-    private func startStarter(_ url: URL, at seconds: Double) {
+    /// Dove comincia davvero uno stream chiesto a `ms`: Ruscello taglia sul frame che contiene
+    /// quell'istante (`ruscello/src/flaccut.ts`, la stessa aritmetica intera). I FLAC di
+    /// Deezer sono a 44,1 kHz in blocchi da 4096; a file arrivato si rifà coi suoi numeri.
+    static func cutStart(ms: Int, rate: Int = 44100, block: Int = 4096) -> Double {
+        Double(ms * rate / 1000 / block * block) / Double(rate)
+    }
+
+    /// Frequenza e lunghezza dei blocchi di un FLAC a blocchi fissi, dal suo STREAMINFO.
+    static func flacGrid(_ url: URL) -> (rate: Int, block: Int)? {
+        guard let d = try? Data(contentsOf: url, options: .mappedIfSafe), d.count > 21,
+              d.prefix(4) == Data("fLaC".utf8), d[4] & 0x7f == 0 else { return nil }
+        let block = Int(d[8]) << 8 | Int(d[9])
+        let rate = Int(d[18]) << 12 | Int(d[19]) << 4 | Int(d[20]) >> 4
+        guard block > 0, rate > 0, block == Int(d[10]) << 8 | Int(d[11]) else { return nil }
+        return (rate, block)
+    }
+
+    /// Il punto del brano a cui è lo streaming.
+    private func starterTime(_ player: AVPlayer) -> Double { starterBase + player.currentTime().seconds }
+
+    /// Da dove parte in streaming un brano che non è ancora sul telefono; nil se c'è già.
+    private func stream(for song: Song) -> URL? {
+        let quality = isOnCellular() ? cellularQuality : quality
+        guard !isOffline(), localFileResolver?(song.id) == nil, !cache.has(song, quality: quality),
+              var url = client?.streamURL(for: song.id, quality: quality) else { return nil }
+        if PrivateSession.shared.isOn { url.append(queryItems: [URLQueryItem(name: "privata", value: "1")]) }
+        return url
+    }
+
+    private func startStarter(_ url: URL, at seconds: Double, play: Bool = true) {
+        var url = url
+        starterCut = seconds > 0 ? Int((seconds * 1000).rounded()) : nil
+        starterBase = starterCut.map { Self.cutStart(ms: $0) } ?? 0
+        if let ms = starterCut {
+            url.append(queryItems: [URLQueryItem(name: "timeOffset", value: String(format: "%d.%03d", ms / 1000, ms % 1000))])
+        }
         let item = AVPlayerItem(url: url)
         // basta poco margine: il resto della banda serve al file intero
         item.preferredForwardBufferDuration = 8
         let player = AVPlayer(playerItem: item)
         player.allowsExternalPlayback = false
         player.automaticallyWaitsToMinimizeStalling = true
-        if seconds > 0 { player.seek(to: CMTime(seconds: seconds, preferredTimescale: 1000), toleranceBefore: .zero, toleranceAfter: .zero) }
         let center = NotificationCenter.default
         starterWatch = [
             center.addObserver(forName: .AVPlayerItemDidPlayToEndTime, object: item, queue: .main) { [weak self] _ in
@@ -190,7 +229,21 @@ final class PlayerEngine: ObservableObject {
         ]
         starter = player
         applyVolume()
-        player.play()
+        if play { player.play() }
+    }
+
+    /// Un salto mentre il brano è ancora in streaming: lo streaming riparte dal server già
+    /// tagliato lì, invece di saltare lui.
+    private func restream(at seconds: Double) {
+        stopStarter()
+        // si stava già passando al motore: il file c'è, suona lui
+        guard !audio.hasFile else { return applyVolume() }
+        // senza taglio (non è Ruscello) si aspetta il file intero
+        guard let song = currentSong, seconds == 0 || ruscello != nil, let url = stream(for: song) else {
+            isBuffering = isPlaying
+            return
+        }
+        startStarter(url, at: seconds, play: isPlaying)
     }
 
     private func stopStarter() {
@@ -536,7 +589,7 @@ final class PlayerEngine: ObservableObject {
         // un file ancora in arrivo partirà da qui (`loadCurrent` legge `elapsed`)
         elapsed = target
         seeks += 1
-        starter?.seek(to: CMTime(seconds: target, preferredTimescale: 1000), toleranceBefore: .zero, toleranceAfter: .zero)
+        if starter != nil { restream(at: target) }
         audio.seek(to: target)
         updateNowPlayingPlaybackState()
         if audio.hasFile || starter != nil { report(isPlaying ? "playing" : "paused") }
@@ -769,11 +822,9 @@ final class PlayerEngine: ObservableObject {
             startedAt = Date()
         }
         announce(entry.song, autoplay: autoplay)
-        // non è ancora sul telefono: intanto parte in streaming, il file arriva dietro
-        let streamQuality = isOnCellular() ? cellularQuality : quality
-        if autoplay, !isOffline(), localFileResolver?(entry.song.id) == nil, !cache.has(entry.song, quality: streamQuality),
-           var stream = client?.streamURL(for: entry.song.id, quality: streamQuality) {
-            if PrivateSession.shared.isOn { stream.append(queryItems: [URLQueryItem(name: "privata", value: "1")]) }
+        // non è ancora sul telefono: intanto parte in streaming, il file arriva dietro. Non da
+        // zero solo con Ruscello, che taglia lo stream: altrove si aspetta il file intero
+        if autoplay, seconds == 0 || ruscello != nil, let stream = stream(for: entry.song) {
             audio.unload()
             startStarter(stream, at: seconds)
             report("playing")
@@ -785,11 +836,13 @@ final class PlayerEngine: ObservableObject {
                 // nel frattempo si è passati ad altro
                 guard loadedKey == entry.key else { return }
                 let handoff = starter != nil
-                if let starter, isPlaying, starter.timeControlStatus == .playing, duration - starter.currentTime().seconds > 2 {
+                // col file in mano si sa al campione dove lo stream tagliato era cominciato
+                if let ms = starterCut, let grid = Self.flacGrid(url) { starterBase = Self.cutStart(ms: ms, rate: grid.rate, block: grid.block) }
+                if let starter, isPlaying, starter.timeControlStatus == .playing, duration - starterTime(starter) > 2 {
                     try crossover(from: starter, to: url, key: entry.key)
                 } else {
                     // `isPlaying` e `elapsed`: pausa o salto mentre il file arrivava
-                    let at = starter.map { max(0, $0.currentTime().seconds) } ?? elapsed
+                    let at = starter.map { max(0, starterTime($0)) } ?? elapsed
                     try audio.load(url, at: at.isFinite ? at : elapsed, play: isPlaying)
                     stopStarter()
                 }
@@ -843,7 +896,7 @@ final class PlayerEngine: ObservableObject {
         glide?.cancel()
         audio.warmUp()
         let lead = 0.25
-        let at = starter.currentTime().seconds
+        let at = starterTime(starter)
         let when = mach_absolute_time() + AVAudioTime.hostTime(forSeconds: lead)
         // ciò che il motore rende a `when` si sente dopo la latenza: per allora lo streaming è lì
         try audio.load(url, at: at + lead + audio.latency, play: true, when: when)
@@ -955,7 +1008,7 @@ final class PlayerEngine: ObservableObject {
                     if starter.currentItem?.status == .failed { return self.starterFailed() }
                     let playing = starter.timeControlStatus == .playing
                     if self.isBuffering == playing { self.isBuffering = !playing && self.isPlaying }
-                    let t = starter.currentTime().seconds
+                    let t = self.starterTime(starter)
                     guard playing, t.isFinite, !self.isScrubbing else { return }
                     self.elapsed = t
                     self.maybeScrobble()
