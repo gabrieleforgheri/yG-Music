@@ -24,6 +24,8 @@ final class NowDetails: ObservableObject {
 
     @Published var tint: Color = Theme.Color.artworkPlaceholder
     @Published var lyrics: LyricsPayload.Lyric?
+    /// Il server ha risposto per questo brano: prima non si può dire che il testo non c'è.
+    @Published private(set) var lyricsKnown = false
     @Published var artist: Artist?
     @Published var artistInfo: ArtistInfo?
     /// Il Canvas di Spotify del brano, se ne ha uno e le impostazioni lo consentono.
@@ -49,6 +51,7 @@ final class NowDetails: ObservableObject {
         guard let song, let client else { return }
         if songId != song.id {
             lyrics = nil
+            lyricsKnown = false
             songId = song.id
         }
         if let cached = DominantColorCache.shared.cached(for: song.coverArt) {
@@ -59,8 +62,10 @@ final class NowDetails: ObservableObject {
             tint = resolved
         }
         let found = try? await client.lyrics(songId: song.id, artist: song.artist, title: song.title)
-        guard songId == song.id else { return }
+        // una richiesta annullata (pannello chiuso a metà) non cancella il testo già arrivato
+        guard songId == song.id, !Task.isCancelled else { return }
         lyrics = found
+        lyricsKnown = true
 
         guard let artistId = song.artistId, !artistId.isEmpty else {
             artist = nil
@@ -154,6 +159,7 @@ struct DesktopNowPanel: View {
                 await details.loadCanvas(song, session: session, connectivity: connectivity, reduceMotion: reduceMotion)
             }
             .onChange(of: details.canvasURL) { _, _ in canvasOn = false }
+            .onRightClick { menuTarget = song }
             .slideUpSheet(item: $menuTarget, heightRatio: 0.62) { SongActionSheet(song: $0) }
             .slideUpSheet(item: $savedInTarget, heightRatio: 0.62) { SavedInSheet(song: $0) }
         }
@@ -228,6 +234,7 @@ struct DesktopArtistCard: View {
 
     @ObservedObject var details: NowDetails
     @EnvironmentObject private var library: LibraryStore
+    @EnvironmentObject private var navigator: Navigator
 
     var body: some View {
         if let artist = details.artist {
@@ -278,6 +285,7 @@ struct DesktopArtistCard: View {
                 .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
             }
             .buttonStyle(PressableButtonStyle(scale: 0.99))
+            .onRightClick(top: true) { navigator.contextTarget = .artist(artist) }
         }
     }
 }
@@ -318,7 +326,8 @@ struct DesktopNextCard: View {
                     }
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.hand)
+                .songContextMenu(next.song, top: true)
             }
             .padding(16)
             .background(Theme.Color.surfaceHighlight)
@@ -339,7 +348,8 @@ struct DesktopLyricsPanel: View {
             if let song = player.currentSong, let lyrics = details.lyrics {
                 LyricsView(song: song, lyric: lyrics, tint: details.tint, embeddedFontSize: 22)
             } else {
-                Text(player.currentSong == nil ? "" : t("Nessun testo per questo brano"))
+                // mentre il testo arriva non si dice che non c'è
+                Text(player.currentSong != nil && details.lyricsKnown ? t("Nessun testo per questo brano") : "")
                     .font(Typography.system(16, .bold))
                     .foregroundStyle(Theme.Color.textSecondary)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -450,6 +460,7 @@ struct DesktopMiniPlayer: View {
             .opacity(isHovered ? 1 : 0)
         }
         .onHover { isHovered = $0 }
+        .songContextMenu(song)
         .ignoresSafeArea()
     }
 

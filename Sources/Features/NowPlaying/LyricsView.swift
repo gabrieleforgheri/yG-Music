@@ -39,12 +39,7 @@ struct LyricsCard: View {
     private var background: Color { LyricsPalette.background(from: tint) }
 
     /// Righe mostrate: da quella in corso in avanti.
-    private var lines: [String] {
-        guard let all = lyric.line, !all.isEmpty else { return [] }
-        let milliseconds = Int(elapsed * 1000)
-        let current = all.lastIndex { ($0.start ?? 0) <= milliseconds } ?? 0
-        return all[current...].prefix(4).map { $0.value.isEmpty ? "♪" : $0.value }
-    }
+    private var lines: [String] { lyric.preview(at: elapsed) }
 
     var body: some View {
         Button(action: action) {
@@ -57,7 +52,8 @@ struct LyricsCard: View {
                     ForEach(Array(lines.enumerated()), id: \.offset) { index, line in
                         Text(line)
                             .font(Typography.system(21, .bold))
-                            .foregroundStyle(index == lines.count - 1 ? LyricsPalette.upcoming : LyricsPalette.sung)
+                            // come la webapp: accesa solo la riga in corso, e nessuna senza tempi
+                            .foregroundStyle(lyric.isSynced && index == 0 ? LyricsPalette.sung : LyricsPalette.upcoming)
                             .fixedSize(horizontal: false, vertical: true)
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
@@ -107,14 +103,8 @@ struct LyricsView: View {
 
     private var background: Color { LyricsPalette.background(from: tint) }
     private var lines: [LyricsPayload.Line] { lyric.line ?? [] }
-    private var isSynced: Bool { lyric.synced == true && lines.contains { $0.start != nil } }
-
     /// Indice della riga che corrisponde al momento in riproduzione.
-    private var activeIndex: Int? {
-        guard isSynced else { return nil }
-        let milliseconds = Int(player.elapsed * 1000)
-        return lines.lastIndex { ($0.start ?? 0) <= milliseconds }
-    }
+    private var activeIndex: Int? { lyric.activeIndex(at: player.elapsed) }
 
     var body: some View {
         GeometryReader { proxy in
@@ -134,6 +124,7 @@ struct LyricsView: View {
                                         .fixedSize(horizontal: false, vertical: true)
                                         .frame(maxWidth: .infinity, alignment: .leading)
                                         .id(index)
+                                        .desktopCursor(.hand)
                                         .onTapGesture {
                                             if let start = line.start {
                                                 player.seek(to: Double(start) / 1000)

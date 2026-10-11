@@ -175,7 +175,8 @@ struct NowPlayingView: View {
         .fullScreenCover(item: $cover) { presented in
             switch presented {
             case .lyrics:
-                if let song, let lyrics { LyricsView(song: song, lyric: lyrics, tint: tint) }
+                // al cambio brano la pagina resta aperta, vuota finché arriva il testo nuovo
+                if let song { LyricsView(song: song, lyric: lyrics ?? LyricsPayload.Lyric(lang: nil, synced: false, line: []), tint: tint) }
             case .artwork:
                 if let song { ArtworkViewer(coverArt: song.coverArt, tint: tint) }
             }
@@ -472,7 +473,7 @@ struct NowPlayingView: View {
                     .foregroundStyle(Theme.Color.playerInk)
                     .lineLimit(1)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.hand)
             .disabled(contextRoute == nil)
             .accessibilityIdentifier("player.source")
             .accessibilityHint(contextRoute == nil ? "" : t("Apre la pagina da cui stai ascoltando"))
@@ -505,7 +506,7 @@ struct NowPlayingView: View {
                         .foregroundStyle(Theme.Color.playerInk)
                         .lineLimit(1)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.hand)
 
                 if let artistName = song.artist {
                     Button {
@@ -518,7 +519,7 @@ struct NowPlayingView: View {
                             .foregroundStyle(Theme.Color.playerInk.opacity(0.72))
                             .lineLimit(1)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.hand)
                 }
             }
 
@@ -847,6 +848,8 @@ struct NowPlayingView: View {
     }
 
     private func refreshForCurrentSong() async {
+        // il testo del brano di prima non resta sotto quello nuovo mentre arriva il suo
+        lyrics = nil
         guard let song else { return }
 
         if let cached = DominantColorCache.shared.cached(for: song.coverArt) {
@@ -860,7 +863,10 @@ struct NowPlayingView: View {
         }
 
         guard let client = session.client else { return }
-        lyrics = try? await client.lyrics(songId: song.id, artist: song.artist, title: song.title)
+        let found = try? await client.lyrics(songId: song.id, artist: song.artist, title: song.title)
+        // intanto si è passati a un altro brano: questa risposta è del vecchio
+        guard !Task.isCancelled else { return }
+        lyrics = found
 
         if let artistId = song.artistId, !artistId.isEmpty {
             artist = try? await client.artist(id: artistId)
@@ -1004,7 +1010,7 @@ struct SleepTimerSheet: View {
                         .frame(height: 48)
                         .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.hand)
                 }
 
                 if player.sleepTimer != nil {
@@ -1020,7 +1026,7 @@ struct SleepTimerSheet: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.hand)
                 }
 
                 Spacer(minLength: 0)
