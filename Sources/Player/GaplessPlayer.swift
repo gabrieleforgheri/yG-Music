@@ -53,26 +53,44 @@ final class GaplessPlayer {
         return Double(current.length) / current.processingFormat.sampleRate
     }
 
+    /// Quanto passa fra il campione reso dal nodo e il suono che si sente: quasi niente
+    /// dall'altoparlante, decimi di secondo col Bluetooth, secondi con AirPlay.
+    var latency: Double {
+        max(engine.outputNode.presentationLatency, AVAudioSession.sharedInstance().outputLatency)
+    }
+
     var time: Double {
         guard let current else { return 0 }
         guard isPlaying else { return pausedAt }
         // motore fermato dal sistema (chiamata, cambio d'uscita): vale l'ultimo tempo letto
         guard let last = node.lastRenderTime, let t = node.playerTime(forNodeTime: last) else { return lastKnown }
-        let played = max(0, t.sampleTime - nodeOffset)
-        return min(Double(startFrame + played) / current.processingFormat.sampleRate, duration)
+        let rate = current.processingFormat.sampleRate
+        // il tempo è quello che si sente, non quello già reso: senza togliere la latenza il
+        // testo correva avanti alla musica (col Bluetooth di qualche decimo)
+        let played = max(0, t.sampleTime - nodeOffset - AVAudioFramePosition(latency * rate))
+        return min(Double(startFrame + played) / rate, duration)
     }
 
-    func load(_ url: URL, at seconds: Double, play: Bool) throws {
+    /// `when`: l'ora (host time) in cui il primo campione viene reso, per attaccarsi a un
+    /// suono già in corso (passaggio dallo streaming).
+    func load(_ url: URL, at seconds: Double, play: Bool, when: UInt64? = nil) throws {
         let file = try AVAudioFile(forReading: url)
         current = file
         next = nil
-        restart(at: seconds, play: play)
+        restart(at: seconds, play: play, when: when)
     }
 
-    func play() {
+    /// Accende il motore senza suonare: avviarlo costa decimi di secondo, da non pagare
+    /// nel momento in cui serve la precisione.
+    func warmUp() {
+        _ = engine.mainMixerNode
+        if !engine.isRunning { try? engine.start() }
+    }
+
+    func play(when: UInt64? = nil) {
         guard current != nil, !isPlaying else { return }
         if !engine.isRunning { try? engine.start() }
-        node.play()
+        if let when { node.play(at: AVAudioTime(hostTime: when)) } else { node.play() }
         isPlaying = true
     }
 
@@ -122,7 +140,7 @@ final class GaplessPlayer {
 
     // MARK: Interno
 
-    private func restart(at seconds: Double, play: Bool) {
+    private func restart(at seconds: Double, play: Bool, when: UInt64? = nil) {
         guard let current else { return }
         generation += 1
         node.stop()
@@ -141,7 +159,7 @@ final class GaplessPlayer {
         schedule(current, from: startFrame)
         isPlaying = false
         if play {
-            self.play()
+            self.play(when: when)
         } else {
             engine.prepare()
         }

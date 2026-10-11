@@ -157,10 +157,10 @@ final class PlayerEngine: ObservableObject {
     /// Il brano non ancora sul telefono parte subito in streaming da qui; quando il file
     /// intero è arrivato si passa al motore, nello stesso punto. Il server manda circa
     /// 1 MB al secondo: aspettare un FLAC intero voleva dire 20–40 secondi di silenzio.
-    /// ponytail: al passaggio può sentirsi un salto di qualche millisecondo; una
-    /// dissolvenza incrociata se dà fastidio.
+    /// Non va mai fatto saltare: in un FLAC AVPlayer suona secondi prima di dove dice
+    /// (`.claude/kb/pitfalls.md`).
     private var starter: AVPlayer?
-    private var starterEnd: NSObjectProtocol?
+    private var starterWatch: [NSObjectProtocol] = []
 
     private func startStarter(_ url: URL, at seconds: Double) {
         let item = AVPlayerItem(url: url)
@@ -170,14 +170,24 @@ final class PlayerEngine: ObservableObject {
         player.allowsExternalPlayback = false
         player.automaticallyWaitsToMinimizeStalling = true
         if seconds > 0 { player.seek(to: CMTime(seconds: seconds, preferredTimescale: 1000), toleranceBefore: .zero, toleranceAfter: .zero) }
-        starterEnd = NotificationCenter.default.addObserver(forName: .AVPlayerItemDidPlayToEndTime, object: item, queue: .main) { [weak self] _ in
-            Task { @MainActor in
-                guard let self, self.starter === player else { return }
-                self.stopStarter()
-                self.isPlaying = false
-                self.trackEnded()
+        let center = NotificationCenter.default
+        starterWatch = [
+            center.addObserver(forName: .AVPlayerItemDidPlayToEndTime, object: item, queue: .main) { [weak self] _ in
+                Task { @MainActor in
+                    guard let self, self.starter === player else { return }
+                    self.stopStarter()
+                    self.isPlaying = false
+                    self.trackEnded()
+                }
+            },
+            // caduto a metà brano (un elemento mai partito lo vede l'orologio, `observePlayer`)
+            center.addObserver(forName: .AVPlayerItemFailedToPlayToEndTime, object: item, queue: .main) { [weak self] _ in
+                Task { @MainActor in
+                    guard let self, self.starter === player else { return }
+                    self.starterFailed()
+                }
             }
-        }
+        ]
         starter = player
         applyVolume()
         player.play()
@@ -186,13 +196,15 @@ final class PlayerEngine: ObservableObject {
     private func stopStarter() {
         starter?.pause()
         starter = nil
-        if let starterEnd { NotificationCenter.default.removeObserver(starterEnd) }
-        starterEnd = nil
+        starterWatch.forEach { NotificationCenter.default.removeObserver($0) }
+        starterWatch = []
     }
     /// La voce caricata nel motore (può restare indietro a `q` mentre il file arriva).
     private var loadedKey: Int?
     /// Il brano dopo, già passato al motore (o in arrivo).
     private var preloadedKey: Int?
+    /// Il file del brano in corso non è arrivato: resta solo lo streaming.
+    private var fileMissing = false
     private var clock: Timer?
     /// Cresce a ogni salto nel brano: Connect lo dice agli altri dispositivi.
     @Published private(set) var seeks = 0
@@ -204,23 +216,53 @@ final class PlayerEngine: ObservableObject {
     var loudness: Loudness = .normal { didSet { applyVolume() } }
     /// ReplayGain del brano in corso, in dB.
     private var gain: Double?
+    /// I ReplayGain già chiesti al server (nelle liste mancano), per brano.
+    private var gains: [String: Double] = [:]
+    private var glide: Task<Void, Never>?
+
+    private var level: Float { max(0, min(1, volume)) * (normalize ? loudness.factor(gain: gain) : 1) }
 
     /// ponytail: nel passaggio gapless il livello cambia qualche millisecondo dopo l'attacco
     /// (alla notifica del motore); un guadagno per segmento se si sente.
     private func applyVolume() {
-        audio.volume = max(0, min(1, volume)) * (normalize ? loudness.factor(gain: gain) : 1)
-        starter?.volume = audio.volume
+        glide?.cancel()
+        audio.volume = level
+        starter?.volume = level
     }
 
-    /// Il ReplayGain del brano che parte: dalla sua lista, altrimenti chiesto una volta.
+    /// Al livello nuovo in mezzo secondo: a brano già partito uno scatto di qualche dB si sente.
+    private func glideVolume() {
+        glide?.cancel()
+        let from = audio.volume, to = level
+        glide = Task {
+            for step in 1...12 {
+                try? await Task.sleep(for: .milliseconds(40))
+                guard !Task.isCancelled else { return }
+                let v = from + (to - from) * Float(step) / 12
+                audio.volume = v
+                starter?.volume = v
+            }
+        }
+    }
+
+    /// Il ReplayGain di un brano, chiesto al server una volta sola.
+    private func fetchGain(_ song: Song) async -> Double? {
+        if let known = song.replayGain?.trackGain ?? gains[song.id] { return known }
+        guard normalize, let client, let fresh = try? await client.song(id: song.id, gain: true).replayGain?.trackGain else { return nil }
+        gains[song.id] = fresh
+        return fresh
+    }
+
+    /// Il livello del brano che parte: quello già noto (`syncPreload` lo chiede in anticipo per
+    /// il successivo), altrimenti il tipico finché arriva.
     private func loadGain(_ song: Song) {
-        gain = song.replayGain?.trackGain
+        gain = song.replayGain?.trackGain ?? gains[song.id]
         applyVolume()
-        guard gain == nil, normalize, let client else { return }
+        guard gain == nil else { return }
         Task {
-            guard let fresh = try? await client.song(id: song.id, gain: true), currentSong?.id == song.id else { return }
-            gain = fresh.replayGain?.trackGain
-            applyVolume()
+            guard let fresh = await fetchGain(song), currentSong?.id == song.id else { return }
+            gain = fresh
+            if isPlaying, !isBuffering { glideVolume() } else { applyVolume() }
         }
     }
     /// Evita di inviare due volte lo scrobble per lo stesso brano.
@@ -714,6 +756,7 @@ final class PlayerEngine: ObservableObject {
         audio.pause()
         loadedKey = entry.key
         preloadedKey = nil
+        fileMissing = false
         audio.setNext(nil)
         scrobbledSongId = nil
         isBuffering = true
@@ -741,11 +784,15 @@ final class PlayerEngine: ObservableObject {
                 let url = try await file(for: entry.song, ahead: starter != nil)
                 // nel frattempo si è passati ad altro
                 guard loadedKey == entry.key else { return }
-                // `isPlaying` e `elapsed`: pausa o salto mentre il file arrivava
                 let handoff = starter != nil
-                let at = starter.map { max(0, $0.currentTime().seconds) } ?? elapsed
-                try audio.load(url, at: at.isFinite ? at : elapsed, play: isPlaying)
-                stopStarter()
+                if let starter, isPlaying, starter.timeControlStatus == .playing, duration - starter.currentTime().seconds > 2 {
+                    try crossover(from: starter, to: url, key: entry.key)
+                } else {
+                    // `isPlaying` e `elapsed`: pausa o salto mentre il file arrivava
+                    let at = starter.map { max(0, $0.currentTime().seconds) } ?? elapsed
+                    try audio.load(url, at: at.isFinite ? at : elapsed, play: isPlaying)
+                    stopStarter()
+                }
                 failures = 0
                 isBuffering = false
                 duration = audio.duration
@@ -755,19 +802,65 @@ final class PlayerEngine: ObservableObject {
             } catch {
                 guard loadedKey == entry.key else { return }
                 // lo streaming suona comunque: si resta lì fino alla fine del brano
+                // (se cade anche lui, `starterFailed`)
+                fileMissing = true
                 if starter != nil { return }
-                isBuffering = false
-                // Un brano illeggibile non deve bloccare la coda (offline si arriva così ai
-                // brani scaricati), ma dopo un giro intero di errori ci si ferma: senza rete e
-                // con "ripeti tutto" girava all'infinito. In linea due errori di fila vogliono
-                // dire che il server non dà brani: saltare ancora brucerebbe tutta la coda.
-                failures += 1
-                let limit = isOffline() ? q.list.count : min(2, q.list.count)
-                if failures < limit { return next() }
-                failures = 0
-                isPlaying = false
-                updateNowPlayingPlaybackState()
+                unreadable()
             }
+        }
+    }
+
+    /// Il brano in corso non si è potuto leggere.
+    private func unreadable() {
+        isBuffering = false
+        // Un brano illeggibile non deve bloccare la coda (offline si arriva così ai
+        // brani scaricati), ma dopo un giro intero di errori ci si ferma: senza rete e
+        // con "ripeti tutto" girava all'infinito. In linea due errori di fila vogliono
+        // dire che il server non dà brani: saltare ancora brucerebbe tutta la coda.
+        failures += 1
+        let limit = isOffline() ? q.list.count : min(2, q.list.count)
+        if failures < limit { return next() }
+        failures = 0
+        isPlaying = false
+        updateNowPlayingPlaybackState()
+    }
+
+    /// Lo streaming è caduto (rete, o un server che risponde senza dimensione: AVPlayer lo
+    /// rifiuta): prima restava il silenzio con il lettore che diceva di suonare. Si aspetta
+    /// il file intero, e se nemmeno quello è arrivato il brano è illeggibile.
+    private func starterFailed() {
+        stopStarter()
+        if fileMissing { unreadable() } else { isBuffering = isPlaying }
+    }
+
+    /// Dallo streaming al motore senza che si senta. Prima il motore partiva dal tempo letto
+    /// *prima* di avviarsi, e quel pezzetto si ripeteva. Ora è già acceso, parte a un'ora
+    /// precisa dal punto in cui lo streaming sarà in quel momento, e i due si scambiano il
+    /// volume in sei centesimi di secondo.
+    /// ponytail: l'allineamento si fida della latenza dichiarata dall'uscita; se col Bluetooth
+    /// si sente un'eco al passaggio, è `GaplessPlayer.latency` da tarare.
+    private func crossover(from starter: AVPlayer, to url: URL, key: Int) throws {
+        glide?.cancel()
+        audio.warmUp()
+        let lead = 0.25
+        let at = starter.currentTime().seconds
+        let when = mach_absolute_time() + AVAudioTime.hostTime(forSeconds: lead)
+        // ciò che il motore rende a `when` si sente dopo la latenza: per allora lo streaming è lì
+        try audio.load(url, at: at + lead + audio.latency, play: true, when: when)
+        audio.volume = 0
+        Task {
+            try? await Task.sleep(for: .seconds(lead))
+            // pausa, salto o un altro brano nel frattempo: ha già deciso qualcun altro
+            if loadedKey == key, self.starter === starter, isPlaying {
+                let full = level
+                for step in 1...6 {
+                    audio.volume = full * Float(step) / 6
+                    starter.volume = full * Float(6 - step) / 6
+                    try? await Task.sleep(for: .milliseconds(10))
+                }
+            }
+            if self.starter === starter { stopStarter() }
+            applyVolume()
         }
     }
 
@@ -809,6 +902,8 @@ final class PlayerEngine: ObservableObject {
         preloadedKey = wanted?.key
         audio.setNext(nil)
         guard let wanted else { return }
+        // il suo livello serve all'attacco: chiesto ora, al cambio c'è già e non scatta dopo
+        Task { _ = await fetchGain(wanted.song) }
         Task {
             guard let url = try? await file(for: wanted.song, ahead: true), preloadedKey == wanted.key else { return }
             audio.setNext(url)
@@ -857,6 +952,7 @@ final class PlayerEngine: ObservableObject {
                     return
                 }
                 if let starter = self.starter {
+                    if starter.currentItem?.status == .failed { return self.starterFailed() }
                     let playing = starter.timeControlStatus == .playing
                     if self.isBuffering == playing { self.isBuffering = !playing && self.isPlaying }
                     let t = starter.currentTime().seconds
