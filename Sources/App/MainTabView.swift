@@ -132,7 +132,7 @@ struct MainTabView: View {
                         .padding(.bottom, 6)
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
-                NavifyTabBar(
+                YGTabBar(
                     selected: $selectedTab,
                     isCreateOpen: isCreatePresented,
                     onReselect: popToRoot,
@@ -304,7 +304,7 @@ extension UINavigationController {
 }
 
 /// Barra inferiore disegnata a mano: sfondo sfumato verso il nero, tre voci, etichette sotto le icone.
-struct NavifyTabBar: View {
+struct YGTabBar: View {
 
     @Binding var selected: AppTab
     /// Vero mentre la scheda Crea è aperta: il "+" diventa una X bianca.

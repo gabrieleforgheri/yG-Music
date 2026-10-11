@@ -109,7 +109,7 @@ actor NavidromeClient {
     private func performUpload(_ data: Data, playlistId: String, fileName: String) async throws {
         let (token, clientId) = try await authenticate()
 
-        let boundary = "Navify-\(UUID().uuidString)"
+        let boundary = "yGMusic-\(UUID().uuidString)"
         var request = URLRequest(
             url: baseURL.appendingPathComponent("api/playlist/\(playlistId)/image")
         )

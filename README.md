@@ -15,8 +15,8 @@ OFL, in `Resources/Fonts`), icona e logo di yG (`ruscello/brand/`).
 
 Colori, carattere, misure e alcune varianti di impaginazione vengono dal tema
 attivo, scelto in Impostazioni → Aspetto. Inclusi: **yG Music** (predefinito,
-fondo `#121212` e verde `#1DB954`, come la webapp), **Navify** (accento
-ambra), **Navify Chiaro** e **Notte**
+fondo `#121212` e verde `#1DB954`, come la webapp), **Ambra** (accento
+ambra), **Chiaro** e **Notte**
 (`Resources/Themes/theme-<id>.json`). "Importa tema…" legge un file JSON
 dall'app File; "Esporta tema attuale" produce il file completo, da usare come
 modello.
@@ -63,7 +63,7 @@ arrivano i valori.
 ## Lingue
 
 Italiano e inglese. L'app segue la lingua del dispositivo e si può cambiare da
-Impostazioni di iOS → Navify → Lingua. Con una lingua diversa dalle due si usa
+Impostazioni di iOS → yG Music → Lingua. Con una lingua diversa dalle due si usa
 l'inglese.
 
 I testi in italiano nel codice fanno da chiave; le traduzioni stanno in
@@ -84,7 +84,7 @@ SwiftUI traduce da sé, altrove si usa `t("…")` (vedi `Sources/DesignSystem/Lo
 ```
 
 Lo script rigenera il progetto Xcode, compila per `iphoneos` senza firma e
-impacchetta `Payload/Navify.app` in un archivio `.ipa`.
+impacchetta `Payload/yG Music.app` in un archivio `.ipa`.
 
 ## Installare sull'iPhone
 
@@ -106,21 +106,21 @@ firmata con l'Apple ID gratuito, poi aperta).
 
 Le prove si eseguono sull'iPhone collegato al Mac, mai sul simulatore:
 `./Scripts/test_device.sh` (tutte le prove unitarie) o
-`./Scripts/test_device.sh NavifyTests/QueueOrderingTests`. Firma con l'Apple ID
-gratuito solo per la prova (`NAVIFY_TEAM`, `NAVIFY_DEVICE` per cambiarli).
+`./Scripts/test_device.sh YGMusicTests/QueueOrderingTests`. Firma con l'Apple ID
+gratuito solo per la prova (`YGMUSIC_TEAM`, `YGMUSIC_DEVICE` per cambiarli).
 
 Due prove d'interfaccia coprono i comandi in fondo al lettore, nate da un
 difetto per cui il selettore dell'uscita audio apriva la pagina dell'artista:
 
 ```sh
-TEST_RUNNER_NAVIFY_SERVER=... TEST_RUNNER_NAVIFY_USER=... \
-TEST_RUNNER_NAVIFY_PASSWORD=... TEST_RUNNER_NAVIFY_PLAY=<idAlbum>:full \
-xcodebuild test -project Navify.xcodeproj -scheme Navify \
-  -sdk iphonesimulator -destination 'id=<simulatore>' -only-testing:NavifyUITests
+TEST_RUNNER_YGMUSIC_SERVER=... TEST_RUNNER_YGMUSIC_USER=... \
+TEST_RUNNER_YGMUSIC_PASSWORD=... TEST_RUNNER_YGMUSIC_PLAY=<idAlbum>:full \
+xcodebuild test -project YGMusic.xcodeproj -scheme YGMusic \
+  -sdk iphonesimulator -destination 'id=<simulatore>' -only-testing:YGMusicUITests
 ```
 
 Il prefisso `TEST_RUNNER_` serve perché Xcode propaga solo quelle variabili al
-processo di prova dentro il simulatore. `TEST_RUNNER_NAVIFY_ALBUM` indica un
+processo di prova dentro il simulatore. `TEST_RUNNER_YGMUSIC_ALBUM` indica un
 album del server con almeno un brano.
 
 Le prove coprono: tocco su un brano in lista, comandi in fondo al lettore,
@@ -190,21 +190,21 @@ libreria personale. Al loro posto, nelle stesse posizioni dell'originale:
 ## Sviluppo
 
 `Scripts/build_ipa.sh` genera il progetto Xcode, che non è versionato.
-Per lavorarci da Xcode: `xcodegen generate && open Navify.xcodeproj`.
+Per lavorarci da Xcode: `xcodegen generate && open YGMusic.xcodeproj`.
 
 In build di Debug l'app può accedere da sola leggendo le credenziali
 dall'ambiente di lancio, e aprire direttamente una pagina:
 
 | Variabile | Effetto |
 | --- | --- |
-| `NAVIFY_SERVER`, `NAVIFY_USER`, `NAVIFY_PASSWORD` | accesso automatico |
-| `NAVIFY_TAB` | `home`, `search`, `library` |
-| `NAVIFY_ROUTE` | `album:<id>`, `artist:<id>`, `playlist:<id>`, `genre:<nome>`, `liked`, `settings` |
-| `NAVIFY_PLAY` | `<idAlbum>` oppure `<idAlbum>:full` |
-| `NAVIFY_QUEUE` | `1` per aprire subito la coda |
-| `NAVIFY_UI` | `menu`, `create`, `search` |
-| `NAVIFY_DOWNLOAD` | `<idAlbum>` da scaricare all'avvio, per provare la modalità non in linea |
-| `NAVIFY_THEME` | `<id>` di un tema incluso, o percorso di un file `.json` del Mac, senza cambiare quello scelto |
+| `YGMUSIC_SERVER`, `YGMUSIC_USER`, `YGMUSIC_PASSWORD` | accesso automatico |
+| `YGMUSIC_TAB` | `home`, `search`, `library` |
+| `YGMUSIC_ROUTE` | `album:<id>`, `artist:<id>`, `playlist:<id>`, `genre:<nome>`, `liked`, `settings` |
+| `YGMUSIC_PLAY` | `<idAlbum>` oppure `<idAlbum>:full` |
+| `YGMUSIC_QUEUE` | `1` per aprire subito la coda |
+| `YGMUSIC_UI` | `menu`, `create`, `search` |
+| `YGMUSIC_DOWNLOAD` | `<idAlbum>` da scaricare all'avvio, per provare la modalità non in linea |
+| `YGMUSIC_THEME` | `<id>` di un tema incluso, o percorso di un file `.json` del Mac, senza cambiare quello scelto |
 
 Questi agganci sono racchiusi in `#if DEBUG` e non finiscono nella build
 Release: verificabile con `strings` sul binario impacchettato.

@@ -1,5 +1,5 @@
 import XCTest
-@testable import Navify
+@testable import YGMusic
 
 /// Le regole della selezione sul Mac, come `selection.test.ts` della webapp.
 final class DesktopSelectionTests: XCTestCase {

@@ -261,8 +261,8 @@ final class ThemeStore: ObservableObject {
     /// gli altri stanno in `Resources/Themes/theme-<id>.json`.
     static let presets: [Preset] = [
         Preset(id: "yg", name: "yG Music"),
-        Preset(id: "navify", name: "Navify"),
-        Preset(id: "chiaro", name: "Navify Chiaro"),
+        Preset(id: "navify", name: "Ambra"),
+        Preset(id: "chiaro", name: "Chiaro"),
         Preset(id: "notte", name: "Notte")
     ]
 

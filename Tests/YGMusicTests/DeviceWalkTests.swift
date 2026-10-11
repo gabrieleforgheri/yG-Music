@@ -1,5 +1,5 @@
 import XCTest
-@testable import Navify
+@testable import YGMusic
 
 /// Giro dell'app vera sull'iPhone: le prove d'interfaccia lì non si installano (Apple ID
 /// gratuito), ma le prove unitarie girano dentro l'app, con la sessione che c'è. Questa

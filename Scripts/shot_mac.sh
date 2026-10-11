@@ -3,7 +3,7 @@
 #   ./Scripts/shot_mac.sh nome   → build/mac/nome.png
 cd "$(dirname "$0")/.."
 mkdir -p build/mac
-PID=$(pgrep -x Navify | head -1)
+PID=$(pgrep -x YGMusic | head -1)
 [ -n "$PID" ] || { echo "l'app non è aperta"; exit 1; }
 ID=$(swift -e 'import CoreGraphics
 let l = CGWindowListCopyWindowInfo([.optionAll], kCGNullWindowID) as! [[String: Any]]

@@ -19,8 +19,8 @@ xcodegen generate >/dev/null
 
 echo "▸ Compilazione ($CONFIGURATION, iphoneos, senza firma)"
 xcodebuild \
-  -project Navify.xcodeproj \
-  -scheme Navify \
+  -project YGMusic.xcodeproj \
+  -scheme YGMusic \
   -configuration "$CONFIGURATION" \
   -sdk iphoneos \
   -destination 'generic/platform=iOS' \
@@ -30,7 +30,7 @@ xcodebuild \
   CODE_SIGNING_ALLOWED=NO \
   build | grep -E "error:|warning: .*(deprecated|unused)|BUILD" || true
 
-APP="$DERIVED/Build/Products/$CONFIGURATION-iphoneos/Navify.app"
+APP="$DERIVED/Build/Products/$CONFIGURATION-iphoneos/yG Music.app"
 if [ ! -d "$APP" ]; then
   echo "✗ Bundle non trovato in $APP" >&2
   exit 1
@@ -43,7 +43,7 @@ cp -R "$APP" "$PAYLOAD/"
 
 # Firma ad-hoc: AltStore rifirma con l'Apple ID di chi installa, ma un binario senza
 # nessuna firma lo rifiuta ("invalid parameters"). Come l'ipa di Massimali.
-codesign -f -s - "$PAYLOAD/Navify.app"
+codesign -f -s - "$PAYLOAD/yG Music.app"
 
 # L'archivio deve avere Payload/ alla radice: è quello che si aspetta l'installer.
 (cd "$BUILD_DIR" && zip -qry "yGMusic.ipa" "Payload")

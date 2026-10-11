@@ -14,10 +14,10 @@ final class BackSwipeTests: XCTestCase {
     private func launch(route: String) {
         let env = ProcessInfo.processInfo.environment
         app.launchEnvironment = [
-            "NAVIFY_SERVER": env["NAVIFY_SERVER"] ?? "",
-            "NAVIFY_USER": env["NAVIFY_USER"] ?? "",
-            "NAVIFY_PASSWORD": env["NAVIFY_PASSWORD"] ?? "",
-            "NAVIFY_ROUTE": route,
+            "YGMUSIC_SERVER": env["YGMUSIC_SERVER"] ?? "",
+            "YGMUSIC_USER": env["YGMUSIC_USER"] ?? "",
+            "YGMUSIC_PASSWORD": env["YGMUSIC_PASSWORD"] ?? "",
+            "YGMUSIC_ROUTE": route,
         ]
         app.launch()
     }
@@ -32,7 +32,7 @@ final class BackSwipeTests: XCTestCase {
     }
 
     func testBackSwipeLeavesAlbum() {
-        launch(route: "album:" + (ProcessInfo.processInfo.environment["NAVIFY_ALBUM"] ?? ""))
+        launch(route: "album:" + (ProcessInfo.processInfo.environment["YGMUSIC_ALBUM"] ?? ""))
         let title = app.staticTexts["album.title"]
         XCTAssertTrue(title.waitForExistence(timeout: 20), "L'album non si è aperto")
 
@@ -50,7 +50,7 @@ final class BackSwipeTests: XCTestCase {
     }
 
     func testBackSwipeLeavesArtist() {
-        launch(route: "artist:" + (ProcessInfo.processInfo.environment["NAVIFY_ARTIST"] ?? ""))
+        launch(route: "artist:" + (ProcessInfo.processInfo.environment["YGMUSIC_ARTIST"] ?? ""))
         let title = app.staticTexts["artist.title"]
         XCTAssertTrue(title.waitForExistence(timeout: 20), "L'artista non si è aperto")
 

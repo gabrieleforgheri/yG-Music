@@ -1,5 +1,5 @@
 import XCTest
-@testable import Navify
+@testable import YGMusic
 
 /// La riga evidenziata deve seguire il tempo del brano.
 final class LyricsSyncTests: XCTestCase {

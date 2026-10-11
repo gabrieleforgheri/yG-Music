@@ -1,7 +1,7 @@
 import SwiftUI
 
 @main
-struct NavifyApp: App {
+struct YGMusicApp: App {
 
     @StateObject private var session = AppSession()
     @StateObject private var player = PlayerEngine()

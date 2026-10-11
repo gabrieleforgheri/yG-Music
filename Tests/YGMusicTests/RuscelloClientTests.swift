@@ -1,5 +1,5 @@
 import XCTest
-@testable import Navify
+@testable import YGMusic
 
 final class RuscelloClientTests: XCTestCase {
 

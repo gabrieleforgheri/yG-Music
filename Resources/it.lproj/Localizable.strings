@@ -1,4 +1,4 @@
-/* Navify — Italiano */
+/* yG Music — Italiano */
 
 "%@ brani" = "%@ brani";
 "%@ e artisti simili" = "%@ e artisti simili";
@@ -346,7 +346,8 @@
 "Un tema è un file JSON con colori, carattere, misure e disposizione. Esporta quello attuale per avere un modello da modificare. Cambiando tema l'interfaccia riparte dalla Home; la musica non si ferma." = "Un tema è un file JSON con colori, carattere, misure e disposizione. Esporta quello attuale per avere un modello da modificare. Cambiando tema l'interfaccia riparte dalla Home; la musica non si ferma.";
 "Tema non valido" = "Tema non valido";
 "OK" = "OK";
-"Navify Chiaro" = "Navify Chiaro";
+"Chiaro" = "Chiaro";
+"Ambra" = "Ambra";
 "Notte" = "Notte";
 "Accedi a yG Music" = "Accedi a yG Music";
 "Accedi con yG" = "Accedi con yG";

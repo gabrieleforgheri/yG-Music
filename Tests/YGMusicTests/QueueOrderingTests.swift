@@ -1,5 +1,5 @@
 import XCTest
-@testable import Navify
+@testable import YGMusic
 
 /// Gli stessi casi di `ruscello/app/src/lib/queue.test.ts`. Su `PlayQueue`, senza un
 /// `PlayerEngine`: sull'iPhone le prove girano dentro l'app vera.

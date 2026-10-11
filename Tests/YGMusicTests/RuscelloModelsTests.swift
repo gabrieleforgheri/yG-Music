@@ -1,5 +1,5 @@
 import XCTest
-@testable import Navify
+@testable import YGMusic
 
 /// I campi che Ruscello aggiunge alle risposte Subsonic.
 final class RuscelloModelsTests: XCTestCase {

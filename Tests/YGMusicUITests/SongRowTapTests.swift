@@ -13,10 +13,10 @@ final class SongRowTapTests: XCTestCase {
         app = XCUIApplication()
         let env = ProcessInfo.processInfo.environment
         app.launchEnvironment = [
-            "NAVIFY_SERVER": env["NAVIFY_SERVER"] ?? "",
-            "NAVIFY_USER": env["NAVIFY_USER"] ?? "",
-            "NAVIFY_PASSWORD": env["NAVIFY_PASSWORD"] ?? "",
-            "NAVIFY_ROUTE": "album:" + (env["NAVIFY_ALBUM"] ?? ""),
+            "YGMUSIC_SERVER": env["YGMUSIC_SERVER"] ?? "",
+            "YGMUSIC_USER": env["YGMUSIC_USER"] ?? "",
+            "YGMUSIC_PASSWORD": env["YGMUSIC_PASSWORD"] ?? "",
+            "YGMUSIC_ROUTE": "album:" + (env["YGMUSIC_ALBUM"] ?? ""),
         ]
         app.launch()
     }

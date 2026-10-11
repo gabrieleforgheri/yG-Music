@@ -6,13 +6,13 @@
 set -e
 cd "$(dirname "$0")/.."
 xcodegen generate -q
-xcodebuild -project Navify.xcodeproj -scheme Navify -configuration "${CONFIGURATION:-Debug}" \
+xcodebuild -project YGMusic.xcodeproj -scheme YGMusic -configuration "${CONFIGURATION:-Debug}" \
   -destination 'platform=macOS,variant=Mac Catalyst' -derivedDataPath build/dd-mac \
   CODE_SIGN_IDENTITY="-" CODE_SIGNING_ALLOWED=YES CODE_SIGNING_REQUIRED=NO build 2>&1 \
   | grep -E "error:|BUILD" || true
-APP="build/dd-mac/Build/Products/${CONFIGURATION:-Debug}-maccatalyst/Navify.app"
+APP="build/dd-mac/Build/Products/${CONFIGURATION:-Debug}-maccatalyst/yG Music.app"
 [ -d "$APP" ] || { echo "✗ $APP non c'è"; exit 1; }
 [ "$1" = build ] && exit 0
-pkill -x Navify 2>/dev/null || true
+pkill -x YGMusic 2>/dev/null || true
 for kv in "$@"; do export "$kv"; done
-exec "$APP/Contents/MacOS/Navify"
+exec "$APP/Contents/MacOS/YGMusic"

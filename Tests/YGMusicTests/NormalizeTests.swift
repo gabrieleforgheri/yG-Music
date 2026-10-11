@@ -1,5 +1,5 @@
 import XCTest
-@testable import Navify
+@testable import YGMusic
 
 /// Gli stessi casi di `ruscello/app/src/lib/normalize.test.ts`.
 final class NormalizeTests: XCTestCase {

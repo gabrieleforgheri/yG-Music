@@ -1,6 +1,6 @@
 import CryptoKit
 import XCTest
-@testable import Navify
+@testable import YGMusic
 
 final class YrbLoginTests: XCTestCase {
 

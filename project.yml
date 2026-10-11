@@ -1,4 +1,4 @@
-name: Navify
+name: YGMusic
 options:
   bundleIdPrefix: com.gabrieleforghieri
   developmentLanguage: it
@@ -16,7 +16,7 @@ settings:
     ENABLE_USER_SCRIPT_SANDBOXING: NO
 
 targets:
-  Navify:
+  YGMusic:
     type: application
     platform: iOS
     deploymentTarget: "17.0"
@@ -27,7 +27,10 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.gabrieleforghieri.ygmusic
         SWIFT_EMIT_LOC_STRINGS: YES
-        PRODUCT_NAME: Navify
+        PRODUCT_NAME: yG Music
+        # senza spazi il modulo Swift e l'eseguibile (il processo si cerca per nome negli script)
+        PRODUCT_MODULE_NAME: YGMusic
+        EXECUTABLE_NAME: YGMusic
         INFOPLIST_FILE: Resources/Info.plist
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         TARGETED_DEVICE_FAMILY: "1"
@@ -44,29 +47,30 @@ targets:
         "INFOPLIST_KEY_LSApplicationCategoryType": public.app-category.music
         SWIFT_STRICT_CONCURRENCY: minimal
 
-  NavifyUITests:
+  YGMusicUITests:
     type: bundle.ui-testing
     platform: iOS
     deploymentTarget: "17.0"
     sources:
-      - path: Tests/NavifyUITests
+      - path: Tests/YGMusicUITests
     dependencies:
-      - target: Navify
+      - target: YGMusic
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.gabrieleforghieri.ygmusic.uitests
-        TEST_TARGET_NAME: Navify
+        TEST_TARGET_NAME: YGMusic
         CODE_SIGNING_ALLOWED: NO
 
-  NavifyTests:
+  YGMusicTests:
     type: bundle.unit-test
     platform: iOS
     deploymentTarget: "17.0"
     sources:
-      - path: Tests/NavifyTests
+      - path: Tests/YGMusicTests
     dependencies:
-      - target: Navify
+      - target: YGMusic
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.gabrieleforghieri.ygmusic.tests
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/yG Music.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/YGMusic"
         CODE_SIGNING_ALLOWED: NO

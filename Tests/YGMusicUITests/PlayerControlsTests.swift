@@ -12,10 +12,10 @@ final class PlayerControlsTests: XCTestCase {
         continueAfterFailure = false
         app = XCUIApplication()
         app.launchEnvironment = [
-            "NAVIFY_SERVER": ProcessInfo.processInfo.environment["NAVIFY_SERVER"] ?? "",
-            "NAVIFY_USER": ProcessInfo.processInfo.environment["NAVIFY_USER"] ?? "",
-            "NAVIFY_PASSWORD": ProcessInfo.processInfo.environment["NAVIFY_PASSWORD"] ?? "",
-            "NAVIFY_PLAY": (ProcessInfo.processInfo.environment["NAVIFY_ALBUM"] ?? "") + ":full",
+            "YGMUSIC_SERVER": ProcessInfo.processInfo.environment["YGMUSIC_SERVER"] ?? "",
+            "YGMUSIC_USER": ProcessInfo.processInfo.environment["YGMUSIC_USER"] ?? "",
+            "YGMUSIC_PASSWORD": ProcessInfo.processInfo.environment["YGMUSIC_PASSWORD"] ?? "",
+            "YGMUSIC_PLAY": (ProcessInfo.processInfo.environment["YGMUSIC_ALBUM"] ?? "") + ":full",
         ]
         app.launch()
     }

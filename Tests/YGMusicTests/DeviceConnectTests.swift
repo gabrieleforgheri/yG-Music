@@ -1,5 +1,5 @@
 import XCTest
-@testable import Navify
+@testable import YGMusic
 
 /// Connect contro il server vero, sull'iPhone: la prova fa la parte di un secondo
 /// dispositivo (un "Mac") con le credenziali dell'app, e guarda cosa fa il telefono.

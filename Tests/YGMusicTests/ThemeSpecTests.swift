@@ -1,5 +1,5 @@
 import XCTest
-@testable import Navify
+@testable import YGMusic
 
 /// Un tema arriva da un file dell'utente: quello che manca ricade sul
 /// predefinito, quello che è sbagliato viene rifiutato senza toccare nulla.

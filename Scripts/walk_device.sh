@@ -1,23 +1,23 @@
 #!/bin/sh
 # Giro dell'app vera sull'iPhone collegato (`DeviceWalkTests`): esegue i passi e salva
-# schermate ed elenchi in build/walk/. Le variabili NAVIFY_* vanno all'app (DebugAutoLogin).
+# schermate ed elenchi in build/walk/. Le variabili YGMUSIC_* vanno all'app (DebugAutoLogin).
 #   ./Scripts/walk_device.sh 'wait:5;shot:home;dump:home'
-#   NAVIFY_ROUTE=settings ./Scripts/walk_device.sh 'wait:4;shot:impostazioni'
+#   YGMUSIC_ROUTE=settings ./Scripts/walk_device.sh 'wait:4;shot:impostazioni'
 set -e
 cd "$(dirname "$0")/.."
 for _ in 1 2 3 4 5 6; do xcrun devicectl list devices 2>/dev/null | grep -q "iPhone.*available (paired)" && break; sleep 5; done
-DEVICE=${NAVIFY_DEVICE:-$(xcrun devicectl list devices 2>/dev/null | grep 'available (paired)' | grep 'iPhone' | grep -oE '[0-9A-F]{8}-[0-9A-F]{16}' | head -1)}
+DEVICE=${YGMUSIC_DEVICE:-$(xcrun devicectl list devices 2>/dev/null | grep 'available (paired)' | grep 'iPhone' | grep -oE '[0-9A-F]{8}-[0-9A-F]{16}' | head -1)}
 [ -n "$DEVICE" ] || { echo "Nessun iPhone collegato"; exit 1; }
 xcodegen generate -q
 OUT=build/walk
 rm -rf "$OUT" build/walk.xcresult
-for v in $(env | grep -oE '^NAVIFY_[A-Z]+' | grep -vE 'NAVIFY_(DEVICE|TEAM)'); do eval "export TEST_RUNNER_$v=\"\$$v\""; done
+for v in $(env | grep -oE '^YGMUSIC_[A-Z]+' | grep -vE 'YGMUSIC_(DEVICE|TEAM)'); do eval "export TEST_RUNNER_$v=\"\$$v\""; done
 # CONNECT=1: al posto del giro, la prova di Connect (`DeviceConnectTests`)
-ONLY=NavifyTests/DeviceWalkTests; [ -n "$CONNECT" ] && ONLY=NavifyTests/DeviceConnectTests
-TEST_RUNNER_CONNECT="$CONNECT" TEST_RUNNER_WALK="$1" xcodebuild test -project Navify.xcodeproj -scheme Navify -destination "id=$DEVICE" \
+ONLY=YGMusicTests/DeviceWalkTests; [ -n "$CONNECT" ] && ONLY=YGMusicTests/DeviceConnectTests
+TEST_RUNNER_CONNECT="$CONNECT" TEST_RUNNER_WALK="$1" xcodebuild test -project YGMusic.xcodeproj -scheme YGMusic -destination "id=$DEVICE" \
   -derivedDataPath build/dd-device -only-testing:$ONLY -allowProvisioningUpdates \
   -resultBundlePath build/walk.xcresult \
-  DEVELOPMENT_TEAM=${NAVIFY_TEAM:-HKR6AKCLPA} CODE_SIGN_STYLE=Automatic CODE_SIGNING_ALLOWED=YES \
+  DEVELOPMENT_TEAM=${YGMUSIC_TEAM:-HKR6AKCLPA} CODE_SIGN_STYLE=Automatic CODE_SIGNING_ALLOWED=YES \
   CODE_SIGNING_REQUIRED=YES CODE_SIGN_IDENTITY="Apple Development" GENERATE_INFOPLIST_FILE=YES \
   2>&1 | grep -E "error:|XCTAssert|^CONNECT|Executed .* tests|\*\* TEST" | tail -30 || true
 xcrun xcresulttool export attachments --path build/walk.xcresult --output-path "$OUT" >/dev/null

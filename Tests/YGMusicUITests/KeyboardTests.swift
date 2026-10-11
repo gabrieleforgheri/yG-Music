@@ -10,10 +10,10 @@ final class KeyboardTests: XCTestCase {
         app = XCUIApplication()
         let env = ProcessInfo.processInfo.environment
         app.launchEnvironment = [
-            "NAVIFY_SERVER": env["NAVIFY_SERVER"] ?? "",
-            "NAVIFY_USER": env["NAVIFY_USER"] ?? "",
-            "NAVIFY_PASSWORD": env["NAVIFY_PASSWORD"] ?? "",
-            "NAVIFY_TAB": "search",
+            "YGMUSIC_SERVER": env["YGMUSIC_SERVER"] ?? "",
+            "YGMUSIC_USER": env["YGMUSIC_USER"] ?? "",
+            "YGMUSIC_PASSWORD": env["YGMUSIC_PASSWORD"] ?? "",
+            "YGMUSIC_TAB": "search",
         ]
         app.launch()
     }
@@ -39,7 +39,7 @@ final class KeyboardTests: XCTestCase {
 
         // Fotografia dello stato con la tastiera alzata, per il controllo a occhio.
         let shot = XCUIScreen.main.screenshot()
-        try? shot.pngRepresentation.write(to: URL(fileURLWithPath: "/tmp/navify-keyboard.png"))
+        try? shot.pngRepresentation.write(to: URL(fileURLWithPath: "/tmp/ygmusic-keyboard.png"))
 
         // La barra deve stare esattamente dov'era, sotto la tastiera.
         let raisedY = tabBar.frame.minY
