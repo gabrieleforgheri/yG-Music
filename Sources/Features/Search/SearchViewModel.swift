@@ -17,6 +17,12 @@ final class SearchViewModel: ObservableObject {
     @Published private(set) var recentItems: [RecentSearchItem] = []
 
     var client: SubsonicClient?
+    /// Solo con Ruscello: da qui i mix fatti per l'utente, che Cerca trova per nome.
+    var ruscello: RuscelloClient?
+    private var madeMixes = Mixes()
+    /// I mix trovati dall'ultima ricerca, per id: stanno in `playlists` come righe, la pagina è quella del mix.
+    @Published private(set) var foundMixes: [String: RuscelloMix] = [:]
+    private var topMix: RuscelloMix?
     /// Attesa dopo l'ultimo tasto: su Ruscello è un'impostazione del server (`searchTypingMs`).
     var typingDelayMs = 280
 
@@ -43,6 +49,9 @@ final class SearchViewModel: ObservableObject {
         let normalized = query.trimmingCharacters(in: .whitespaces).lowercased()
         guard !normalized.isEmpty else { return nil }
 
+        // Un mix chiamato per nome ("top 50 italia") batte brani e artisti (`Mixes.find`).
+        if let topMix { return .mix(topMix) }
+
         // Un titolo che coincide esattamente batte tutto il resto.
         if let artist = artists.first(where: { $0.name.lowercased() == normalized }) {
             return .artist(artist)
@@ -65,11 +74,13 @@ final class SearchViewModel: ObservableObject {
         guard genres.isEmpty, let client else { return }
         async let genreList = try? client.genres()
         async let playlistList = try? client.playlists()
+        async let mixList = try? ruscello?.mixes()
 
         genres = (await genreList ?? [])
             .filter { ($0.songCount ?? 0) > 0 }
             .sorted { ($0.songCount ?? 0) > ($1.songCount ?? 0) }
         allPlaylists = await playlistList ?? []
+        if let mixes = await mixList { madeMixes = mixes }
     }
 
     // MARK: Ricerca
@@ -81,6 +92,7 @@ final class SearchViewModel: ObservableObject {
 
         guard !text.isEmpty else {
             artists = []; albums = []; songs = []; playlists = []
+            foundMixes = [:]; topMix = nil
             hasSearched = false
             isSearching = false
             return
@@ -104,8 +116,8 @@ final class SearchViewModel: ObservableObject {
             artists = result.artists
             songs = result.songs
             // Come Spotify, le playlist stanno a parte dagli album: prima le proprie (search3 non
-            // le copre, si filtrano qui), poi quelle di Deezer, che Ruscello dà in `playlist` e,
-            // per gli altri client Subsonic, anche fra gli album con id `dp-`.
+            // le copre, si filtrano qui), poi i mix fatti per l'utente, poi quelle di Deezer, che
+            // Ruscello dà in `playlist` e, per gli altri client Subsonic, anche fra gli album con id `dp-`.
             albums = result.albums.filter { !$0.id.hasPrefix("dp-") }
             let mine = allPlaylists.filter { !$0.id.hasPrefix("dp-") && $0.name.localizedCaseInsensitiveContains(text) }
             var seen = Set<String>()
@@ -115,11 +127,19 @@ final class SearchViewModel: ObservableObject {
                     Playlist(id: $0.id, name: $0.name, comment: nil, owner: "Deezer", songCount: $0.songCount,
                              duration: $0.duration, created: nil, changed: nil, coverArt: $0.coverArt, public: nil, entry: nil)
                 }
-            playlists = mine + deezer
+            let made = madeMixes.find(text)
+            foundMixes = Dictionary(uniqueKeysWithValues: made.list.map { ($0.id, $0) })
+            topMix = made.top
+            let mixes = made.list.map {
+                Playlist(id: $0.id, name: $0.title, comment: nil, owner: "yG Music", songCount: nil,
+                         duration: nil, created: nil, changed: nil, coverArt: $0.coverArt, public: nil, entry: nil)
+            }
+            playlists = mine + mixes + deezer
             hasSearched = true
         } catch {
             guard !Task.isCancelled else { return }
             artists = []; albums = []; songs = []; playlists = []
+            foundMixes = [:]; topMix = nil
             hasSearched = true
         }
     }
@@ -155,4 +175,6 @@ enum SearchTopResult {
     case artist(Artist)
     case album(Album)
     case song(Song)
+    /// Un mix di yG Music chiamato per nome.
+    case mix(RuscelloMix)
 }

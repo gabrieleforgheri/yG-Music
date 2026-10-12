@@ -37,14 +37,21 @@ struct RuscelloMix: Codable, Hashable, Identifiable {
         case .genre: return t("Mix %@", name)
         case .repeat: return "On Repeat"
         case .rewind: return "Repeat Rewind"
-        case .chart: return t("Top 50 - %@", name == "global" ? "Global" : Self.country(name))
+        case .chart: return t("Top 50 - %@", name == "global" ? "Global" : Self.country(name, in: Bundle.main.preferredLocalizations.first ?? "it"))
         case .other: return name
         }
     }
 
-    /// "Italia" da `it`, nella lingua dell'app (non in quella del telefono, se l'app non la parla).
-    private static func country(_ code: String) -> String {
-        Locale(identifier: Bundle.main.preferredLocalizations.first ?? "it").localizedString(forRegionCode: code.uppercased()) ?? code
+    /// "Italia" da `it`. Nel titolo la lingua è quella dell'app, non quella del telefono se l'app non la parla.
+    private static func country(_ code: String, in language: String) -> String {
+        Locale(identifier: language).localizedString(forRegionCode: code.uppercased()) ?? code
+    }
+
+    /// Dove guarda Cerca: il titolo e, per una classifica, il paese in italiano e in inglese
+    /// ("top 50 italy" la trova anche con l'app in italiano).
+    var searchText: String {
+        guard kind == .chart, name != "global" else { return title }
+        return "\(title) \(Self.country(name, in: "it")) \(Self.country(name, in: "en"))"
     }
 
     var subtitle: String { artists.isEmpty ? "" : t("%@ e altri", artists.joined(separator: ", ")) }
@@ -90,6 +97,27 @@ struct Mixes: Codable, Equatable {
         `repeat` = try list(.repeat)
         charts = try list(.charts)
         savedMore = try list(.savedMore)
+    }
+}
+
+extension Mixes {
+    /// I mix fatti per l'utente che una ricerca nomina, come `findMixes` della webapp (owner
+    /// 12/10/2026: "top 50 italia" deve trovare la playlist, non i brani). `list`: ogni parola
+    /// della ricerca sta nel titolo, senza badare ad accenti, maiuscole e punteggiatura; `top`: il
+    /// risultato principale, quando la ricerca è il titolo intero o ha almeno due parole.
+    func find(_ query: String) -> (list: [RuscelloMix], top: RuscelloMix?) {
+        func fold(_ text: String) -> String { text.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil) }
+        let words = fold(query).components(separatedBy: CharacterSet.alphanumerics.inverted).filter { !$0.isEmpty }
+        guard !words.isEmpty else { return ([], nil) }
+        var seen = Set<String>()
+        let list = (forYou + self.repeat + daily + artist + genre + charts + saved + savedMore)
+            .filter { seen.insert($0.id).inserted }
+            .filter { mix in
+                let text = fold(mix.searchText)
+                return words.allSatisfy { text.contains($0) }
+            }
+        let exact = list.first { fold($0.title) == fold(query.trimmingCharacters(in: .whitespaces)) }
+        return (list, exact ?? (words.count >= 2 ? list.first : nil))
     }
 }
 

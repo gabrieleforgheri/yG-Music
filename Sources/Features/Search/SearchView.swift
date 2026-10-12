@@ -41,6 +41,7 @@ struct SearchView: View {
         .animation(Theme.Motion.control, value: isSearching)
         .task {
             model.client = session.client
+            model.ruscello = session.ruscello
             model.typingDelayMs = session.me?.searchTypingMs ?? 280
             await model.loadBrowse()
         }
@@ -420,21 +421,29 @@ struct SearchView: View {
                     if scope == .all || scope == .playlists {
                         resultSection("Playlist", isVisible: !model.playlists.isEmpty) {
                             ForEach(model.playlists.prefix(scope == .all ? 4 : model.playlists.count)) { playlist in
+                                // un mix fatto per l'utente: la sua pagina è quella del mix, e non va fra le ricerche recenti
+                                let mix = model.foundMixes[playlist.id]
                                 Button {
-                                    model.remember(RecentSearchItem(playlist: playlist))
-                                    push(.playlist(id: playlist.id, name: playlist.name))
+                                    if let mix {
+                                        push(.mix(mix.asMix))
+                                    } else {
+                                        model.remember(RecentSearchItem(playlist: playlist))
+                                        push(.playlist(id: playlist.id, name: playlist.name))
+                                    }
                                 } label: {
                                     ResultRow(
                                         coverArt: playlist.coverArt,
                                         title: playlist.name,
-                                        subtitle: playlist.id.hasPrefix("dp-")
+                                        subtitle: mix != nil
+                                            ? t("Playlist • %@", "yG Music")
+                                            : playlist.id.hasPrefix("dp-")
                                             ? "Playlist • Deezer"
                                             : tCount(playlist.songCount ?? 0, one: "Playlist • 1 brano", many: "Playlist • %lld brani"),
                                         placeholderSymbol: "music.note.list"
                                     )
                                 }
                                 .buttonStyle(.hand)
-                                .collectionContextMenu(.playlist(playlist), in: navigator)
+                                .collectionContextMenu(mix.map { .mix($0) } ?? .playlist(playlist), in: navigator)
                             }
                         }
                     }
@@ -472,6 +481,7 @@ struct SearchView: View {
         case .artist(let artist): model.remember(RecentSearchItem(artist: artist))
         case .album(let album): model.remember(RecentSearchItem(album: album))
         case .song(let song): model.remember(RecentSearchItem(song: song))
+        case .mix: break
         }
         isFieldFocused = false
     }
@@ -640,6 +650,8 @@ struct TopResultCard: View {
                 Group {
                     if case .artist(let artist) = result {
                         ArtistAvatar(artistId: artist.id, size: 92)
+                    } else if case .mix(let mix) = result {
+                        MixArtwork(mix: mix.asMix, size: 92)
                     } else {
                         Artwork(
                             coverArt: coverArt,
@@ -674,6 +686,7 @@ struct TopResultCard: View {
             case .artist(let artist): navigator.contextTarget = .artist(artist)
             case .album(let album): navigator.contextTarget = .album(album)
             case .song(let song): DesktopLayout.shared.songMenu = song
+            case .mix(let mix): navigator.contextTarget = .mix(mix)
             }
         }
     }
@@ -688,6 +701,7 @@ struct TopResultCard: View {
         case .artist(let artist): return artist.coverArt
         case .album(let album): return album.coverArt
         case .song(let song): return song.coverArt
+        case .mix(let mix): return mix.coverArt
         }
     }
 
@@ -696,6 +710,7 @@ struct TopResultCard: View {
         case .artist(let artist): return artist.name
         case .album(let album): return album.name
         case .song(let song): return song.title
+        case .mix(let mix): return mix.title
         }
     }
 
@@ -704,6 +719,7 @@ struct TopResultCard: View {
         case .artist: return t("Artista")
         case .album(let album): return t("Album • %@", album.artist ?? "")
         case .song(let song): return t("Brano • %@", song.artist ?? "")
+        case .mix: return t("Playlist • %@", "yG Music")
         }
     }
 
@@ -712,6 +728,7 @@ struct TopResultCard: View {
         case .artist(let artist): return .artist(id: artist.id, name: artist.name)
         case .album(let album): return .album(id: album.id, title: album.name)
         case .song(let song): return .album(id: song.albumId ?? "", title: song.album ?? song.title)
+        case .mix(let mix): return .mix(mix.asMix)
         }
     }
 }

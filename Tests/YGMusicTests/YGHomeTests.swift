@@ -42,6 +42,14 @@ final class YGHomeTests: XCTestCase {
         XCTAssertEqual(mixes.savedMore.map(\.id), ["mx-top-se"])
         // il paese ha un nome, non il codice
         XCTAssertFalse(mixes.charts[1].title.hasSuffix(" se"))
+        // Cerca: il mix chiamato per nome è il risultato principale, in italiano e in inglese
+        XCTAssertEqual(mixes.find("top 50 svezia").top?.id, "mx-top-se")
+        XCTAssertEqual(mixes.find("TOP 50 sweden").list.map(\.id), ["mx-top-se"])
+        XCTAssertEqual(mixes.find("on repeat").top?.id, "mx-or")
+        XCTAssertEqual(mixes.find("svezia").list.map(\.id), ["mx-top-se"])
+        XCTAssertNil(mixes.find("svezia").top)
+        XCTAssertTrue(mixes.find("vasco rossi").list.isEmpty)
+        XCTAssertTrue(mixes.find(" - ").list.isEmpty)
         // la copia su disco della Home (`LibraryCache`, slot `ygHome`) si rilegge uguale
         XCTAssertEqual(try JSONDecoder().decode(Mixes.self, from: JSONEncoder().encode(mixes)), mixes)
     }
