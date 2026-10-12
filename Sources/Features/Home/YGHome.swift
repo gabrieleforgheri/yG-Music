@@ -106,6 +106,19 @@ struct YGHomeContent: View {
 
             if !shownTiles.isEmpty { tilesGrid }
 
+            // L'ordine della Home di Spotify (owner, 12/10/2026): fatti per te, torna ad ascoltare,
+            // ascoltati di recente, i mix, simili a un artista, consigli, artisti preferiti, e solo
+            // dopo classifiche e tendenze.
+            mixShelf(t("Fatti per te"), data.mixes.forYou + data.mixes.repeat + data.mixes.daily)
+
+            if !data.home.frequent.isEmpty {
+                albumShelf(
+                    t("Torna ad ascoltare"),
+                    albums: data.home.frequent,
+                    showAll: .albumCollection(title: "Torna ad ascoltare", type: "frequent", genre: nil)
+                )
+            }
+
             if !shownRecent.isEmpty {
                 section(t("Ascoltati di recente"), showAll: .recentlyPlayed) {
                     Shelf(items: shownRecent, asGrid: isGrid) { item in
@@ -123,8 +136,16 @@ struct YGHomeContent: View {
                 }
             }
 
-            mixShelf(t("Fatti per te"), data.mixes.forYou + data.mixes.repeat + data.mixes.daily)
-            mixShelf(t("Classifiche"), data.mixes.charts.filter { $0.featured == true }, showAll: .charts(data.mixes.charts))
+            mixShelf(t("Mix dei tuoi artisti"), data.mixes.artist)
+            mixShelf(t("Mix per genere"), data.mixes.genre)
+
+            if filter.shows(.artist) {
+                ForEach(data.home.because) { because in
+                    section(t("Se ti piace %@", because.artist.name)) {
+                        artistShelf(because.artists)
+                    }
+                }
+            }
 
             if filter.shows(.album), !data.home.forYou.isEmpty {
                 section(t("Consigliati per te")) {
@@ -137,28 +158,11 @@ struct YGHomeContent: View {
                 }
             }
 
-            mixShelf(t("Mix dei tuoi artisti"), data.mixes.artist)
-            mixShelf(t("Mix per genere"), data.mixes.genre)
-
-            if filter.shows(.artist) {
-                ForEach(data.home.because) { because in
-                    section(t("Se ti piace %@", because.artist.name)) {
-                        artistShelf(because.artists)
-                    }
-                }
-            }
-
-            if !data.home.frequent.isEmpty {
-                albumShelf(
-                    t("Torna ad ascoltare"),
-                    albums: data.home.frequent,
-                    showAll: .albumCollection(title: "Torna ad ascoltare", type: "frequent", genre: nil)
-                )
-            }
-
             if filter.shows(.artist), !library.followedArtists.isEmpty {
                 section(t("I tuoi artisti preferiti")) { artistShelf(library.followedArtists) }
             }
+
+            mixShelf(t("Classifiche"), data.mixes.charts.filter { $0.featured == true }, showAll: .charts(data.mixes.charts))
 
             if !data.home.charts.isEmpty {
                 albumShelf(t("Di tendenza"), albums: data.home.charts, showAll: nil)
