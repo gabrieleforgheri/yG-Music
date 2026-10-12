@@ -123,7 +123,8 @@ struct YGHomeContent: View {
                 }
             }
 
-            mixShelf(t("Fatti per te"), data.mixes.forYou + data.mixes.daily)
+            mixShelf(t("Fatti per te"), data.mixes.forYou + data.mixes.repeat + data.mixes.daily)
+            mixShelf(t("Classifiche"), data.mixes.charts.filter { $0.featured == true }, showAll: .charts(data.mixes.charts))
 
             if filter.shows(.album), !data.home.forYou.isEmpty {
                 section(t("Consigliati per te")) {
@@ -343,7 +344,7 @@ struct YGHomeContent: View {
         guard filter != .all, model.hasLoaded, shownTiles.isEmpty, shownRecent.isEmpty else { return false }
         switch filter {
         case .playlist:
-            return [data.mixes.forYou, data.mixes.daily, data.mixes.artist, data.mixes.genre].allSatisfy(\.isEmpty)
+            return [data.mixes.forYou, data.mixes.repeat, data.mixes.charts, data.mixes.daily, data.mixes.artist, data.mixes.genre].allSatisfy(\.isEmpty)
         case .album:
             return data.home.forYou.isEmpty && data.home.frequent.isEmpty && data.home.charts.isEmpty && data.genres.isEmpty
         case .artist:
@@ -354,9 +355,9 @@ struct YGHomeContent: View {
     }
 
     @ViewBuilder
-    private func mixShelf(_ title: String, _ mixes: [RuscelloMix]) -> some View {
+    private func mixShelf(_ title: String, _ mixes: [RuscelloMix], showAll: Route? = nil) -> some View {
         if !mixes.isEmpty, filter.shows(.playlist) {
-            section(title) {
+            section(title, showAll: showAll) {
                 Shelf(items: mixes, asGrid: isGrid) { card in
                     NavigationLink(value: Route.mix(card.asMix)) {
                         MixCard(mix: card.asMix)
@@ -416,5 +417,48 @@ struct YGHomeContent: View {
             }
             content()
         }
+    }
+}
+
+/// "Mostra tutto" della fila Classifiche: la Top 50 di ogni paese, a griglia
+/// (nella webapp `Albums.svelte` col tipo `classifiche`).
+struct ChartsView: View {
+
+    let charts: [RuscelloMix]
+
+    /// Sul telefono due colonne larghe mezza pagina; sul Mac quante ne stanno nella colonna.
+    private var side: CGFloat {
+        Platform.isDesktop ? Theme.Metric.shelfCard : (UIScreen.main.bounds.width - Theme.Metric.screenPadding * 2 - Theme.Metric.cardSpacing) / 2
+    }
+
+    private var columns: [GridItem] {
+        Platform.isDesktop
+            ? [GridItem(.adaptive(minimum: side), spacing: Theme.Metric.cardSpacing, alignment: .top)]
+            : [GridItem(.fixed(side), spacing: Theme.Metric.cardSpacing, alignment: .top), GridItem(.fixed(side), alignment: .top)]
+    }
+
+    var body: some View {
+        ZStack {
+            Theme.Color.base.ignoresSafeArea()
+
+            ScrollView {
+                LazyVGrid(columns: columns, alignment: .leading, spacing: 18) {
+                    ForEach(charts) { card in
+                        NavigationLink(value: Route.mix(card.asMix)) {
+                            MixCard(mix: card.asMix)
+                        }
+                        .buttonStyle(PressableButtonStyle(scale: 0.97))
+                    }
+                }
+                .environment(\.shelfCardSize, side)
+                .padding(.horizontal, Theme.Metric.screenPadding)
+                .padding(.top, 8)
+                .padding(.bottom, MainTabView.bottomContentInset)
+            }
+        }
+        .navigationTitle(t("Classifiche"))
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(Theme.Color.base, for: .navigationBar)
+        .toolbarBackground(.visible, for: .navigationBar)
     }
 }

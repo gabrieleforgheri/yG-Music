@@ -17,6 +17,8 @@ enum Route: Hashable {
     /// Elenco verticale di album con un titolo, usato dai "Mostra tutto" della Home.
     case albumCollection(title: String, type: String, genre: String?)
     case mix(Mix)
+    /// Tutte le classifiche Top 50, dal "Mostra tutto" della Home di Ruscello.
+    case charts([RuscelloMix])
     case settings
     case listeningStats
     case recentlyPlayed
@@ -56,6 +58,8 @@ extension View {
                 AlbumCollectionView(title: title, listType: type, genre: genre)
             case .mix(let mix):
                 MixView(mix: mix)
+            case .charts(let charts):
+                ChartsView(charts: charts)
             case .settings:
                 SettingsView()
             case .listeningStats:

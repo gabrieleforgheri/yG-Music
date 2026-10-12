@@ -3,14 +3,28 @@ import Foundation
 // Le risposte dell'API di yG Music (`/app/api/*`) che l'app usa.
 
 /// Un mix fatto dal server (Daily Mix, per artista, per genere, radio,
-/// Scoperta settimanale, Radar delle novità). Id `mx-…`.
+/// Scoperta settimanale, Radar delle novità, On Repeat, Repeat Rewind,
+/// classifiche Top 50). Id `mx-…`.
 struct RuscelloMix: Codable, Hashable, Identifiable {
-    enum Kind: String, Codable { case daily, artist, genre, radio, discover, radar }
+    enum Kind: String, Codable {
+        case daily, artist, genre, radio, discover, radar, `repeat`, rewind, chart
+        /// Un tipo nato dopo questa versione: non fa più fallire la lettura di
+        /// tutto `/mix` (la 2.0.2 sì), la tessera si scarta (`Mixes`).
+        case other
+
+        init(from decoder: Decoder) throws {
+            self = Kind(rawValue: try decoder.singleValueContainer().decode(String.self)) ?? .other
+        }
+    }
     let id: String
     let kind: Kind
+    /// Per una classifica il codice del paese (`it`, `us`, … o `global`).
     let name: String
     let artists: [String]
+    /// Vuota per una classifica che il server non ha ancora costruito.
     let coverArt: String?
+    /// Le classifiche da mostrare nella Home; le altre stanno dietro "Mostra tutto".
+    var featured: Bool? = nil
 
     /// Il titolo nella lingua del telefono, come `mixTitle` della webapp.
     var title: String {
@@ -21,7 +35,16 @@ struct RuscelloMix: Codable, Hashable, Identifiable {
         case .discover: return t("Scoperta settimanale")
         case .radar: return t("Radar delle novità")
         case .genre: return t("Mix %@", name)
+        case .repeat: return "On Repeat"
+        case .rewind: return "Repeat Rewind"
+        case .chart: return t("Top 50 - %@", name == "global" ? "Global" : Self.country(name))
+        case .other: return name
         }
+    }
+
+    /// "Italia" da `it`, nella lingua dell'app (non in quella del telefono, se l'app non la parla).
+    private static func country(_ code: String) -> String {
+        Locale(identifier: Bundle.main.preferredLocalizations.first ?? "it").localizedString(forRegionCode: code.uppercased()) ?? code
     }
 
     var subtitle: String { artists.isEmpty ? "" : t("%@ e altri", artists.joined(separator: ", ")) }
@@ -45,15 +68,28 @@ struct Mixes: Codable, Equatable {
     var artist: [RuscelloMix] = []
     var genre: [RuscelloMix] = []
     var saved: [RuscelloMix] = []
+    /// On Repeat e Repeat Rewind.
+    var `repeat`: [RuscelloMix] = []
+    /// Le Top 50 di Spotify, tutti i paesi nell'ordine del server.
+    var charts: [RuscelloMix] = []
+    /// I salvati dei tipi nuovi: il server li tiene fuori da `saved`, che la 2.0.2 non saprebbe leggere.
+    var savedMore: [RuscelloMix] = []
 
     init() {}
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        forYou = try c.decodeIfPresent([RuscelloMix].self, forKey: .forYou) ?? []
-        daily = try c.decodeIfPresent([RuscelloMix].self, forKey: .daily) ?? []
-        artist = try c.decodeIfPresent([RuscelloMix].self, forKey: .artist) ?? []
-        genre = try c.decodeIfPresent([RuscelloMix].self, forKey: .genre) ?? []
-        saved = try c.decodeIfPresent([RuscelloMix].self, forKey: .saved) ?? []
+        // una chiave che manca (server o copia salvata più vecchi) è una fila vuota; un tipo sconosciuto si scarta
+        func list(_ key: CodingKeys) throws -> [RuscelloMix] {
+            (try c.decodeIfPresent([RuscelloMix].self, forKey: key) ?? []).filter { $0.kind != .other }
+        }
+        forYou = try list(.forYou)
+        daily = try list(.daily)
+        artist = try list(.artist)
+        genre = try list(.genre)
+        saved = try list(.saved)
+        `repeat` = try list(.repeat)
+        charts = try list(.charts)
+        savedMore = try list(.savedMore)
     }
 }
 

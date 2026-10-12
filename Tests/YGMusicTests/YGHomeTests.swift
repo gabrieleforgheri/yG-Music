@@ -25,6 +25,27 @@ final class YGHomeTests: XCTestCase {
         XCTAssertEqual(try JSONDecoder().decode(Mixes.self, from: Data(#"{"daily":[]}"#.utf8)).forYou, [])
     }
 
+    /// `/mix` coi tipi nati dopo la 2.0.2 (chiavi `repeat`, `charts`, `savedMore`) e con uno che
+    /// questa versione non conosce: la lettura non fallisce, la tessera sconosciuta si scarta.
+    func testMixesDecodeNewKindsAndSkipUnknown() throws {
+        let json = #"""
+        {"forYou":[{"id":"mx-dw","kind":"discover","name":"","artists":[],"coverArt":"al-1"},{"id":"mx-x","kind":"domani","name":"","artists":[],"coverArt":""}],
+         "repeat":[{"id":"mx-or","kind":"repeat","name":"","artists":["A"],"coverArt":"al-2"},{"id":"mx-rw","kind":"rewind","name":"","artists":[],"coverArt":"al-3"}],
+         "charts":[{"id":"mx-top-global","kind":"chart","name":"global","artists":[],"coverArt":"","featured":true},{"id":"mx-top-se","kind":"chart","name":"se","artists":[],"coverArt":"","featured":false}],
+         "daily":[],"artist":[],"genre":[],"saved":[],"savedMore":[{"id":"mx-top-se","kind":"chart","name":"se","artists":[],"coverArt":""}]}
+        """#
+        let mixes = try JSONDecoder().decode(Mixes.self, from: Data(json.utf8))
+        XCTAssertEqual(mixes.forYou.map(\.id), ["mx-dw"])
+        XCTAssertEqual(mixes.repeat.map(\.title), ["On Repeat", "Repeat Rewind"])
+        XCTAssertEqual(mixes.charts.filter { $0.featured == true }.map(\.id), ["mx-top-global"])
+        XCTAssertEqual(mixes.charts.first?.title, t("Top 50 - %@", "Global"))
+        XCTAssertEqual(mixes.savedMore.map(\.id), ["mx-top-se"])
+        // il paese ha un nome, non il codice
+        XCTAssertFalse(mixes.charts[1].title.hasSuffix(" se"))
+        // la copia su disco della Home (`LibraryCache`, slot `ygHome`) si rilegge uguale
+        XCTAssertEqual(try JSONDecoder().decode(Mixes.self, from: JSONEncoder().encode(mixes)), mixes)
+    }
+
     func testMixTitles() {
         XCTAssertEqual(RuscelloMix(id: "mx-dw", kind: .discover, name: "", artists: [], coverArt: nil).title, t("Scoperta settimanale"))
         XCTAssertEqual(RuscelloMix(id: "mx-a", kind: .artist, name: "Mina", artists: ["Mina", "Battisti"], coverArt: nil).subtitle, t("%@ e altri", "Mina, Battisti"))

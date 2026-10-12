@@ -74,8 +74,8 @@ final class LibraryStore: ObservableObject {
             await LibraryCache.shared.save(starred.artists, in: .followedArtists)
         }
         if let mixes = await mixesTask {
-            savedMixes = mixes.saved
-            await LibraryCache.shared.save(mixes.saved, in: .savedMixes)
+            savedMixes = mixes.saved + mixes.savedMore
+            await LibraryCache.shared.save(savedMixes, in: .savedMixes)
         }
         // Una risposta mancata non svuota quello che è già a schermo.
         if let items = await playlistsTask {

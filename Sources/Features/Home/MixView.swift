@@ -221,6 +221,10 @@ struct MixView: View {
                     .tint(Theme.Color.textSecondary)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 40)
+            } else if songs.isEmpty, mix.id.hasPrefix("mx-top-") {
+                // una classifica mai aperta prima: il server la sta ancora costruendo
+                EmptyStateView(symbol: "chart.bar", title: "Classifica non ancora disponibile", message: "Riprova fra poco.")
+                    .padding(.top, 40)
             } else if songs.isEmpty {
                 EmptyStateView(
                     symbol: "sparkles",
