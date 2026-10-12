@@ -13,6 +13,14 @@
       "tintColor": "1DB954",
       "versions": [
         {
+          "version": "2.1",
+          "date": "2026-10-12T22:17:49Z",
+          "localizedDescription": "Classifiche Top 50 di ogni paese, On Repeat e Repeat Rewind, i mix nella ricerca e la Home riordinata",
+          "downloadURL": "https://gabrieleforgheri.github.io/yG-Music/yGMusic-2.1.ipa",
+          "size": 5726206,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "2.0.2",
           "date": "2026-10-12T09:46:21Z",
           "localizedDescription": "yG Music 2.0.2: testo a tempo con la musica, volume senza scatti, niente più salti e ripetizioni all'inizio dei brani",
