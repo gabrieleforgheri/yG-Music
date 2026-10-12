@@ -88,6 +88,13 @@ final class DeviceWalkTests: XCTestCase {
                 XCTAssertTrue(hits.indices.contains(nth), "Niente da toccare: \(arg)")
                 if hits.indices.contains(nth) { _ = hits[nth].accessibilityActivate() }
                 try await Task.sleep(for: .seconds(1.5))
+            case "type":
+                // scrive nel campo che ha il fuoco, o nel primo sullo schermo (`type:top 50 italia`)
+                func fields(_ v: UIView) -> [UITextField] { ((v as? UITextField).map { [$0] } ?? []) + v.subviews.flatMap(fields) }
+                let all = window.map(fields) ?? []
+                XCTAssertFalse(all.isEmpty, "Nessun campo in cui scrivere")
+                (all.first(where: \.isFirstResponder) ?? all.first)?.insertText(arg)
+                try await Task.sleep(for: .seconds(1))
             case "scroll":
                 // la lista più grande sullo schermo, giù di tanti punti
                 func scrolls(_ v: UIView) -> [UIScrollView] { ((v as? UIScrollView).map { [$0] } ?? []) + v.subviews.flatMap(scrolls) }
