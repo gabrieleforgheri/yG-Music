@@ -44,7 +44,7 @@ struct OptionSheet<Option: Identifiable & Equatable>: View {
                         .frame(height: 50)
                         .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.hand)
                 }
 
                 Spacer(minLength: 12)
@@ -59,7 +59,7 @@ struct OptionSheet<Option: Identifiable & Equatable>: View {
                         .frame(height: 50)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.hand)
                 .padding(.bottom, 8)
             }
         }
@@ -114,7 +114,7 @@ struct SortSheet<Option: Identifiable & Equatable>: View {
                         .frame(height: 50)
                         .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.hand)
                 }
 
                 Text("Tocca di nuovo la voce scelta per invertire l'ordine.")

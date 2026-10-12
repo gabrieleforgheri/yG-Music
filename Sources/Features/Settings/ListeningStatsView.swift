@@ -118,7 +118,7 @@ struct ListeningStatsView: View {
                                         }
                                         .padding(.vertical, Theme.Metric.rowVerticalPadding)
                                     }
-                                    .buttonStyle(.plain)
+                                    .buttonStyle(.hand)
                                 }
                             }
                         }
@@ -206,6 +206,8 @@ struct StatTile: View {
 struct DownloadsView: View {
 
     @EnvironmentObject private var downloads: DownloadManager
+    /// Sul Mac, la raccolta di cui il tasto destro ha chiesto il menu.
+    @State private var menuTarget: DownloadedCollection?
 
     var body: some View {
         ZStack {
@@ -226,18 +228,21 @@ struct DownloadsView: View {
                                     placeholderSymbol: collection.kind == .album ? "music.note" : "music.note.list"
                                 )
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.hand)
                             // in corso: l'anello, e un tocco annulla; a metà: un tocco riprende
                             if state != .completed {
                                 DownloadButton(state: state) { downloads.toggle(collection, songs: []) }
                                     .padding(.trailing, Theme.Metric.screenPadding)
                             }
                         }
-                        .contextMenu {
-                            Button(role: .destructive) {
-                                downloads.remove(collectionId: collection.id)
-                            } label: {
-                                Label("Rimuovi il download", systemImage: "trash")
+                        .onRightClick { menuTarget = collection }
+                        .phoneOnly {
+                            $0.contextMenu {
+                                Button(role: .destructive) {
+                                    downloads.remove(collectionId: collection.id)
+                                } label: {
+                                    Label("Rimuovi il download", systemImage: "trash")
+                                }
                             }
                         }
                     }
@@ -254,6 +259,13 @@ struct DownloadsView: View {
                 .padding(.top, 8)
                 .padding(.bottom, MainTabView.bottomContentInset)
             }
+        }
+        .slideUpSheet(item: $menuTarget, heightRatio: 0.3) { collection in
+            ActionRow(symbol: "trash", title: "Rimuovi il download") {
+                downloads.remove(collectionId: collection.id)
+                menuTarget = nil
+            }
+            .padding(.vertical, 4)
         }
         .navigationTitle(t("Scaricati"))
         .navigationBarTitleDisplayMode(.inline)

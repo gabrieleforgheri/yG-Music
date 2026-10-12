@@ -3,6 +3,9 @@ import SwiftUI
 @main
 struct YGMusicApp: App {
 
+    #if targetEnvironment(macCatalyst)
+    @UIApplicationDelegateAdaptor(DesktopKeys.self) private var desktopKeys
+    #endif
     @StateObject private var session = AppSession()
     @StateObject private var player = PlayerEngine()
     @StateObject private var library = LibraryStore()

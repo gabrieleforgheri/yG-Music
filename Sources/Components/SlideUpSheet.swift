@@ -18,6 +18,10 @@ struct SlideUpSheet<SheetContent: View>: View {
     var heightRatio: CGFloat = 0.6
     /// Altezza raggiungibile tirando verso l'alto; `nil` se la scheda è fissa.
     var expandedRatio: CGFloat? = nil
+    /// Sul Mac: l'angolo in alto a sinistra della tendina (sotto un bottone)
+    /// invece del puntatore, e quanto è larga.
+    var desktopAnchor: CGPoint? = nil
+    var desktopWidth: CGFloat = 320
     @ViewBuilder var content: () -> SheetContent
 
     /// Dito sulla scheda. È un `@GestureState`: si azzera da solo anche
@@ -68,7 +72,8 @@ struct SlideUpSheet<SheetContent: View>: View {
     private var desktopBody: some View {
         GeometryReader { proxy in
             let window = proxy.size
-            let width = min(320, window.width - 16)
+            let width = min(desktopWidth, window.width - 16)
+            let anchor = desktopAnchor ?? anchor
             ZStack(alignment: .topLeading) {
                 Color.black.opacity(0.001)
                     .ignoresSafeArea()
@@ -236,11 +241,16 @@ extension View {
         isPresented: Binding<Bool>,
         heightRatio: CGFloat = 0.6,
         expandedRatio: CGFloat? = nil,
+        desktopAnchor: CGPoint? = nil,
+        desktopWidth: CGFloat = 320,
         @ViewBuilder content: @escaping () -> SheetContent
     ) -> some View {
         AppObjectsReader { objects in
             fullScreenCover(isPresented: isPresented) {
-                objects.inject(SlideUpSheet(heightRatio: heightRatio, expandedRatio: expandedRatio, content: content))
+                objects.inject(SlideUpSheet(
+                    heightRatio: heightRatio, expandedRatio: expandedRatio,
+                    desktopAnchor: desktopAnchor, desktopWidth: desktopWidth, content: content
+                ))
             }
         }
         // Solo la presentazione va senza animazione di sistema (la scheda

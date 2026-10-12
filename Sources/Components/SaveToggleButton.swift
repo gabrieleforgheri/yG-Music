@@ -36,7 +36,7 @@ struct SaveToggleButton: View {
                 .frame(width: size + 12, height: 44)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.hand)
         .onChange(of: isSaved) { _, saved in
             guard saved else { return }
             // Piccolo rimbalzo alla conferma: si gonfia e torna alla misura.

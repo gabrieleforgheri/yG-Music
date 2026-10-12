@@ -32,7 +32,7 @@ struct AlbumCollectionView: View {
                                 subtitle: subtitle(for: album)
                             )
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.hand)
                         .onAppear {
                             // Il caricamento della pagina successiva parte poco prima della fine.
                             if album.id == albums.suffix(6).first?.id {
@@ -123,7 +123,7 @@ struct AllArtistsView: View {
                                 placeholderSymbol: "person.fill"
                             )
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.hand)
                     }
 
                     if isLoading {
@@ -183,7 +183,7 @@ struct AllPlaylistsView: View {
                                 placeholderSymbol: "music.note.list"
                             )
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.hand)
                     }
 
                     if library.playlists.isEmpty {

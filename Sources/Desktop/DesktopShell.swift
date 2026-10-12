@@ -9,6 +9,7 @@ struct DesktopShell: View {
     @EnvironmentObject private var player: PlayerEngine
     @EnvironmentObject private var navigator: Navigator
     @EnvironmentObject private var connectivity: Connectivity
+    @EnvironmentObject private var library: LibraryStore
     @ObservedObject private var layout = DesktopLayout.shared
     @ObservedObject private var selection = DesktopSelection.shared
 
@@ -23,7 +24,10 @@ struct DesktopShell: View {
     }
 
     var body: some View {
-        if layout.mini { DesktopMiniPlayer() } else { shell }
+        Group {
+            if layout.mini { DesktopMiniPlayer() } else { shell }
+        }
+        .slideUpSheet(item: $layout.songMenu, heightRatio: 0.62) { SongActionSheet(song: $0) }
     }
 
     private var shell: some View {
@@ -58,8 +62,8 @@ struct DesktopShell: View {
                                 ? DesktopLayout.libIcons
                                 : clamp(wanted, DesktopLayout.libMin, libMax)
                         },
-                        // ponytail: la webapp misura il nome più lungo; qui il doppio clic torna alla larghezza di partenza
-                        onFit: { layout.libWidth = compact ? 300 : min(300, libMax) }
+                        // il doppio clic allarga quanto serve al nome più lungo, come nella webapp
+                        onFit: { layout.libWidth = clamp(fittingLibraryWidth, DesktopLayout.libMin, libMax) }
                     )
 
                     main
@@ -85,6 +89,12 @@ struct DesktopShell: View {
                 }
                 .padding(.horizontal, 8)
                 .padding(.bottom, 8)
+                // un clic fuori dal campo di ricerca chiude la tendina delle recenti
+                .overlay {
+                    if layout.showsRecents {
+                        Color.black.opacity(0.001).onTapGesture { layout.showsRecents = false }
+                    }
+                }
 
                 // come Spotify desktop: la striscia verde quando la musica suona su un altro dispositivo
                 if let remote = player.remote {
@@ -97,7 +107,7 @@ struct DesktopShell: View {
                             .frame(height: 24)
                             .background(Theme.Color.accentBright)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.hand)
                 }
 
                 DesktopPlayerBar(
@@ -124,6 +134,9 @@ struct DesktopShell: View {
             }
         }
         .animation(.easeOut(duration: 0.25), value: layout.expanded)
+        .overlay {
+            if layout.showsShortcuts { DesktopShortcutsSheet { layout.showsShortcuts = false } }
+        }
         .overlay(alignment: .bottom) {
             ToastView().padding(.bottom, 72 + 16)
         }
@@ -172,6 +185,14 @@ struct DesktopShell: View {
         }
     }
 
+    /// La larghezza a cui nessun titolo della libreria viene troncato: copertina, margini e testo.
+    private var fittingLibraryWidth: CGFloat {
+        let names = library.playlists.map(\.name) + library.savedAlbums.map(\.name) + library.followedArtists.map(\.name)
+        let font = UIFont(name: "PlusJakartaSans-Regular", size: 15) ?? .systemFont(ofSize: 15)
+        let longest = names.map { ($0 as NSString).size(withAttributes: [.font: font]).width }.max() ?? 0
+        return ceil(longest) + 48 + 12 + 16 + 16 + 8
+    }
+
     private func clamp(_ value: CGFloat, _ low: CGFloat, _ high: CGFloat) -> CGFloat {
         min(max(value, low), max(low, high))
     }
@@ -201,6 +222,7 @@ struct DesktopResizer: View {
             }
             .contentShape(Rectangle())
             .onHover { isHovered = $0 }
+            .desktopCursor(.resize)
             .onTapGesture(count: 2, perform: onFit)
             .gesture(
                 DragGesture(minimumDistance: 1, coordinateSpace: .global)

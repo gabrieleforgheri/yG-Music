@@ -138,6 +138,7 @@ struct PlaylistView: View {
                             .transition(.move(edge: .top).combined(with: .opacity))
                     }
                     HeroStack { artworkHeader } info: { titleBlock }
+                        .onRightClick { isMenuPresented = true }
                     if Platform.isDesktop {
                         desktopActionRow
                         commandRow
@@ -258,7 +259,7 @@ struct PlaylistView: View {
                 isDescending: $isDescending
             )
         }
-        .alert("Eliminare la playlist?", isPresented: $isConfirmingDelete) {
+        .appAlert("Eliminare la playlist?", isPresented: $isConfirmingDelete) {
             Button("Annulla", role: .cancel) {}
             Button("Elimina", role: .destructive) {
                 Task {
@@ -291,7 +292,7 @@ struct PlaylistView: View {
             .frame(height: 46)
             .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.Color.textPrimary.opacity(0.18)))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.hand)
         .padding(.horizontal, Theme.Metric.screenPadding)
         .padding(.top, 56)
         .padding(.bottom, 4)
@@ -311,6 +312,7 @@ struct PlaylistView: View {
             }
         }
         .shadow(color: .black.opacity(0.5), radius: 18, y: 10)
+        .desktopCursor(.hand)
         .onTapGesture { isArtworkFullScreen = true }
         .opacity(1 - shrink)
         .heroArtFrame(artworkSize, top: isFindBarVisible ? 12 : 8, bottom: 16)
@@ -396,7 +398,7 @@ struct PlaylistView: View {
                         .font(Typography.system(16))
                         .foregroundStyle(Theme.Color.textSecondary)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.hand)
                 .help(t("Cerca in questa pagina"))
                 if isFilterOpen || !filter.isEmpty {
                     TextField("", text: $filter, prompt: Text("Cerca in questa pagina").foregroundStyle(Theme.Color.textSecondary))
@@ -425,7 +427,7 @@ struct PlaylistView: View {
                 }
                 .foregroundStyle(Theme.Color.textSecondary)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.hand)
         }
         .padding(.horizontal, 24)
         .padding(.top, 8)

@@ -44,7 +44,7 @@ struct DesktopPlayerBar: View {
                 Button { layout.toggle(.now) } label: {
                     Artwork(coverArt: song.coverArt, size: 56, cornerRadius: 4)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.hand)
                 .padding(.leading, 8)
                 .help(t(layout.panel == .now ? "Nascondi la vista In riproduzione" : "Mostra la vista In riproduzione"))
 
@@ -68,6 +68,7 @@ struct DesktopPlayerBar: View {
 
                 Spacer(minLength: 0)
             }
+            .songContextMenu(song)
         }
     }
 
@@ -234,7 +235,7 @@ struct DesktopLinkText: View {
                 .underline(isHovered)
                 .lineLimit(1)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.hand)
         .onHover { isHovered = $0 }
     }
 }
@@ -280,6 +281,7 @@ struct DesktopSlider: View {
                     }
             )
             .onHover { isHovered = $0 }
+            .desktopCursor(.hand)
         }
         .frame(height: 24)
     }

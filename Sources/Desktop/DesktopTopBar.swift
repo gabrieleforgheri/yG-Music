@@ -12,14 +12,15 @@ struct DesktopTopBar: View {
     @EnvironmentObject private var connectivity: Connectivity
     @ObservedObject private var layout = DesktopLayout.shared
     @ObservedObject private var news = NewsStore.shared
-    @ObservedObject private var privateSession = PrivateSession.shared
-    @Environment(\.openURL) private var openURL
+
+    @State private var isAccountOpen = false
+    /// Dove sta l'avatar nella finestra: la tendina si apre lì sotto.
+    @State private var accountFrame = CGRect.zero
 
     @FocusState private var isFieldFocused: Bool
     @State private var isFieldHovered = false
     /// Le ricerche recenti nella tendina sotto il campo, lette quando ci si entra.
     @State private var recents: [RecentSearchItem] = []
-    @State private var showsRecents = false
 
     var body: some View {
         ZStack {
@@ -48,11 +49,13 @@ struct DesktopTopBar: View {
         .onChange(of: layout.focusSearch) { _, _ in isFieldFocused = true }
         .onChange(of: isFieldFocused) { _, focused in
             if focused { recents = SearchViewModel.storedRecents() }
-            showsRecents = focused
+            layout.showsRecents = focused
         }
-        // ponytail: su Catalyst un clic fuori non toglie il fuoco al campo; la tendina
-        // si chiude scegliendo, scrivendo, con Esc o cambiando pagina, non con un clic qualsiasi
-        .onChange(of: layout.path) { _, _ in showsRecents = false }
+        // su Catalyst un clic fuori non toglie il fuoco al campo: lo fa il velo di `DesktopShell`
+        .onChange(of: layout.path) { _, _ in layout.showsRecents = false }
+        .onChange(of: layout.showsRecents) { _, shown in
+            if !shown { isFieldFocused = false }
+        }
     }
 
     /// Le ricerche recenti sotto il campo vuoto, come la tendina di Spotify.
@@ -65,8 +68,7 @@ struct DesktopTopBar: View {
                 .padding(.bottom, 8)
             ForEach(recents.prefix(8)) { item in
                 DesktopRecentRow(item: item) {
-                    isFieldFocused = false
-                    showsRecents = false
+                    layout.showsRecents = false
                     layout.open(item.route)
                 }
             }
@@ -126,7 +128,7 @@ struct DesktopTopBar: View {
                         .font(Typography.system(13, .bold))
                         .foregroundStyle(Theme.Color.textSecondary)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.hand)
                 .help(t("Cancella"))
             }
 
@@ -140,7 +142,7 @@ struct DesktopTopBar: View {
                     .font(Typography.system(18))
                     .foregroundStyle(layout.isSearch && layout.query.isEmpty ? Theme.Color.textPrimary : Theme.Color.textSecondary)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.hand)
             .help(t("Sfoglia"))
         }
         .padding(.horizontal, 14)
@@ -152,7 +154,7 @@ struct DesktopTopBar: View {
         .onTapGesture { isFieldFocused = true }
         .onHover { isFieldHovered = $0 }
         .overlay(alignment: .top) {
-            if showsRecents, layout.query.trimmingCharacters(in: .whitespaces).isEmpty, !recents.isEmpty {
+            if layout.showsRecents, layout.query.trimmingCharacters(in: .whitespaces).isEmpty, !recents.isEmpty {
                 recentsDropdown.offset(y: 54)
             }
         }
@@ -177,35 +179,110 @@ struct DesktopTopBar: View {
         .help(t("Novità"))
     }
 
-    /// La tendina dell'account, come quella di Spotify: solo testo.
+    /// L'avatar apre la tendina dell'account sotto di sé, come nella webapp.
     private var account: some View {
-        Menu {
-            Section(session.username) {
-                if !connectivity.isOffline {
-                    Button(t("Statistiche di ascolto")) { layout.open(.listeningStats) }
-                    Button(t("Ascoltati di recente")) { layout.open(.recentlyPlayed) }
-                }
-                Button(t("Contenuti scaricati")) { layout.open(.downloads) }
-                Button(t("Impostazioni e privacy")) { layout.open(.settings) }
-            }
-            if session.isRuscello {
-                Toggle(t("Sessione privata"), isOn: Binding(
-                    get: { privateSession.isOn },
-                    set: { privateSession.set($0) }
-                ))
-                Button(t("Password per le app")) { openURL(URL(string: "https://yrb4g.com/account/musica")!) }
-                Button(t("Il tuo account yG")) { openURL(URL(string: "https://yrb4g.com/account")!) }
-            }
-            Divider()
-            Button(t("Esci")) { session.signOut() }
-        } label: {
+        Button { isAccountOpen = true } label: {
             ProfileAvatar(name: session.username, size: 32)
                 .frame(width: 48, height: 48)
                 .background(Circle().fill(Color(hex: 0x1F1F1F)))
+                .scaleEffect(isAccountOpen ? 1.04 : 1)
         }
-        .menuIndicator(.hidden)
-        .buttonStyle(.plain)
+        .buttonStyle(.hand)
         .help(session.username)
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { accountFrame = $0 }
+        .slideUpSheet(
+            isPresented: $isAccountOpen,
+            desktopAnchor: CGPoint(x: accountFrame.maxX - 280, y: accountFrame.maxY + 8), desktopWidth: 280
+        ) { AccountMenu() }
+    }
+}
+
+/// La tendina dell'account, come quella di Spotify (webapp `DesktopTop.svelte`):
+/// solo testo, la freccia sulle voci che aprono yrb4g.com nel browser.
+private struct AccountMenu: View {
+
+    @EnvironmentObject private var session: AppSession
+    @EnvironmentObject private var connectivity: Connectivity
+    @EnvironmentObject private var navigator: Navigator
+    @ObservedObject private var privateSession = PrivateSession.shared
+    @Environment(\.openURL) private var openURL
+    @Environment(\.sheetDismiss) private var dismiss
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(session.username)
+                .font(Typography.system(12, .bold))
+                .foregroundStyle(Theme.Color.textSecondary)
+                .lineLimit(1)
+                .padding(EdgeInsets(top: 10, leading: 12, bottom: 8, trailing: 12))
+            if !connectivity.isOffline {
+                page("Statistiche di ascolto", .listeningStats)
+                page("Ascoltati di recente", .recentlyPlayed)
+            }
+            page("Contenuti scaricati", .downloads)
+            page("Impostazioni e privacy", .settings)
+            if session.isRuscello {
+                DesktopMenuRow(title: "Sessione privata", symbol: privateSession.isOn ? "checkmark" : nil) {
+                    privateSession.set(!privateSession.isOn)
+                    dismiss()
+                }
+                link("Password per le app", "https://yrb4g.com/account/musica")
+                link("Il tuo account yG", "https://yrb4g.com/account")
+            }
+            Rectangle().fill(Color.white.opacity(0.1)).frame(height: 1).padding(.vertical, 4)
+            DesktopMenuRow(title: "Esci") {
+                dismiss()
+                session.signOut()
+            }
+        }
+        .padding(4)
+    }
+
+    private func page(_ title: String, _ route: Route) -> some View {
+        DesktopMenuRow(title: title) {
+            dismiss()
+            navigator.open(route)
+        }
+    }
+
+    private func link(_ title: String, _ url: String) -> some View {
+        DesktopMenuRow(title: title, symbol: "arrow.up.right") {
+            dismiss()
+            openURL(URL(string: url)!)
+        }
+    }
+}
+
+/// Una voce di una tendina del Mac: solo testo, a destra la spunta o la freccia
+/// (`.item` in `DesktopTop.svelte`).
+struct DesktopMenuRow: View {
+
+    let title: String
+    var symbol: String? = nil
+    let action: () -> Void
+
+    @State private var isHovered = false
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 12) {
+                Text(t(title))
+                    .font(Typography.system(14))
+                    .lineLimit(1)
+                Spacer(minLength: 0)
+                if let symbol {
+                    Image(systemName: symbol).font(Typography.system(13, .bold))
+                }
+            }
+            .foregroundStyle(Theme.Color.textPrimary.opacity(isHovered ? 1 : 0.9))
+            .padding(.leading, 12)
+            .padding(.trailing, 8)
+            .frame(height: 40)
+            .background(RoundedRectangle(cornerRadius: 2).fill(Color.white.opacity(isHovered ? 0.1 : 0)))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.hand)
+        .onHover { isHovered = $0 }
     }
 }
 
@@ -268,7 +345,7 @@ private struct DesktopRecentRow: View {
             .background(RoundedRectangle(cornerRadius: 4).fill(Color.white.opacity(isHovered ? 0.08 : 0)))
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.hand)
         .onHover { isHovered = $0 }
     }
 }

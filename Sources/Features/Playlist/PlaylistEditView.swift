@@ -98,7 +98,7 @@ struct PlaylistEditView: View {
         }
         .background(Theme.Color.sheet)
         .onAppear { draft = tracks }
-        .alert("Non è stato possibile salvare", isPresented: .constant(errorMessage != nil)) {
+        .appAlert("Non è stato possibile salvare", isPresented: .constant(errorMessage != nil)) {
             Button("Chiudi") { errorMessage = nil }
         } message: {
             Text(errorMessage ?? "")
@@ -194,7 +194,7 @@ struct PlaylistDetailsSheet: View {
                             }
                         }
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.hand)
                     .accessibilityLabel("Cambia la copertina")
 
                     VStack(spacing: 10) {
@@ -238,10 +238,10 @@ struct PlaylistDetailsSheet: View {
             draftComment = comment
             draftPublic = isPublic
         }
-        .alert("Non è stato possibile caricare la copertina.", isPresented: .constant(errorMessage != nil)) {
+        .appAlert("Non è stato possibile caricare la copertina.", isPresented: .constant(errorMessage != nil)) {
             Button("Chiudi") { errorMessage = nil }
         }
-        .alert("Eliminare la playlist?", isPresented: $isConfirmingDelete) {
+        .appAlert("Eliminare la playlist?", isPresented: $isConfirmingDelete) {
             Button("Annulla", role: .cancel) {}
             Button("Elimina", role: .destructive) {
                 Task {

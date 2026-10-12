@@ -138,7 +138,8 @@ struct GenreView: View {
                                 isCurrent: player.currentSong?.id == song.id,
                                 onTap: { player.play(songs: songs, startAt: index, context: context) },
                                 onMenu: { songMenuTarget = song },
-                                index: index
+                                index: index,
+                                select: SongSelect(list: "genre:" + genre, row: index, songs: { songs })
                             )
                             .padding(.horizontal, Theme.Metric.screenPadding)
                             .swipeToQueue(song)

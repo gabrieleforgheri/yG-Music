@@ -342,6 +342,7 @@ struct PressableButtonStyle: ButtonStyle {
         configuration.label
             .scaleEffect(configuration.isPressed ? scale : 1)
             .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
+            .desktopCursor(.hand)
     }
 }
 

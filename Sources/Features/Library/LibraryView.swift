@@ -34,6 +34,9 @@ struct LibraryView: View {
         nonmutating set { isGridLayout = newValue == .grid }
     }
     @State private var isSortPresented = false
+    /// Sul Mac: la tendina "Ordina per" sotto il suo bottone.
+    @State private var isDesktopSortOpen = false
+    @State private var desktopSortFrame = CGRect.zero
     @State private var isCreatingPlaylist = false
     /// Quanto è stata scorsa la lista: serve a staccare l'intestazione.
     @State private var scrollOffset: CGFloat = 0
@@ -77,6 +80,16 @@ struct LibraryView: View {
                 // le scorciatoie ⌥⇧0/1/3/4 scelgono il filtro
                 .onReceive(DesktopLayout.shared.$libraryFilter) { raw in
                     if let wanted = LibraryFilter(rawValue: raw) { filter = wanted }
+                }
+                // ⌘F: se la pagina in mezzo non ha una sua ricerca, si cerca nella libreria
+                .onReceive(DesktopLayout.shared.$findInPage.dropFirst()) { _ in
+                    switch DesktopLayout.shared.path.last {
+                    case .playlist, .likedSongs: return
+                    default: break
+                    }
+                    if desktop.isCompact { desktop.libWidth = 300 }
+                    isSearching = true
+                    isSearchFocused = true
                 }
         } else {
             phoneBody
@@ -149,7 +162,7 @@ struct LibraryView: View {
             } label: {
                 ProfileAvatar(name: session.username, size: 32)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.hand)
             .accessibilityLabel("Profilo e impostazioni")
 
             Text("La tua libreria")
@@ -258,14 +271,14 @@ struct LibraryView: View {
                 RouteLink(.likedSongs) {
                     LikedSongsRow(count: library.likedSongs.count)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.hand)
             }
 
             ForEach(entries) { entry in
                 RouteLink(entry.route) {
                     LibraryRow(entry: entry)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.hand)
                 .collectionContextMenu(entry, in: navigator)
             }
 
@@ -299,7 +312,7 @@ struct LibraryView: View {
                             .lineLimit(1)
                     }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.hand)
             }
 
             ForEach(entries) { entry in
@@ -328,7 +341,7 @@ struct LibraryView: View {
                     }
                     .frame(maxWidth: .infinity, alignment: entry.isCircular ? .center : .leading)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.hand)
                 .collectionContextMenu(entry, in: navigator)
             }
         }
@@ -632,6 +645,29 @@ struct LikedSongsTile: View {
 
 // MARK: - Sul Mac
 
+/// La tendina "Ordina per" della libreria: la spunta su quello scelto.
+private struct DesktopSortMenu: View {
+
+    @Binding var sort: LibraryView.LibrarySort
+    @Environment(\.sheetDismiss) private var dismiss
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text("Ordina per")
+                .font(Typography.system(12, .bold))
+                .foregroundStyle(Theme.Color.textSecondary)
+                .padding(EdgeInsets(top: 10, leading: 12, bottom: 8, trailing: 12))
+            ForEach(LibraryView.LibrarySort.allCases) { option in
+                DesktopMenuRow(title: option.rawValue, symbol: option == sort ? "checkmark" : nil) {
+                    sort = option
+                    dismiss()
+                }
+            }
+        }
+        .padding(4)
+    }
+}
+
 /// La libreria nella colonna a sinistra, come "La tua libreria" di Spotify
 /// desktop (webapp `Library.svelte`, `side`): righe più fitte che si evidenziano
 /// al passaggio; trascinata stretta (`compact`) restano solo le copertine.
@@ -714,7 +750,7 @@ private extension LibraryView {
                                 .frame(width: 32, height: 32)
                                 .background(Circle().fill(Theme.Color.surfaceHighlight))
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.hand)
                         .help(t("Togli il filtro"))
                     }
                     // come Spotify: scelto un filtro restano solo la X e quello
@@ -759,20 +795,20 @@ private extension LibraryView {
 
             Spacer(minLength: 0)
 
-            Menu {
-                Picker(t("Ordina per"), selection: Binding(get: { sort }, set: { sort = $0 })) {
-                    ForEach(LibrarySort.allCases) { Text(t($0.rawValue)).tag($0) }
-                }
-            } label: {
+            Button { isDesktopSortOpen = true } label: {
                 HStack(spacing: 6) {
                     Text(t(sort.rawValue)).font(Typography.system(13, .semibold))
                     Image(systemName: "list.bullet").font(Typography.system(12, .semibold))
                 }
                 .foregroundStyle(Theme.Color.textSecondary)
             }
-            .menuIndicator(.hidden)
-            .buttonStyle(.plain)
+            .buttonStyle(.hand)
             .fixedSize()
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { desktopSortFrame = $0 }
+            .slideUpSheet(
+                isPresented: $isDesktopSortOpen,
+                desktopAnchor: CGPoint(x: desktopSortFrame.minX, y: desktopSortFrame.maxY + 8), desktopWidth: 220
+            ) { DesktopSortMenu(sort: Binding(get: { sort }, set: { sort = $0 })) }
 
             DesktopBarButton(
                 symbol: layout == .list ? "square.grid.2x2" : "list.bullet", size: 14,
@@ -893,7 +929,7 @@ private struct DesktopLibraryItem<Art: View>: View {
             }
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.hand)
         .onHover { isHovered = $0 }
         .help(isCompact ? title : "")
     }

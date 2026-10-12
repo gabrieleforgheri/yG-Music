@@ -235,6 +235,7 @@ struct QueueView: View {
             .buttonStyle(PressableButtonStyle())
             .accessibilityLabel(player.isPlaying ? "Metti in pausa" : "Riproduci")
         }
+        .songContextMenu(song)
         .padding(.vertical, 6)
     }
 
@@ -248,7 +249,9 @@ struct QueueView: View {
             .frame(height: rowHeight)
             .background(Color.white.opacity(hoveredKey == entry.key ? 0.06 : 0))
             .contentShape(Rectangle())
+            .desktopCursor(.hand)
             .onTapGesture { player.jump(to: index) }
+            .songContextMenu(entry.song)
             .onHover { inside in
                 guard Platform.isDesktop else { return }
                 if inside { hoveredKey = entry.key } else if hoveredKey == entry.key { hoveredKey = nil }
@@ -291,7 +294,7 @@ struct QueueView: View {
                         .font(Typography.system(22))
                         .foregroundStyle(Theme.Color.error)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.hand)
                 .transition(.scale.combined(with: .opacity))
             }
 
@@ -327,7 +330,7 @@ struct QueueView: View {
                         .frame(width: 28, height: 28)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.hand)
                 .opacity(hoveredKey == key ? 1 : 0)
                 .help(t("Rimuovi %@ dalla coda", song.title))
             }
@@ -338,6 +341,7 @@ struct QueueView: View {
                 .foregroundStyle(Theme.Color.textSecondary)
                 .frame(width: 40, height: 44)
                 .contentShape(Rectangle())
+                .desktopCursor(dragging == nil ? .grab : .grabbing)
                 .gesture(reorderGesture(for: index))
         }
         .padding(.horizontal, Theme.Metric.screenPadding)

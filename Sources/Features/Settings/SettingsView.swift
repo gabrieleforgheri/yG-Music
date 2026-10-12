@@ -14,6 +14,8 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
 
     @State private var isConfirmingSignOut = false
+    /// Sul Mac: la X nasconde l'app invece di chiuderla (`DesktopWindow.hookClose`).
+    @AppStorage("desktop.closeHides") private var closeHides = true
     @State private var isConfirmingClearDownloads = false
     @State private var serverStatus: ServerStatus = .checking
     @State private var isImportingTheme = false
@@ -155,6 +157,13 @@ struct SettingsView: View {
                         ))
                     }
 
+                    if Platform.isDesktop {
+                        section("Finestra") {
+                            toggle("Tieni l'app aperta quando chiudi la finestra", isOn: $closeHides)
+                            note("La X nasconde la finestra e la musica continua: un clic sull'icona nel Dock la riapre. Spento, la X chiude l'app.")
+                        }
+                    }
+
                     section("Aspetto") {
                         ForEach(ThemeStore.presets) { preset in
                             choice(preset.name, isSelected: ThemeStore.selection == preset.id) {
@@ -170,7 +179,7 @@ struct SettingsView: View {
                         ShareLink(item: ThemeFile(), preview: SharePreview(t("Tema di yG Music"))) {
                             actionLabel("Esporta tema attuale")
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.hand)
 
                         Text("Un tema è un file JSON con colori, carattere, misure e disposizione. Esporta quello attuale per avere un modello da modificare. Cambiando tema l'interfaccia riparte dalla Home; la musica non si ferma.")
                             .font(Typography.caption)
@@ -187,7 +196,7 @@ struct SettingsView: View {
                         row(title: "Playlist", value: "\(library.playlists.count)")
                         if session.isRuscello {
                             NavigationLink(value: Route.hiddenSongs) { actionLabel("Brani nascosti") }
-                                .buttonStyle(.plain)
+                                .buttonStyle(.hand)
                         }
 
                         Button {
@@ -201,7 +210,7 @@ struct SettingsView: View {
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.hand)
                     }
 
                     section("Spazio") {
@@ -219,7 +228,7 @@ struct SettingsView: View {
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.hand)
                         .disabled(downloads.downloadedSongIds.isEmpty)
                     }
 
@@ -260,7 +269,7 @@ struct SettingsView: View {
                 themeError = ThemeError.message(for: error)
             }
         }
-        .alert(
+        .appAlert(
             "Tema non valido",
             isPresented: Binding(get: { themeError != nil }, set: { if !$0 { themeError = nil } })
         ) {
@@ -268,13 +277,13 @@ struct SettingsView: View {
         } message: {
             Text(themeError ?? "")
         }
-        .alert("Rimuovere tutti i download?", isPresented: $isConfirmingClearDownloads) {
+        .appAlert("Rimuovere tutti i download?", isPresented: $isConfirmingClearDownloads) {
             Button("Annulla", role: .cancel) {}
             Button("Rimuovi", role: .destructive) { downloads.removeAll() }
         } message: {
             Text("I brani resteranno ascoltabili in streaming.")
         }
-        .alert("Vuoi disconnetterti?", isPresented: $isConfirmingSignOut) {
+        .appAlert("Vuoi disconnetterti?", isPresented: $isConfirmingSignOut) {
             Button("Annulla", role: .cancel) {}
             Button("Disconnetti", role: .destructive) { session.signOut() }
         } message: {
@@ -354,12 +363,12 @@ struct SettingsView: View {
             .padding(.vertical, 12)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.hand)
     }
 
     private func actionRow(_ title: String, action: @escaping () -> Void) -> some View {
         Button(action: action) { actionLabel(title) }
-            .buttonStyle(.plain)
+            .buttonStyle(.hand)
     }
 
     /// Didascalia sotto un'impostazione.
@@ -388,7 +397,7 @@ struct SettingsView: View {
             .padding(.vertical, 12)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.hand)
     }
 
     private func actionLabel(_ title: String) -> some View {

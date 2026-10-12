@@ -119,7 +119,7 @@ struct SearchView: View {
                 } label: {
                     ProfileAvatar(name: session.username, size: 32)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.hand)
                 .accessibilityLabel("Profilo e impostazioni")
 
                 Text("Cerca")
@@ -146,7 +146,7 @@ struct SearchView: View {
                 .frame(height: 40)
                 .background(RoundedRectangle(cornerRadius: 4, style: .continuous).fill(Theme.Color.textPrimary))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.hand)
             .accessibilityIdentifier("search.open")
         }
         .padding(.horizontal, Theme.Metric.screenPadding)
@@ -368,7 +368,8 @@ struct SearchView: View {
                                     song: song,
                                     isCurrent: player.currentSong?.id == song.id,
                                     onTap: { playSongs(from: index) },
-                                    onMenu: { songMenuTarget = song }
+                                    onMenu: { songMenuTarget = song },
+                                    select: SongSelect(list: "search", row: index, songs: { model.songs })
                                 )
                                 .padding(.horizontal, Theme.Metric.screenPadding)
                             }
@@ -391,7 +392,7 @@ struct SearchView: View {
                                         placeholderSymbol: "person.fill"
                                     )
                                 }
-                                .buttonStyle(.plain)
+                                .buttonStyle(.hand)
                                 .collectionContextMenu(.artist(artist), in: navigator)
                             }
                         }
@@ -410,7 +411,7 @@ struct SearchView: View {
                                         subtitle: t("Album • %@", album.artist ?? "")
                                     )
                                 }
-                                .buttonStyle(.plain)
+                                .buttonStyle(.hand)
                                 .collectionContextMenu(.album(album), in: navigator)
                             }
                         }
@@ -432,7 +433,7 @@ struct SearchView: View {
                                         placeholderSymbol: "music.note.list"
                                     )
                                 }
-                                .buttonStyle(.plain)
+                                .buttonStyle(.hand)
                                 .collectionContextMenu(.playlist(playlist), in: navigator)
                             }
                         }
@@ -530,12 +531,13 @@ struct RecentSearchRow: View {
                     .frame(width: 34, height: 44)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.hand)
             .accessibilityLabel("Rimuovi \(item.title) dalle ricerche recenti")
         }
         .padding(.horizontal, Theme.Metric.screenPadding)
         .padding(.vertical, 5)
         .contentShape(Rectangle())
+        .desktopCursor(.hand)
         .onTapGesture(perform: onOpen)
     }
 }
@@ -667,6 +669,13 @@ struct TopResultCard: View {
             )
         }
         .buttonStyle(PressableButtonStyle(scale: 0.98))
+        .onRightClick {
+            switch result {
+            case .artist(let artist): navigator.contextTarget = .artist(artist)
+            case .album(let album): navigator.contextTarget = .album(album)
+            case .song(let song): DesktopLayout.shared.songMenu = song
+            }
+        }
     }
 
     private var isArtist: Bool {

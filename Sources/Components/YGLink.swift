@@ -37,7 +37,7 @@ struct ShareRow: View {
             ShareLink(item: url, subject: Text(title)) {
                 ActionRowLabel(symbol: "square.and.arrow.up", title: "Condividi")
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.hand)
         }
     }
 }

@@ -79,7 +79,7 @@ struct MiniPlayerBar: View {
                     .frame(width: 30, height: 30)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.hand)
             .accessibilityLabel(player.isPlaying ? "Metti in pausa" : "Riproduci")
         }
         .padding(.horizontal, isCapsule ? 10 : 8)

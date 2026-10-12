@@ -79,7 +79,7 @@ struct CollectionActionSheet: View {
         .slideUpSheet(isPresented: $isChoosingPlaylist, heightRatio: 0.8) {
             PlaylistPickerSheet(songIds: tracks.map(\.id))
         }
-        .alert("Copia come playlist", isPresented: $isNamingCopy) {
+        .appAlert("Copia come playlist", isPresented: $isNamingCopy) {
             TextField("Nome", text: $copyName)
             Button("Annulla", role: .cancel) {}
             Button("OK") {
@@ -93,7 +93,7 @@ struct CollectionActionSheet: View {
                 }
             }
         }
-        .alert("Eliminare la playlist?", isPresented: $isConfirmingDelete) {
+        .appAlert("Eliminare la playlist?", isPresented: $isConfirmingDelete) {
             Button("Annulla", role: .cancel) {}
             Button("Elimina", role: .destructive) {
                 guard case .playlist(let playlist) = target else { return }

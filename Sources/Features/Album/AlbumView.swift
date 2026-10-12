@@ -48,6 +48,7 @@ struct AlbumView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
                         HeroStack { artworkHeader } info: { titleBlock }
+                            .onRightClick { isSheetPresented = true }
                         actionRow
                         trackList
                         footer
@@ -94,7 +95,7 @@ struct AlbumView: View {
         .slideUpSheet(isPresented: $isSheetPresented, heightRatio: 0.5) {
             if let album { AlbumActionSheet(album: album) }
         }
-        .alert("Non è stato possibile caricare l'album", isPresented: .constant(errorMessage != nil)) {
+        .appAlert("Non è stato possibile caricare l'album", isPresented: .constant(errorMessage != nil)) {
             Button("Riprova") { Task { await load() } }
             Button("Chiudi", role: .cancel) { errorMessage = nil }
         } message: {
@@ -116,6 +117,7 @@ struct AlbumView: View {
 
         return Artwork(coverArt: album?.coverArt, size: size)
             .shadow(color: .black.opacity(0.5), radius: 18, y: 10)
+            .desktopCursor(.hand)
             .onTapGesture { isArtworkFullScreen = true }
             .opacity(1 - shrink)
             .heroArtFrame(artworkSize, top: 10, bottom: 20)
@@ -140,7 +142,7 @@ struct AlbumView: View {
                             .lineLimit(1)
                     }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.hand)
                 .disabled((album?.artistId ?? "").isEmpty)
             }
 

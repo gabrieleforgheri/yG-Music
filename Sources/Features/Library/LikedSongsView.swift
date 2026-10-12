@@ -144,6 +144,9 @@ struct LikedSongsView: View {
                 isDescending: $isDescending
             )
         }
+        .onReceive(DesktopLayout.shared.$findInPage.dropFirst()) { _ in
+            if DesktopLayout.shared.path.last == .likedSongs { isFinding = true }
+        }
         .appCover(isPresented: $isFinding) {
             FindInListView(
                 title: "Cerca nei brani che ti piacciono",
@@ -174,7 +177,7 @@ struct LikedSongsView: View {
                 .frame(height: 40)
                 .background(RoundedRectangle(cornerRadius: 4).fill(Theme.Color.textPrimary.opacity(0.14)))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.hand)
 
             Button {
                 isSortPresented = true
@@ -186,7 +189,7 @@ struct LikedSongsView: View {
                     .frame(height: 40)
                     .background(RoundedRectangle(cornerRadius: 4).fill(Theme.Color.textPrimary.opacity(0.14)))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.hand)
         }
         .padding(.horizontal, Theme.Metric.screenPadding)
         .padding(.bottom, 22)

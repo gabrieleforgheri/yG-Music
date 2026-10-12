@@ -349,7 +349,7 @@ struct YGTabBar: View {
                     .frame(maxWidth: .infinity)
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.hand)
                 .accessibilityLabel(tab.title)
                 .accessibilityAddTraits(tab == selected ? [.isSelected] : [])
             }

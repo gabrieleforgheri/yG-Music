@@ -62,7 +62,7 @@ struct CreateOptionsList: View {
                 }
             }
         }
-        .alert("Dai un nome alla playlist", isPresented: .constant(namingOption != nil)) {
+        .appAlert("Dai un nome alla playlist", isPresented: .constant(namingOption != nil)) {
             TextField("Le mie canzoni", text: $name)
             Button("Annulla", role: .cancel) {
                 namingOption = nil
@@ -144,7 +144,7 @@ struct CreateOptionRow: View {
             .padding(.vertical, 12)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.hand)
     }
 }
 

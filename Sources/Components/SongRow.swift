@@ -110,7 +110,7 @@ struct SongRow: View {
                             .frame(width: 32, height: 32)
                             .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.hand)
                 } else if isPlayingHere {
                     PlayingIndicator()
                 } else {
@@ -213,8 +213,9 @@ struct SongRow: View {
         .padding(.horizontal, -8)
         .opacity(isSkipped ? 0.4 : 1)
         .contentShape(Rectangle())
+        .desktopCursor(.hand)
         .onTapGesture {
-            if let select { if selection.click(select) { onTap() } } else { onTap() }
+            if let select { if selection.click(select, menu: onMenu) { onTap() } } else { onTap() }
         }
         .onHover { isHovered = $0 }
         .onRightClick { if showsMenu { openMenu() } }
@@ -237,7 +238,7 @@ struct SongRow: View {
                 .frame(width: 32, height: 32)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.hand)
         .opacity(shown ? 1 : 0)
         .disabled(!shown)
         .help(t(help))
@@ -309,13 +310,14 @@ struct SongRow: View {
                         .frame(width: 32, height: 44)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.hand)
                 .accessibilityLabel("Altre opzioni per \(song.title)")
             }
         }
         .padding(.vertical, verticalPadding)
         .opacity(isSkipped ? 0.4 : 1)
         .contentShape(Rectangle())
+        .desktopCursor(.hand)
         .onTapGesture(perform: onTap)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(index.map { "song.row.\($0)" } ?? "song.row")
@@ -329,7 +331,7 @@ struct SongRow: View {
                 .frame(width: 34, height: 44)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.hand)
         .accessibilityLabel(t(label))
     }
 

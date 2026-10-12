@@ -195,7 +195,7 @@ struct ActionRow: View {
         Button(action: action) {
             ActionRowLabel(symbol: symbol, title: title, tint: tint)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.hand)
     }
 }
 
@@ -300,7 +300,7 @@ struct PlaylistPickerSheet: View {
                                 .padding(.vertical, Theme.Metric.rowVerticalPadding)
                                 .contentShape(Rectangle())
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.hand)
                         }
 
                         if ownPlaylists.isEmpty {
@@ -316,7 +316,7 @@ struct PlaylistPickerSheet: View {
                 }
             }
         }
-        .alert("Già aggiunto", isPresented: Binding(get: { duplicate != nil }, set: { if !$0 { duplicate = nil } })) {
+        .appAlert("Già aggiunto", isPresented: Binding(get: { duplicate != nil }, set: { if !$0 { duplicate = nil } })) {
             if let duplicate {
                 let some = !duplicate.fresh.isEmpty
                 Button(t(some ? "Aggiungi tutti" : "Aggiungi comunque")) { add(songIds, to: duplicate.playlist) }
@@ -333,7 +333,7 @@ struct PlaylistPickerSheet: View {
                         : t("Alcuni brani sono già nella playlist %@.", duplicate.playlist.name))
             }
         }
-        .alert("Nuova playlist", isPresented: $isCreating) {
+        .appAlert("Nuova playlist", isPresented: $isCreating) {
             TextField("Nome della playlist", text: $newName)
             Button("Annulla", role: .cancel) { newName = "" }
             Button("Crea") {

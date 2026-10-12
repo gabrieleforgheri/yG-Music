@@ -538,3 +538,6 @@
 "Vai alle playlist" = "Go to Playlists";
 "Prossimo in coda" = "Next in queue";
 "Apri la coda" = "Open queue";
+"Finestra" = "Window";
+"Tieni l'app aperta quando chiudi la finestra" = "Keep the app running when you close the window";
+"La X nasconde la finestra e la musica continua: un clic sull'icona nel Dock la riapre. Spento, la X chiude l'app." = "The close button hides the window and the music keeps playing: click the Dock icon to bring it back. When off, the close button quits the app.";

@@ -168,7 +168,7 @@ struct ArtistDiscographyView: View {
                             .padding(.vertical, 6)
                             .contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.hand)
                         .collectionContextMenu(.album(album), in: navigator)
                     }
                 }

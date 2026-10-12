@@ -34,6 +34,8 @@ final class DesktopSelection: ObservableObject {
     private var anchor = -1
     private var songs: () -> [Song] = { [] }
     private var remove: (([Int]) -> Void)?
+    /// Il menu della pagina per la riga dell'ultimo clic (⌥J con una riga sola).
+    private var singleMenu: (() -> Void)?
     private var lastClick: (list: String, row: Int, at: Date)?
 
     func isOn(_ select: SongSelect) -> Bool { list == select.list && rows.contains(select.row) }
@@ -51,7 +53,8 @@ final class DesktopSelection: ObservableObject {
     }
 
     /// Il clic su una riga. Vero se è il secondo di un doppio clic: la riga va suonata.
-    func click(_ select: SongSelect) -> Bool {
+    func click(_ select: SongSelect, menu: (() -> Void)? = nil) -> Bool {
+        singleMenu = menu
         let now = Date()
         if let last = lastClick, last.list == select.list, last.row == select.row, now.timeIntervalSince(last.at) < 0.4 {
             lastClick = nil
@@ -89,6 +92,31 @@ final class DesktopSelection: ObservableObject {
         let remove = remove
         menu = Batch(songs: picked, remove: remove.map { take in { take(at) } })
         return true
+    }
+
+    // MARK: Tasti (`DesktopKeys`)
+
+    /// ⌘A: tutte le righe della lista che ha la selezione.
+    func selectAll() {
+        let count = songs().count
+        guard list != nil, count > 0 else { return }
+        rows = Set(0..<count)
+        anchor = 0
+    }
+
+    /// Canc: toglie le righe scelte dalla playlist della pagina, se è propria.
+    func removeSelected() {
+        guard !rows.isEmpty, let remove else { return }
+        remove(sorted)
+    }
+
+    /// ⌥J: il menu delle righe scelte, vicino al puntatore.
+    func openMenu() {
+        guard !rows.isEmpty else { return }
+        if rows.count == 1 { return singleMenu?() ?? () }
+        let at = sorted
+        let remove = remove
+        menu = Batch(songs: picked, remove: remove.map { take in { take(at) } })
     }
 
     // MARK: Trascinamento
@@ -261,3 +289,30 @@ final class PinsStore: ObservableObject {
         toast(t(on ? "Fissato in cima alla libreria" : "Non è più fissato"))
     }
 }
+
+#if targetEnvironment(macCatalyst)
+/// I tasti senza modificatori che valgono per la selezione (webapp `selection.svelte.ts`):
+/// stanno in fondo alla catena dei risponditori, così un campo di testo, un menu aperto o
+/// la vista allargata li prendono prima. ⌘A arriva dalla voce "Seleziona tutto" di sistema.
+final class DesktopKeys: UIResponder, UIApplicationDelegate {
+
+    override var keyCommands: [UIKeyCommand]? {
+        [
+            UIKeyCommand(input: UIKeyCommand.inputEscape, modifierFlags: [], action: #selector(clearSelection)),
+            UIKeyCommand(input: "\u{8}", modifierFlags: [], action: #selector(removeSelected)),
+            UIKeyCommand(input: UIKeyCommand.inputDelete, modifierFlags: [], action: #selector(removeSelected))
+        ]
+    }
+
+    @objc private func clearSelection() { DesktopSelection.shared.clear() }
+    @objc private func removeSelected() { DesktopSelection.shared.removeSelected() }
+
+    override func selectAll(_ sender: Any?) { DesktopSelection.shared.selectAll() }
+
+    override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
+        if action == #selector(selectAll(_:)) { return DesktopSelection.shared.list != nil }
+        if action == #selector(clearSelection) || action == #selector(removeSelected) { return !DesktopSelection.shared.rows.isEmpty }
+        return super.canPerformAction(action, withSender: sender)
+    }
+}
+#endif

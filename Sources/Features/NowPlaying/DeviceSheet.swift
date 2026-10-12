@@ -116,7 +116,7 @@ struct DeviceSheet: View {
             .frame(height: 60)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.hand)
     }
 
     private func hint(_ text: LocalizedStringKey) -> some View {

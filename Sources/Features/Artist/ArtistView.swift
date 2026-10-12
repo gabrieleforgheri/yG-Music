@@ -138,6 +138,7 @@ struct ArtistView: View {
             .offset(y: -stretch)
         }
         .frame(height: headerHeight)
+        .onRightClick { if let artist { navigator.contextTarget = .artist(artist) } }
     }
 
     /// Solo l'immagine grande di `getArtistInfo2` è affidabile su Navidrome:
@@ -232,7 +233,8 @@ struct ArtistView: View {
                         isCurrent: player.currentSong?.id == song.id,
                         onTap: { player.play(songs: topSongs, startAt: index, context: context) },
                         onMenu: { songMenuTarget = song },
-                        secondaryOverride: stats.plays[song.id].map { $0.formatted(.number) }
+                        secondaryOverride: stats.plays[song.id].map { $0.formatted(.number) },
+                        select: SongSelect(list: "artist:" + artistId, row: index, songs: { topSongs })
                     )
                     .padding(.horizontal, Theme.Metric.screenPadding)
                     .swipeToQueue(song)
@@ -248,7 +250,7 @@ struct ArtistView: View {
                             .padding(.horizontal, Theme.Metric.screenPadding)
                             .padding(.top, 4)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.hand)
                 }
             }
             .padding(.bottom, Theme.Metric.sectionSpacing)
@@ -316,6 +318,7 @@ struct ArtistView: View {
                     .lineSpacing(3)
                     .lineLimit(isBiographyExpanded ? nil : 4)
                     .padding(.horizontal, Theme.Metric.screenPadding)
+                    .desktopCursor(.hand)
                     .onTapGesture {
                         withAnimation(Theme.Motion.content) { isBiographyExpanded.toggle() }
                     }

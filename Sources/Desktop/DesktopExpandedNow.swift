@@ -102,6 +102,7 @@ struct DesktopExpandedNow: View {
             .task(id: song.id) {
                 await details.loadCanvas(song, session: session, connectivity: connectivity, reduceMotion: reduceMotion)
             }
+            .onRightClick(top: true) { menuTarget = song }
             .slideUpSheet(item: $menuTarget, heightRatio: 0.62) { SongActionSheet(song: $0) }
         }
     }
@@ -174,7 +175,7 @@ struct DesktopExpandedNow: View {
                 .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                 .shadow(color: .black.opacity(0.5), radius: 24, y: 16)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.hand)
         case .cover, .lyrics:
             Artwork(coverArt: song.coverArt, size: min(height, width), cornerRadius: 8)
                 .shadow(color: .black.opacity(0.5), radius: 24, y: 16)

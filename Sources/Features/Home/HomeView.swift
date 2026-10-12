@@ -90,7 +90,7 @@ struct HomeView: View {
                 } label: {
                     ProfileAvatar(name: session.username, size: 32)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.hand)
                 .accessibilityLabel("Profilo e impostazioni")
             }
 

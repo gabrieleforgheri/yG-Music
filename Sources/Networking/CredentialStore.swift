@@ -21,7 +21,19 @@ enum CredentialStore {
         var insert = query
         insert[kSecValueData as String] = data
         insert[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
-        SecItemAdd(insert as CFDictionary, nil)
+        if SecItemAdd(insert as CFDictionary, nil) != errSecSuccess, let file {
+            // 0600: lo legge solo l'utente del Mac
+            try? data.write(to: file, options: .atomic)
+            try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
+        }
+    }
+
+    /// Sul Mac l'app non ha una firma con un team, e il portachiavi la rifiuta
+    /// (`errSecMissingEntitlement`): senza questo si doveva rifare l'accesso a
+    /// ogni avvio. Le credenziali stanno allora in un file dell'app, leggibile
+    /// solo dall'utente. Sul telefono non c'è.
+    private static var file: URL? {
+        Platform.isDesktop ? Platform.folder(.applicationSupportDirectory).appendingPathComponent("credentials.json") : nil
     }
 
     static func load() -> Credentials? {
@@ -33,9 +45,8 @@ enum CredentialStore {
             kSecMatchLimit as String: kSecMatchLimitOne
         ]
         var item: CFTypeRef?
-        guard SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess,
-              let data = item as? Data
-        else { return nil }
+        let stored = SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess ? item as? Data : nil
+        guard let data = stored ?? file.flatMap({ try? Data(contentsOf: $0) }) else { return nil }
         return try? JSONDecoder().decode(Credentials.self, from: data)
     }
 
@@ -46,5 +57,6 @@ enum CredentialStore {
             kSecAttrAccount as String: account
         ]
         SecItemDelete(query as CFDictionary)
+        if let file { try? FileManager.default.removeItem(at: file) }
     }
 }

@@ -127,6 +127,7 @@ extension RootView {
             scene.titlebar?.toolbar = nil
             scene.sizeRestrictions?.minimumSize = CGSize(width: 940, height: 600)
         }
+        DesktopWindow.hookClose()
         #endif
     }
 }

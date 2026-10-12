@@ -82,7 +82,7 @@ struct WhatsNewView: View {
                             .padding(.vertical, 8)
                             .contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.hand)
                         .collectionContextMenu(.album(album), in: navigator)
                     }
 
@@ -170,7 +170,8 @@ struct RecentlyPlayedView: View {
                             onTap: {
                                 player.play(songs: songs, startAt: index, context: PlaybackContext(kind: .queue, title: t("Ascoltati di recente"), id: nil))
                             },
-                            onMenu: { songMenuTarget = item.song }
+                            onMenu: { songMenuTarget = item.song },
+                            select: SongSelect(list: "history", row: index, songs: { songs })
                         )
                         .padding(.horizontal, Theme.Metric.screenPadding)
                     }
@@ -399,7 +400,7 @@ struct YGStatsView: View {
 
         return Group {
             if let route {
-                NavigationLink(value: route) { content }.buttonStyle(.plain)
+                NavigationLink(value: route) { content }.buttonStyle(.hand)
             } else {
                 content
             }
@@ -452,7 +453,7 @@ struct HiddenSongsView: View {
                                 .padding(.horizontal, 14)
                                 .frame(height: 32)
                                 .overlay(Capsule().stroke(Theme.Color.textSecondary, lineWidth: 1))
-                                .buttonStyle(.plain)
+                                .buttonStyle(.hand)
                         }
                         .padding(.horizontal, Theme.Metric.screenPadding)
                         .padding(.vertical, Theme.Metric.rowVerticalPadding)

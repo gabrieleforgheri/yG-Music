@@ -35,6 +35,7 @@ struct MixView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     HeroStack { header } info: { titleBlock }
+                        .onRightClick { if let card { navigator.contextTarget = .mix(card) } }
                     actionRow
                     trackList
                 }
@@ -208,7 +209,8 @@ struct MixView: View {
                     isCurrent: player.currentSong?.id == song.id,
                     onTap: { player.play(songs: songs, startAt: index, context: context) },
                     onMenu: { songMenuTarget = song },
-                    index: index
+                    index: index,
+                    select: SongSelect(list: "mix:" + (context.id ?? ""), row: index, songs: { songs })
                 )
                 .padding(.horizontal, Theme.Metric.screenPadding)
                 .swipeToQueue(song)

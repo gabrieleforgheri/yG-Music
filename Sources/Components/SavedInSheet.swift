@@ -46,7 +46,7 @@ struct SavedInSheet: View {
             }
         }
         .task { await loadContainingPlaylists() }
-        .alert("Nuova playlist", isPresented: $isCreating) {
+        .appAlert("Nuova playlist", isPresented: $isCreating) {
             TextField("Nome della playlist", text: $newName)
             Button("Annulla", role: .cancel) { newName = "" }
             Button("Crea") {
@@ -101,7 +101,7 @@ struct SavedInSheet: View {
             .padding(.vertical, Theme.Metric.rowVerticalPadding)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.hand)
     }
 
     private func playlistRow(_ playlist: Playlist) -> some View {
@@ -130,7 +130,7 @@ struct SavedInSheet: View {
             .padding(.vertical, Theme.Metric.rowVerticalPadding)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.hand)
     }
 
     /// Spunta d'accento se il brano è dentro, più cerchiato se va aggiunto.

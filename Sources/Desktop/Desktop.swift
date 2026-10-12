@@ -62,8 +62,14 @@ final class DesktopLayout: ObservableObject {
     @Published var panelWidth: CGFloat { didSet { defaults.set(Double(panelWidth), forKey: "desktop.panelWidth") } }
     /// "In riproduzione" allargato a tutta la finestra, sopra tutto tranne la barra dei comandi.
     @Published var expanded = false
+    /// Il foglio ⌘/ delle scorciatoie.
+    @Published var showsShortcuts = false
+    /// La tendina delle ricerche recenti sotto il campo in alto.
+    @Published var showsRecents = false
     /// La finestra ridotta a mini player.
     @Published var mini = false
+    /// Il brano di cui il tasto destro ha chiesto il menu (`songContextMenu`).
+    @Published var songMenu: Song?
 
     /// Il testo del campo di ricerca nella barra in alto.
     @Published var query = ""
@@ -178,6 +184,110 @@ enum DesktopWindow {
     static func setFloating(_ on: Bool) {
         window?.setValue(on ? 3 : 0, forKey: "level")
     }
+
+    private static var app: NSObject? {
+        (NSClassFromString("NSApplication") as? NSObject.Type)?.value(forKey: "sharedApplication") as? NSObject
+    }
+
+    /// La X della finestra (e ⌘W), come in Spotify: nasconde l'app (la musica
+    /// continua, il Dock la riapre) invece di chiuderla. Si spegne dalle
+    /// impostazioni (`desktop.closeHides`). Catalyst non lascia dire di no alla
+    /// chiusura: si risponde al posto del delegato AppKit della finestra.
+    static func hookClose() {
+        #if targetEnvironment(macCatalyst)
+        let selector = Selector(("windowShouldClose:"))
+        guard !isCloseHooked, let owner = NSClassFromString("UINSSceneWindowController"),
+              let method = class_getInstanceMethod(owner, selector) else { return }
+        isCloseHooked = true
+        typealias ShouldClose = @convention(c) (AnyObject, Selector, AnyObject) -> Bool
+        let original = unsafeBitCast(method_getImplementation(method), to: ShouldClose.self)
+        let block: @convention(block) (AnyObject, AnyObject) -> Bool = { delegate, window in
+            guard UserDefaults.standard.object(forKey: "desktop.closeHides") as? Bool ?? true else {
+                return original(delegate, selector, window)
+            }
+            _ = app?.perform(Selector(("hide:")), with: nil)
+            return false
+        }
+        method_setImplementation(method, imp_implementationWithBlock(block))
+        #endif
+    }
+
+    private static var isCloseHooked = false
+}
+
+/// Il puntatore del Mac, come nella webapp: manina su ciò che si clicca, frecce
+/// sulle maniglie, mano che afferra sui trascinamenti. Catalyst non ha
+/// `pointerStyle`: si chiede a `NSCursor` di AppKit.
+enum DesktopCursor: String {
+    case hand = "pointingHandCursor"
+    case resize = "resizeLeftRightCursor"
+    case grab = "openHandCursor"
+    case grabbing = "closedHandCursor"
+
+    /// Le viste sotto il puntatore che vogliono un cursore: vale l'ultima entrata,
+    /// così uscire da un bottone dentro una riga non rimette la freccia.
+    private static var stack: [(id: UUID, cursor: DesktopCursor)] = []
+
+    static func enter(_ id: UUID, _ cursor: DesktopCursor) {
+        stack.removeAll { $0.id == id }
+        stack.append((id, cursor))
+        apply()
+    }
+
+    static func leave(_ id: UUID) {
+        guard stack.contains(where: { $0.id == id }) else { return }
+        stack.removeAll { $0.id == id }
+        apply()
+    }
+
+    static func apply() {
+        let name = stack.last?.cursor.rawValue ?? "arrowCursor"
+        let cursor = (NSClassFromString("NSCursor") as? NSObject.Type)?.value(forKey: name) as? NSObject
+        _ = cursor?.perform(Selector(("set")))
+    }
+}
+
+private struct DesktopCursorModifier: ViewModifier {
+
+    let cursor: DesktopCursor
+    @State private var id = UUID()
+    @Environment(\.isEnabled) private var isEnabled
+
+    func body(content: Content) -> some View {
+        content
+            .onHover { inside in
+                if inside, isEnabled { DesktopCursor.enter(id, cursor) } else { DesktopCursor.leave(id) }
+            }
+            .onChange(of: cursor) { _, cursor in DesktopCursor.swap(id, cursor) }
+            // una vista tolta mentre il puntatore è sopra non riceve l'uscita
+            .onDisappear { DesktopCursor.leave(id) }
+    }
+}
+
+extension DesktopCursor {
+    /// Cambia il cursore di una vista già sotto il puntatore (afferra → afferrato).
+    static func swap(_ id: UUID, _ cursor: DesktopCursor) {
+        if stack.contains(where: { $0.id == id }) { enter(id, cursor) }
+    }
+}
+
+extension View {
+    /// Il cursore del Mac sopra questa vista. Sul telefono non fa niente.
+    @ViewBuilder
+    func desktopCursor(_ cursor: DesktopCursor) -> some View {
+        if Platform.isDesktop { modifier(DesktopCursorModifier(cursor: cursor)) } else { self }
+    }
+}
+
+/// Come `.plain`, con la manina sul Mac.
+struct HandButtonStyle: PrimitiveButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Button(configuration).buttonStyle(.plain).desktopCursor(.hand)
+    }
+}
+
+extension PrimitiveButtonStyle where Self == HandButtonStyle {
+    static var hand: HandButtonStyle { HandButtonStyle() }
 }
 
 private extension CGFloat {
@@ -201,9 +311,21 @@ extension EnvironmentValues {
 
 extension View {
     /// Il clic col tasto destro (o con due dita sul trackpad). Sul telefono non fa niente.
+    /// `top`: la vista sta sopra le pagine (la vista allargata) e vince su quel che copre.
     @ViewBuilder
-    func onRightClick(_ action: @escaping () -> Void) -> some View {
-        if Platform.isDesktop { background(RightClickCatcher(action: action)) } else { self }
+    func onRightClick(top: Bool = false, _ action: @escaping () -> Void) -> some View {
+        if Platform.isDesktop { background(RightClickCatcher(isTop: top, action: action)) } else { self }
+    }
+
+    /// Una modifica che vale solo sul telefono (i menu di sistema, che sul Mac sono quelli dell'app).
+    @ViewBuilder
+    func phoneOnly<Changed: View>(_ change: (Self) -> Changed) -> some View {
+        if Platform.isDesktop { self } else { change(self) }
+    }
+
+    /// Tasto destro su un brano fuori dalle righe delle liste: il suo menu, che apre `DesktopShell`.
+    func songContextMenu(_ song: Song?, top: Bool = false) -> some View {
+        onRightClick(top: top) { if let song { DesktopLayout.shared.songMenu = song } }
     }
 }
 
@@ -243,8 +365,10 @@ private final class RightClickHub: NSObject, UIContextMenuInteractionDelegate {
         guard let view = interaction.view else { return nil }
         DesktopPointer.location = view.convert(location, to: nil)
         // la più piccola sotto il puntatore: una riga dentro una sezione vince sulla sezione
-        let hit = catchers.allObjects
+        var hits = catchers.allObjects
             .filter { $0.window != nil && $0.bounds.contains(view.convert(location, to: $0)) }
+        if hits.contains(where: \.isTop) { hits.removeAll { !$0.isTop } }
+        let hit = hits
             .min { $0.bounds.width * $0.bounds.height < $1.bounds.width * $1.bounds.height }
         hit?.action()
         return nil
@@ -253,6 +377,7 @@ private final class RightClickHub: NSObject, UIContextMenuInteractionDelegate {
 
 private struct RightClickCatcher: UIViewRepresentable {
 
+    var isTop = false
     let action: () -> Void
 
     func makeUIView(context: Context) -> Catcher {
@@ -260,10 +385,14 @@ private struct RightClickCatcher: UIViewRepresentable {
         view.isUserInteractionEnabled = false
         return view
     }
-    func updateUIView(_ view: Catcher, context: Context) { view.action = action }
+    func updateUIView(_ view: Catcher, context: Context) {
+        view.action = action
+        view.isTop = isTop
+    }
 
     final class Catcher: UIView {
         var action: () -> Void = {}
+        var isTop = false
 
         override func didMoveToWindow() {
             super.didMoveToWindow()

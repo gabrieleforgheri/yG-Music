@@ -240,6 +240,6 @@ private struct SideMenuRow: View {
             .frame(height: 58)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.hand)
     }
 }
