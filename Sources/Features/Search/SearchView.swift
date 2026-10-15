@@ -488,9 +488,12 @@ struct SearchView: View {
 
     private func playSongs(from index: Int) {
         model.remember(RecentSearchItem(song: model.songs[index]))
+        // con Autoplay (Ruscello) la coda è il solo brano scelto: dopo arrivano i simili,
+        // non gli altri risultati, che hanno solo il titolo parecchio uguale
+        let alone = session.isRuscello && player.autoplayEnabled
         player.play(
-            songs: model.songs,
-            startAt: index,
+            songs: alone ? [model.songs[index]] : model.songs,
+            startAt: alone ? 0 : index,
             context: PlaybackContext(kind: .search, title: t("\"%@\" nella ricerca", model.query), id: nil)
         )
     }
