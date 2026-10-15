@@ -17,14 +17,18 @@ struct ArtistAboutCard: View {
 
                 VStack(alignment: .leading, spacing: 0) {
                     if let photo = stats.photos.first {
-                        AsyncImage(url: photo) { image in
-                            image.resizable().aspectRatio(contentMode: .fill)
-                        } placeholder: {
-                            Theme.Color.surfaceHighlight
-                        }
-                        .frame(maxWidth: .infinity)
-                        .aspectRatio(4 / 3, contentMode: .fit)
-                        .clipped()
+                        // il riquadro dà la misura, la foto ci sta sopra: una foto più larga di 4:3
+                        // in `fill` allargherebbe la pagina oltre il pannello (taglio a sinistra sul Mac)
+                        Color.clear
+                            .aspectRatio(4 / 3, contentMode: .fit)
+                            .overlay {
+                                AsyncImage(url: photo) { image in
+                                    image.resizable().aspectRatio(contentMode: .fill)
+                                } placeholder: {
+                                    Theme.Color.surfaceHighlight
+                                }
+                            }
+                            .clipped()
                     }
                     VStack(alignment: .leading, spacing: 8) {
                         if let listeners = stats.listeners {
