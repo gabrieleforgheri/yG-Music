@@ -44,17 +44,31 @@ struct DesktopTopBar: View {
         }
         .padding(.horizontal, 8)
         .onChange(of: layout.query) { _, text in
-            if !text.isEmpty { layout.showSearch() }
+            if !text.isEmpty {
+                layout.showsRecents = false
+                layout.showSearch()
+            }
         }
         .onChange(of: layout.focusSearch) { _, _ in isFieldFocused = true }
         .onChange(of: isFieldFocused) { _, focused in
-            if focused { recents = SearchViewModel.storedRecents() }
-            layout.showsRecents = focused
+            if focused {
+                recents = SearchViewModel.storedRecents()
+                layout.showsRecents = layout.query.trimmingCharacters(in: .whitespaces).isEmpty
+            } else {
+                layout.showsRecents = false
+            }
         }
         // su Catalyst un clic fuori non toglie il fuoco al campo: lo fa il velo di `DesktopShell`
-        .onChange(of: layout.path) { _, _ in layout.showsRecents = false }
+        .onChange(of: layout.path) { _, path in
+            if path.last != .search {
+                layout.showsRecents = false
+                isFieldFocused = false
+            }
+        }
         .onChange(of: layout.showsRecents) { _, shown in
-            if !shown { isFieldFocused = false }
+            if !shown && layout.query.isEmpty {
+                isFieldFocused = false
+            }
         }
     }
 

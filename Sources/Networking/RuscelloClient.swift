@@ -92,6 +92,59 @@ struct RuscelloClient: Sendable {
         let searchTypingMs: Int?
         let likedGenresMin: Int?
         let likedGenresMax: Int?
+        let avatar: String?
+
+        enum CodingKeys: String, CodingKey {
+            case username, admin, connect, explicit, searchTypingMs, likedGenresMin, likedGenresMax, avatar
+            case avatarUrl = "avatar_url"
+            case avatarURL
+        }
+
+        init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            username = try container.decode(String.self, forKey: .username)
+            admin = try container.decode(Bool.self, forKey: .admin)
+            connect = try container.decode(Bool.self, forKey: .connect)
+            explicit = try container.decode(Bool.self, forKey: .explicit)
+            searchTypingMs = try container.decodeIfPresent(Int.self, forKey: .searchTypingMs)
+            likedGenresMin = try container.decodeIfPresent(Int.self, forKey: .likedGenresMin)
+            likedGenresMax = try container.decodeIfPresent(Int.self, forKey: .likedGenresMax)
+            avatar = try container.decodeIfPresent(String.self, forKey: .avatar)
+                ?? container.decodeIfPresent(String.self, forKey: .avatarUrl)
+                ?? container.decodeIfPresent(String.self, forKey: .avatarURL)
+        }
+
+        func encode(to encoder: Encoder) throws {
+            var container = encoder.container(keyedBy: CodingKeys.self)
+            try container.encode(username, forKey: .username)
+            try container.encode(admin, forKey: .admin)
+            try container.encode(connect, forKey: .connect)
+            try container.encode(explicit, forKey: .explicit)
+            try container.encodeIfPresent(searchTypingMs, forKey: .searchTypingMs)
+            try container.encodeIfPresent(likedGenresMin, forKey: .likedGenresMin)
+            try container.encodeIfPresent(likedGenresMax, forKey: .likedGenresMax)
+            try container.encodeIfPresent(avatar, forKey: .avatar)
+        }
+
+        init(
+            username: String,
+            admin: Bool,
+            connect: Bool,
+            explicit: Bool,
+            searchTypingMs: Int? = nil,
+            likedGenresMin: Int? = nil,
+            likedGenresMax: Int? = nil,
+            avatar: String? = nil
+        ) {
+            self.username = username
+            self.admin = admin
+            self.connect = connect
+            self.explicit = explicit
+            self.searchTypingMs = searchTypingMs
+            self.likedGenresMin = likedGenresMin
+            self.likedGenresMax = likedGenresMax
+            self.avatar = avatar
+        }
     }
 
     func me() async throws -> Me { try await get("io") }

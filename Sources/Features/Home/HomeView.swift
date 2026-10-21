@@ -422,13 +422,45 @@ struct MixArtwork: View {
     }
 }
 
-/// Cerchio con l'iniziale dell'utente, al posto della foto profilo.
+/// Foto profilo dell'utente (SSO Authentik su Ruscello) con fallback all'iniziale.
 struct ProfileAvatar: View {
 
+    @EnvironmentObject private var session: AppSession
+
     let name: String
+    var url: URL? = nil
     var size: CGFloat = 32
 
+    private var targetURL: URL? {
+        url ?? (name.localizedCaseInsensitiveCompare(session.username) == .orderedSame ? session.avatarURL : nil)
+    }
+
     var body: some View {
+        Group {
+            if let targetURL {
+                AsyncImage(url: targetURL) { phase in
+                    switch phase {
+                    case .success(let image):
+                        image
+                            .resizable()
+                            .interpolation(.high)
+                            .aspectRatio(contentMode: .fill)
+                            .frame(width: size, height: size)
+                            .clipShape(Circle())
+                    case .failure, .empty:
+                        fallback
+                    @unknown default:
+                        fallback
+                    }
+                }
+            } else {
+                fallback
+            }
+        }
+        .frame(width: size, height: size)
+    }
+
+    private var fallback: some View {
         ZStack {
             Circle().fill(Color(hex: 0x535353))
             Text(initial)

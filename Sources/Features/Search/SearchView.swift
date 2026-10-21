@@ -42,7 +42,7 @@ struct SearchView: View {
         .task {
             model.client = session.client
             model.ruscello = session.ruscello
-            model.typingDelayMs = session.me?.searchTypingMs ?? 280
+            model.typingDelayMs = max(280, session.me?.searchTypingMs ?? 280)
             await model.loadBrowse()
         }
 

@@ -23,6 +23,19 @@ final class AppSession: ObservableObject {
     /// Utente e opzioni di Ruscello (`/app/api/io`), quando il server è Ruscello.
     @Published private(set) var me: RuscelloClient.Me?
 
+    /// Foto profilo dell'utente (SSO Authentik su Ruscello), se disponibile.
+    var avatarURL: URL? {
+        guard let avatar = me?.avatar?.trimmingCharacters(in: .whitespaces), !avatar.isEmpty else { return nil }
+        if let direct = URL(string: avatar), direct.scheme != nil {
+            return direct
+        }
+        if let base = client?.server.baseURL {
+            let relative = avatar.hasPrefix("/") ? String(avatar.dropFirst()) : avatar
+            return base.appendingPathComponent(relative)
+        }
+        return nil
+    }
+
     /// L'API di yG Music, solo con Ruscello.
     var ruscello: RuscelloClient? {
         guard isRuscello, let client else { return nil }
@@ -70,6 +83,7 @@ final class AppSession: ObservableObject {
             navidrome = NavidromeClient(credentials: injected)
             username = injected.username
             phase = .signedIn
+            Task { await refreshMe() }
             return
         }
         #endif
@@ -91,6 +105,7 @@ final class AppSession: ObservableObject {
             navidrome = NavidromeClient(credentials: credentials)
             username = credentials.username
             phase = .signedIn
+            Task { await refreshMe() }
         } catch let error as SubsonicError where error.requiresReauthentication {
             // Password cambiata o utente rimosso: si torna al login.
             CredentialStore.clear()
@@ -125,6 +140,7 @@ final class AppSession: ObservableObject {
         navidrome = NavidromeClient(credentials: credentials)
         self.username = credentials.username
         phase = .signedIn
+        Task { await refreshMe() }
     }
 
     /// Chiamata prima di chiudere la sessione, per ripulire quel che resta.
