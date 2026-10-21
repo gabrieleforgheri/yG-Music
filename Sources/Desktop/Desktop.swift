@@ -87,7 +87,8 @@ final class DesktopLayout: ObservableObject {
             volumeBeforeMute = player.volume
             player.volume = 0
         } else {
-            player.volume = volumeBeforeMute ?? 1
+            let restore = volumeBeforeMute ?? 0.5
+            player.volume = restore > 0 ? restore : 0.5
             volumeBeforeMute = nil
         }
     }
@@ -202,6 +203,8 @@ enum DesktopWindow {
         typealias ShouldClose = @convention(c) (AnyObject, Selector, AnyObject) -> Bool
         let original = unsafeBitCast(method_getImplementation(method), to: ShouldClose.self)
         let block: @convention(block) (AnyObject, AnyObject) -> Bool = { delegate, window in
+            let isTerminating = (app?.value(forKey: "isTerminating") as? Bool) ?? false
+            if isTerminating { return original(delegate, selector, window) }
             guard UserDefaults.standard.object(forKey: "desktop.closeHides") as? Bool ?? true else {
                 return original(delegate, selector, window)
             }
@@ -364,8 +367,21 @@ private final class RightClickHub: NSObject, UIContextMenuInteractionDelegate {
     ) -> UIContextMenuConfiguration? {
         guard let view = interaction.view else { return nil }
         DesktopPointer.location = view.convert(location, to: nil)
+
+        var topVC = view.window?.rootViewController
+        while let presented = topVC?.presentedViewController, !presented.isBeingDismissed {
+            topVC = presented
+        }
+
+        let candidates: [RightClickCatcher.Catcher]
+        if let topView = topVC?.view, topVC !== view.window?.rootViewController {
+            candidates = catchers.allObjects.filter { $0.isDescendant(of: topView) }
+        } else {
+            candidates = catchers.allObjects
+        }
+
         // la più piccola sotto il puntatore: una riga dentro una sezione vince sulla sezione
-        var hits = catchers.allObjects
+        var hits = candidates
             .filter { $0.window != nil && $0.bounds.contains(view.convert(location, to: $0)) }
         if hits.contains(where: \.isTop) { hits.removeAll { !$0.isTop } }
         let hit = hits

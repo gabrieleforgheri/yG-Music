@@ -62,7 +62,13 @@ struct CreateOptionsList: View {
                 }
             }
         }
-        .appAlert("Dai un nome alla playlist", isPresented: .constant(namingOption != nil)) {
+        .appAlert(
+            "Dai un nome alla playlist",
+            isPresented: Binding(
+                get: { namingOption != nil },
+                set: { if !$0 { namingOption = nil; name = "" } }
+            )
+        ) {
             TextField("Le mie canzoni", text: $name)
             Button("Annulla", role: .cancel) {
                 namingOption = nil

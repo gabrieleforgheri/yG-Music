@@ -104,6 +104,13 @@ struct DesktopExpandedNow: View {
             }
             .onRightClick(top: true) { menuTarget = song }
             .slideUpSheet(item: $menuTarget, heightRatio: 0.62) { SongActionSheet(song: $0) }
+            .onAppear { isFullScreen = DesktopWindow.isFullScreen }
+            .onReceive(NotificationCenter.default.publisher(for: Notification.Name("NSWindowDidEnterFullScreenNotification"))) { _ in
+                isFullScreen = true
+            }
+            .onReceive(NotificationCenter.default.publisher(for: Notification.Name("NSWindowDidExitFullScreenNotification"))) { _ in
+                isFullScreen = false
+            }
         }
     }
 

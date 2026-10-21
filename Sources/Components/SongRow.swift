@@ -156,8 +156,9 @@ struct SongRow: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
-            // colonna centrale stretta (pannelli aperti su uno schermo piccolo): via l'album
-            if mainWidth > 620 {
+            // colonna centrale stretta (pannelli aperti su uno schermo piccolo): via l'album;
+            // se lo stile è plain (es. AlbumView) l'album non è mostrato e non occupa spazio
+            if mainWidth > 620, shownStyle != .plain || secondaryOverride != nil {
                 Group {
                     if let secondaryOverride {
                         Text(secondaryOverride)
@@ -165,12 +166,10 @@ struct SongRow: View {
                             .monospacedDigit()
                             .foregroundStyle(Theme.Color.textSecondary)
                             .frame(width: 128, alignment: .trailing)
-                    } else {
+                    } else if let album = song.album, !album.isEmpty {
                         HStack(spacing: 0) {
-                            if shownStyle != .plain, let album = song.album, !album.isEmpty {
-                                DesktopLinkText(text: album, size: 14, color: Theme.Color.textSecondary) {
-                                    if let id = song.albumId { DesktopLayout.shared.open(.album(id: id, title: album)) }
-                                }
+                            DesktopLinkText(text: album, size: 14, color: Theme.Color.textSecondary) {
+                                if let id = song.albumId { DesktopLayout.shared.open(.album(id: id, title: album)) }
                             }
                             Spacer(minLength: 0)
                         }

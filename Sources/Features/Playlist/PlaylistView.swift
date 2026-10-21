@@ -728,9 +728,27 @@ struct PlaylistView: View {
 
     /// Le righe scelte sul Mac, contate nella lista a schermo.
     private func remove(rows: [Int]) async {
-        let shown = tracks
-        let ids = Set(rows.compactMap { shown.indices.contains($0) ? shown[$0].id : nil })
-        await remove(at: ids.compactMap { id in allTracks.firstIndex { $0.id == id } }.sorted())
+        let indices: [Int]
+        if filter.isEmpty && sort == .custom && !isDescending {
+            indices = rows.filter { allTracks.indices.contains($0) }.sorted()
+        } else {
+            let shown = tracks
+            var targets: [Int] = []
+            for r in rows where shown.indices.contains(r) {
+                let targetSong = shown[r]
+                let occurrence = shown[..<r].filter { $0.id == targetSong.id }.count
+                var count = 0
+                for (idx, s) in allTracks.enumerated() where s.id == targetSong.id {
+                    if count == occurrence {
+                        targets.append(idx)
+                        break
+                    }
+                    count += 1
+                }
+            }
+            indices = targets.sorted()
+        }
+        await remove(at: indices)
         DesktopSelection.shared.clear()
     }
 

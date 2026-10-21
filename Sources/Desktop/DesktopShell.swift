@@ -17,6 +17,7 @@ struct DesktopShell: View {
     @State private var isDevicesPresented = false
     /// Larghezza della colonna all'inizio di un trascinamento della maniglia.
     @State private var dragStart: CGFloat?
+    @State private var pendingNavTask: Task<Void, Never>?
 
     /// Il pannello "In riproduzione" c'è solo se qualcosa suona.
     private var panel: DesktopLayout.Panel? {
@@ -33,14 +34,17 @@ struct DesktopShell: View {
     private var shell: some View {
         GeometryReader { proxy in
             let width = proxy.size.width
-            let compact = layout.isCompact
+            // Sotto i 960 pt con pannello destro aperto la libreria si compatta a icone,
+            // garantendo che la colonna di mezzo non scenda mai sotto mainMin (400 pt)
+            let compact = layout.isCompact || (width < 960 && panel != nil)
             // 16 = i margini della pagina, 16 = i due spazi fra le colonne
             let room = width - 32 - DesktopLayout.mainMin
+            let maxPanelRoom = max(DesktopLayout.panelMin, room - (compact ? DesktopLayout.libIcons : DesktopLayout.libMin))
             let panelWidth = panel == nil ? 0 : clamp(
                 layout.panelWidth, DesktopLayout.panelMin,
-                min(DesktopLayout.panelMax, room - (compact ? DesktopLayout.libIcons : DesktopLayout.libMin))
+                min(DesktopLayout.panelMax, maxPanelRoom)
             )
-            let libMax = min(DesktopLayout.libMax, room - panelWidth)
+            let libMax = max(DesktopLayout.libMin, min(DesktopLayout.libMax, room - panelWidth))
             let libWidth = compact ? DesktopLayout.libIcons : clamp(layout.libWidth, DesktopLayout.libMin, libMax)
 
             VStack(spacing: 0) {
@@ -155,11 +159,13 @@ struct DesktopShell: View {
             guard route != nil else { return }
             let closesPlayer = navigator.shouldCloseNowPlaying
             layout.closeExpanded()
-            Task {
+            pendingNavTask?.cancel()
+            pendingNavTask = Task {
                 // la tendina (o il lettore grande) si chiude prima che la pagina cambi sotto
                 if closesPlayer || navigator.hasOpenSheet {
                     try? await Task.sleep(for: .milliseconds(closesPlayer ? 340 : 280))
                 }
+                guard !Task.isCancelled else { return }
                 if let destination = navigator.take() { layout.open(destination) }
             }
         }

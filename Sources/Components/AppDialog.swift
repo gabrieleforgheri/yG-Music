@@ -12,8 +12,10 @@ extension View {
         @ViewBuilder message: @escaping () -> Message
     ) -> some View {
         if Platform.isDesktop {
-            fullScreenCover(isPresented: isPresented) {
-                AppDialog(title: title, isPresented: isPresented, actions: actions, message: message)
+            AppObjectsReader { objects in
+                fullScreenCover(isPresented: isPresented) {
+                    objects.inject(AppDialog(title: title, isPresented: isPresented, actions: actions, message: message))
+                }
             }
             // la scheda compare da sé, come le tendine
             .transaction(value: isPresented.wrappedValue) { $0.disablesAnimations = true }

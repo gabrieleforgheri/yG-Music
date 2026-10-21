@@ -364,13 +364,14 @@ struct SearchView: View {
 
                     if scope == .all || scope == .songs {
                         resultSection("Brani", isVisible: !model.songs.isEmpty) {
-                            ForEach(Array(model.songs.prefix(scope == .all ? 4 : model.songs.count).enumerated()), id: \.element.id) { index, song in
+                            let visibleSongs = Array(model.songs.prefix(scope == .all ? 4 : model.songs.count))
+                            ForEach(Array(visibleSongs.enumerated()), id: \.element.id) { index, song in
                                 SongRow(
                                     song: song,
                                     isCurrent: player.currentSong?.id == song.id,
                                     onTap: { playSongs(from: index) },
                                     onMenu: { songMenuTarget = song },
-                                    select: SongSelect(list: "search", row: index, songs: { model.songs })
+                                    select: SongSelect(list: scope == .all ? "search-top" : "search-all", row: index, songs: { visibleSongs })
                                 )
                                 .padding(.horizontal, Theme.Metric.screenPadding)
                             }

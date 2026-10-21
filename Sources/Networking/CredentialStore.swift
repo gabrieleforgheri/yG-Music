@@ -21,8 +21,10 @@ enum CredentialStore {
         var insert = query
         insert[kSecValueData as String] = data
         insert[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
-        if SecItemAdd(insert as CFDictionary, nil) != errSecSuccess, let file {
-            // 0600: lo legge solo l'utente del Mac
+        _ = SecItemAdd(insert as CFDictionary, nil)
+        if let file {
+            // 0600: lo legge solo l'utente del Mac. Aggiornato sempre su Desktop
+            // per mantenere allineate le credenziali tra build con firme differenti.
             try? data.write(to: file, options: .atomic)
             try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
         }

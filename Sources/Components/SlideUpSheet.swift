@@ -78,6 +78,7 @@ struct SlideUpSheet<SheetContent: View>: View {
                 Color.black.opacity(0.001)
                     .ignoresSafeArea()
                     .onTapGesture { close() }
+                    .onRightClick(top: true) { close() }
 
                 ViewThatFits(in: .vertical) {
                     panel.fixedSize(horizontal: false, vertical: true)

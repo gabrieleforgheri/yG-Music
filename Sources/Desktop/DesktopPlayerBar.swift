@@ -255,16 +255,16 @@ struct DesktopSlider: View {
     var body: some View {
         GeometryReader { proxy in
             let width = proxy.size.width
-            let shown = min(max(value, 0), 1)
+            let shown = value.isFinite ? min(max(value, 0), 1) : 0
             let active = isEnabled && (isHovered || isDragging)
             ZStack(alignment: .leading) {
                 Capsule().fill(Color.white.opacity(0.3)).frame(height: 4)
-                Capsule().fill(active ? Theme.Color.accent : Color.white).frame(width: width * shown, height: 4)
+                Capsule().fill(active ? Theme.Color.accent : Color.white).frame(width: max(0, width * shown), height: 4)
                 Circle()
                     .fill(Color.white)
                     .frame(width: 12, height: 12)
                     .shadow(color: .black.opacity(0.5), radius: 2, y: 1)
-                    .offset(x: min(max(0, width * shown - 6), width - 12))
+                    .offset(x: min(max(0, width * shown - 6), max(0, width - 12)))
                     .opacity(active ? 1 : 0)
             }
             .frame(height: 24)
@@ -272,12 +272,16 @@ struct DesktopSlider: View {
             .gesture(
                 DragGesture(minimumDistance: 0)
                     .onChanged { drag in
+                        guard width > 0 else { return }
                         isDragging = true
-                        onChange(true, min(max(drag.location.x / width, 0), 1))
+                        let ratio = Double(drag.location.x / width)
+                        onChange(true, ratio.isFinite ? min(max(ratio, 0), 1) : 0)
                     }
                     .onEnded { drag in
+                        guard width > 0 else { return }
                         isDragging = false
-                        onChange(false, min(max(drag.location.x / width, 0), 1))
+                        let ratio = Double(drag.location.x / width)
+                        onChange(false, ratio.isFinite ? min(max(ratio, 0), 1) : 0)
                     }
             )
             .onHover { isHovered = $0 }

@@ -126,7 +126,11 @@ final class DesktopSelection: ObservableObject {
     /// Quello che si trascina: gli id dei brani scelti.
     func dragPayload(_ select: SongSelect) -> String {
         hold(select)
-        return Self.prefix + picked.map(\.id).joined(separator: ",")
+        let ids = picked.map(\.id)
+        if let data = try? JSONEncoder().encode(ids), let json = String(data: data, encoding: .utf8) {
+            return Self.prefix + json
+        }
+        return Self.prefix + ids.joined(separator: "\n")
     }
 
     /// L'etichetta sotto il puntatore: il titolo, o quanti sono.
@@ -137,13 +141,24 @@ final class DesktopSelection: ObservableObject {
 
     static func songIds(in items: [String]) -> [String] {
         guard let item = items.first(where: { $0.hasPrefix(prefix) }) else { return [] }
-        return item.dropFirst(prefix.count).split(separator: ",").map(String.init)
+        let raw = String(item.dropFirst(prefix.count))
+        if let data = raw.data(using: .utf8), let decoded = try? JSONDecoder().decode([String].self, from: data) {
+            return decoded
+        }
+        if raw.contains("\n") {
+            return raw.split(separator: "\n").map(String.init)
+        }
+        return raw.split(separator: ",").map(String.init)
     }
 
     // MARK: Regole (`selection.ts`)
 
     /// Clic: quella riga. ⇧ clic: da quella dell'ultimo clic a questa. ⌘ clic: aggiunge o toglie.
     nonisolated static func pick(_ rows: Set<Int>, anchor: Int, row: Int, shift: Bool, command: Bool) -> (rows: Set<Int>, anchor: Int) {
+        if shift && command, anchor >= 0 {
+            let range = Set(min(anchor, row)...max(anchor, row))
+            return (rows.union(range), row)
+        }
         if shift, anchor >= 0 { return (Set(min(anchor, row)...max(anchor, row)), anchor) }
         if command {
             var next = rows
@@ -165,8 +180,17 @@ final class DesktopSelection: ObservableObject {
     private enum Modifier { case shift, command }
 
     /// Un tocco di SwiftUI non dice quali tasti erano premuti: si chiede alla tastiera,
-    /// e in mancanza all'ultimo movimento del puntatore.
+    /// ad AppKit (NSEvent), e in mancanza all'ultimo movimento del puntatore.
     private static func isDown(_ modifier: Modifier) -> Bool {
+        #if targetEnvironment(macCatalyst)
+        if let eventClass = NSClassFromString("NSEvent") as? NSObject.Type,
+           let flags = eventClass.value(forKey: "modifierFlags") as? UInt {
+            switch modifier {
+            case .shift: return (flags & (1 << 17)) != 0
+            case .command: return (flags & (1 << 20)) != 0
+            }
+        }
+        #endif
         let keys = GCKeyboard.coalesced?.keyboardInput
         switch modifier {
         case .shift:
@@ -291,6 +315,20 @@ final class PinsStore: ObservableObject {
 }
 
 #if targetEnvironment(macCatalyst)
+private weak var currentFirstResponderTarget: UIResponder?
+
+extension UIResponder {
+    static var activeTextInput: Bool {
+        currentFirstResponderTarget = nil
+        UIApplication.shared.sendAction(#selector(findActiveResponder(_:)), to: nil, from: nil, for: nil)
+        return currentFirstResponderTarget is UITextInput
+    }
+
+    @objc private func findActiveResponder(_ sender: Any) {
+        currentFirstResponderTarget = self
+    }
+}
+
 /// I tasti senza modificatori che valgono per la selezione (webapp `selection.svelte.ts`):
 /// stanno in fondo alla catena dei risponditori, così un campo di testo, un menu aperto o
 /// la vista allargata li prendono prima. ⌘A arriva dalla voce "Seleziona tutto" di sistema.
@@ -310,9 +348,15 @@ final class DesktopKeys: UIResponder, UIApplicationDelegate {
     override func selectAll(_ sender: Any?) { DesktopSelection.shared.selectAll() }
 
     override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
+        if UIResponder.activeTextInput { return false }
         if action == #selector(selectAll(_:)) { return DesktopSelection.shared.list != nil }
         if action == #selector(clearSelection) || action == #selector(removeSelected) { return !DesktopSelection.shared.rows.isEmpty }
         return super.canPerformAction(action, withSender: sender)
+    }
+
+    override func buildMenu(with builder: UIMenuBuilder) {
+        super.buildMenu(with: builder)
+        builder.remove(menu: .find)
     }
 }
 #endif

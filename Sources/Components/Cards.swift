@@ -268,6 +268,7 @@ struct Shelf<Item: Identifiable, Content: View>: View {
     }
 
     private func turn(to index: Int, _ proxy: ScrollViewProxy) {
+        guard items.indices.contains(index) else { return }
         first = index
         withAnimation(.easeInOut(duration: 0.3)) { proxy.scrollTo(items[index].id, anchor: .leading) }
     }
