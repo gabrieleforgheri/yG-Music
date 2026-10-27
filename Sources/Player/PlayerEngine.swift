@@ -146,8 +146,8 @@ final class PlayerEngine: ObservableObject {
     var toggleLike: (Song) -> Void = { _ in }
     /// Brani da non suonare in questa sorgente: espliciti spenti per l'account, nascosti qui.
     var skips: (Song, PlaybackContext) -> Bool = { _, _ in false }
-    /// Brani di fila che non si sono letti.
-    private var failures = 0
+    /// I consigli che si stanno aggiungendo: un secondo "+" prima della risposta non li ripete.
+    private var addingSuggestions = Set<String>()
 
     // MARK: Interno
 
@@ -256,8 +256,8 @@ final class PlayerEngine: ObservableObject {
     private var loadedKey: Int?
     /// Il brano dopo, già passato al motore (o in arrivo).
     private var preloadedKey: Int?
-    /// Il file del brano in corso non è arrivato: resta solo lo streaming.
-    private var fileMissing = false
+    /// Il file del brano in corso non è arrivato (perché): resta solo lo streaming.
+    private var fileError: Error?
     private var clock: Timer?
     /// Cresce a ogni salto nel brano: Connect lo dice agli altri dispositivi.
     @Published private(set) var seeks = 0
@@ -427,6 +427,10 @@ final class PlayerEngine: ObservableObject {
     @discardableResult
     func addSuggestion(_ song: Song, in context: PlaybackContext) async -> [Song]? {
         guard let ruscello, let client, let id = context.id else { return nil }
+        // con la rete lenta il "+" toccato più volte metteva il brano più volte in playlist
+        let busy = "\(id)/\(song.id)"
+        guard addingSuggestions.insert(busy).inserted else { return nil }
+        defer { addingSuggestions.remove(busy) }
         let own = context.kind == .playlist && !id.hasPrefix("dp-")
         if own {
             guard (try? await client.addToPlaylist(id, songIds: [song.id])) != nil else {
@@ -788,18 +792,30 @@ final class PlayerEngine: ObservableObject {
 
     /// Il primo brano da `index` in poi che si può suonare.
     private func playable(from index: Int) -> Int? {
-        q.list.indices.dropFirst(index).first { !skips(q.list[$0].song, context) }
+        q.list.indices.dropFirst(index).first { canPlay(q.list[$0].song) }
     }
 
-    private func loadCurrent(autoplay: Bool, startAt seconds: Double = 0) {
+    /// Espliciti spenti e nascosti qui no; senza rete, come Spotify, solo i brani già sul
+    /// telefono: gli altri non si provano nemmeno.
+    private func canPlay(_ song: Song) -> Bool {
+        guard !skips(song, context) else { return false }
+        guard isOffline() else { return true }
+        return localFileResolver?(song.id) != nil
+            || cache.has(song, quality: isOnCellular() ? cellularQuality : quality)
+    }
+
+    /// `retry`: lo stesso brano che riprova dopo un errore di rete, non un nuovo ascolto.
+    private func loadCurrent(autoplay: Bool, startAt seconds: Double = 0, retry: Bool = false) {
         guard var entry = q.current else { return }
-        // espliciti spenti o brano nascosto qui: si passa al primo che si può suonare, come Spotify
-        if autoplay, skips(entry.song, context) {
+        // espliciti spenti, brano nascosto qui o non scaricato senza rete: si passa al primo
+        // che si può suonare, come Spotify
+        if autoplay, !canPlay(entry.song) {
             guard let index = playable(from: q.index + 1) else {
                 stopStarter()
                 audio.pause()
                 isPlaying = false
                 updateNowPlayingPlaybackState()
+                if isOffline() { toast(t("Non sei in linea")) }
                 return
             }
             q.index = index
@@ -809,7 +825,7 @@ final class PlayerEngine: ObservableObject {
         audio.pause()
         loadedKey = entry.key
         preloadedKey = nil
-        fileMissing = false
+        fileError = nil
         audio.setNext(nil)
         scrobbledSongId = nil
         isBuffering = true
@@ -818,10 +834,12 @@ final class PlayerEngine: ObservableObject {
         loadGain(entry.song)
         if autoplay {
             isPlaying = true
-            starts += 1
-            startedAt = Date()
+            if !retry {
+                starts += 1
+                startedAt = Date()
+            }
         }
-        announce(entry.song, autoplay: autoplay)
+        if !retry { announce(entry.song, autoplay: autoplay) }
         // non è ancora sul telefono: intanto parte in streaming, il file arriva dietro. Non da
         // zero solo con Ruscello, che taglia lo stream: altrove si aspetta il file intero
         if autoplay, seconds == 0 || ruscello != nil, let stream = stream(for: entry.song) {
@@ -846,7 +864,6 @@ final class PlayerEngine: ObservableObject {
                     try audio.load(url, at: at.isFinite ? at : elapsed, play: isPlaying)
                     stopStarter()
                 }
-                failures = 0
                 isBuffering = false
                 duration = audio.duration
                 if isPlaying, !handoff { report("playing") }
@@ -856,26 +873,52 @@ final class PlayerEngine: ObservableObject {
                 guard loadedKey == entry.key else { return }
                 // lo streaming suona comunque: si resta lì fino alla fine del brano
                 // (se cade anche lui, `starterFailed`)
-                fileMissing = true
+                fileError = error
                 if starter != nil { return }
-                unreadable()
+                unreadable(error)
             }
         }
     }
 
-    /// Il brano in corso non si è potuto leggere.
-    private func unreadable() {
+    /// Il brano in corso non si è potuto leggere. Come Spotify non si passa ad altro da soli
+    /// (prima con la rete debole o nel passaggio Wi-Fi/dati la coda scorreva un brano al
+    /// secondo): con la rete che va e viene il brano resta in caricamento e riparte da dove
+    /// era quando torna; senza rete, o con un errore vero del server, si ferma lì con l'avviso.
+    private func unreadable(_ error: Error?) {
         isBuffering = false
-        // Un brano illeggibile non deve bloccare la coda (offline si arriva così ai
-        // brani scaricati), ma dopo un giro intero di errori ci si ferma: senza rete e
-        // con "ripeti tutto" girava all'infinito. In linea due errori di fila vogliono
-        // dire che il server non dà brani: saltare ancora brucerebbe tutta la coda.
-        failures += 1
-        let limit = isOffline() ? q.list.count : min(2, q.list.count)
-        if failures < limit { return next() }
-        failures = 0
+        guard let key = loadedKey, let error, Self.isNetworkError(error) else {
+            return halt(t("Non è stato possibile riprodurre il brano"))
+        }
+        isBuffering = isPlaying
+        Task {
+            // ponytail: 5 prove a 2 s per decidere che la rete non c'è; se un passaggio
+            // Wi-Fi/dati dura di più e si ferma per niente, è il numero da alzare
+            for _ in 0..<5 {
+                try? await Task.sleep(for: .seconds(2))
+                // pausa, salto o il file arrivato nel frattempo: ha deciso qualcun altro
+                guard loadedKey == key, isPlaying, starter == nil, !audio.hasFile else { return }
+                if !isOffline() { return loadCurrent(autoplay: true, startAt: elapsed, retry: true) }
+            }
+            guard loadedKey == key, isPlaying, starter == nil, !audio.hasFile else { return }
+            halt(t("Non sei in linea"))
+        }
+    }
+
+    /// Fermo sul brano in corso, con l'avviso del perché; Play lo riprova.
+    private func halt(_ message: String) {
+        isBuffering = false
         isPlaying = false
         updateNowPlayingPlaybackState()
+        toast(message)
+    }
+
+    /// Errori della rete, non del brano: col segnale che torna il brano si legge.
+    nonisolated static func isNetworkError(_ error: Error) -> Bool {
+        let codes: [URLError.Code] = [
+            .notConnectedToInternet, .networkConnectionLost, .timedOut, .cannotConnectToHost,
+            .cannotFindHost, .dnsLookupFailed, .dataNotAllowed, .internationalRoamingOff, .callIsActive
+        ]
+        return (error as? URLError).map { codes.contains($0.code) } ?? false
     }
 
     /// Lo streaming è caduto (rete, o un server che risponde senza dimensione: AVPlayer lo
@@ -883,7 +926,7 @@ final class PlayerEngine: ObservableObject {
     /// il file intero, e se nemmeno quello è arrivato il brano è illeggibile.
     private func starterFailed() {
         stopStarter()
-        if fileMissing { unreadable() } else { isBuffering = isPlaying }
+        if let fileError { unreadable(fileError) } else { isBuffering = isPlaying }
     }
 
     /// Dallo streaming al motore senza che si senta. Prima il motore partiva dal tempo letto

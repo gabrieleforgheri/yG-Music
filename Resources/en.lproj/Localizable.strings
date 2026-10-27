@@ -209,6 +209,7 @@
 "Non è stato possibile eliminare la playlist." = "Could not delete the playlist.";
 "Non è stato possibile rinominare la playlist." = "Could not rename the playlist.";
 "Non è stato possibile salvare" = "Could not save";
+"Non è stato possibile riprodurre il brano" = "Could not play the song";
 "Normale" = "Normal";
 "Normalizza il volume" = "Normalise volume";
 "Nuova playlist" = "New playlist";

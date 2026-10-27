@@ -95,6 +95,7 @@ struct MiniPlayerBar: View {
             GeometryReader { proxy in
                 ZStack(alignment: .leading) {
                     Rectangle().fill(Color.white.opacity(0.22))
+                        .overlay { if player.isBuffering { LoadingPulse(color: .white) } }
                     Rectangle()
                         .fill(Color.white)
                         .frame(width: max(3, proxy.size.width * player.progress))

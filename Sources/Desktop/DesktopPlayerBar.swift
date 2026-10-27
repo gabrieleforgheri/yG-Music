@@ -114,7 +114,7 @@ struct DesktopPlayerBar: View {
             HStack(spacing: 8) {
                 Text(Self.clock(player.isScrubbing ? scrubValue * player.duration : player.elapsed))
                     .frame(width: 40, alignment: .trailing)
-                DesktopSlider(value: song == nil ? 0 : (player.isScrubbing ? scrubValue : player.progress)) { editing, value in
+                DesktopSlider(value: song == nil ? 0 : (player.isScrubbing ? scrubValue : player.progress), loading: player.isBuffering) { editing, value in
                     scrubValue = value
                     player.isScrubbing = editing
                     if !editing { player.seek(toFraction: value) }
@@ -245,6 +245,8 @@ struct DesktopLinkText: View {
 struct DesktopSlider: View {
 
     let value: Double
+    /// Il brano sta caricando: l'impulso dal centro (`LoadingPulse`).
+    var loading = false
     /// (sta trascinando, valore fra 0 e 1)
     let onChange: (Bool, Double) -> Void
 
@@ -259,6 +261,7 @@ struct DesktopSlider: View {
             let active = isEnabled && (isHovered || isDragging)
             ZStack(alignment: .leading) {
                 Capsule().fill(Color.white.opacity(0.3)).frame(height: 4)
+                    .overlay { if loading { LoadingPulse(color: .white) } }
                 Capsule().fill(active ? Theme.Color.accent : Color.white).frame(width: max(0, width * shown), height: 4)
                 Circle()
                     .fill(Color.white)

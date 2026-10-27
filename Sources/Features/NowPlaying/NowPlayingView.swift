@@ -561,6 +561,7 @@ struct NowPlayingView: View {
         VStack(spacing: 6) {
             ScrubBar(
                 value: player.isScrubbing ? scrubValue : player.progress,
+                loading: player.isBuffering,
                 onEditingChanged: { editing, value in
                     player.isScrubbing = editing
                     scrubValue = value
@@ -900,10 +901,36 @@ struct ArtistBanner: View {
     }
 }
 
+/// Il brano sta caricando (rete lenta, passaggio Wi-Fi/dati): sulla barra del tempo una luce
+/// parte dal centro e si allarga verso i due lati, poi svanisce e riparte.
+struct LoadingPulse: View {
+
+    let color: Color
+
+    @State private var spread = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        GeometryReader { proxy in
+            Capsule()
+                .fill(color)
+                .frame(width: reduceMotion ? proxy.size.width : (spread ? proxy.size.width : 0))
+                .opacity(reduceMotion ? (spread ? 0.15 : 0.6) : (spread ? 0 : 0.9))
+                .frame(maxWidth: .infinity)
+        }
+        .allowsHitTesting(false)
+        .onAppear {
+            withAnimation(.easeOut(duration: 1.1).repeatForever(autoreverses: reduceMotion)) { spread = true }
+        }
+    }
+}
+
 /// Barra di avanzamento trascinabile: sottile a riposo, più spessa mentre si trascina.
 struct ScrubBar: View {
 
     let value: Double
+    /// Il brano sta caricando: l'impulso dal centro (`LoadingPulse`).
+    var loading = false
     let onEditingChanged: (Bool, Double) -> Void
 
     @State private var isDragging = false
@@ -919,6 +946,7 @@ struct ScrubBar: View {
                 Capsule()
                     .fill(Theme.Color.playerInk.opacity(0.32))
                     .frame(height: height)
+                    .overlay { if loading { LoadingPulse(color: Theme.Color.playerInk) } }
 
                 Capsule()
                     .fill(Theme.Color.playerInk)
