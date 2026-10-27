@@ -814,6 +814,7 @@ final class PlayerEngine: ObservableObject {
                 stopStarter()
                 audio.pause()
                 isPlaying = false
+                elapsed = 0
                 updateNowPlayingPlaybackState()
                 if isOffline() { toast(t("Non sei in linea")) }
                 return

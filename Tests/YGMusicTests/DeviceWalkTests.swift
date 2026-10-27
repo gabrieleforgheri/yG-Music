@@ -48,6 +48,16 @@ final class DeviceWalkTests: XCTestCase {
         return out
     }
 
+    /// A un punto per pixel: basta per guardarle e pesano un nono.
+    private static func snapshot(_ window: UIWindow?, scale: CGFloat = 1) -> UIImage {
+        guard let window else { return UIImage() }
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = scale
+        return UIGraphicsImageRenderer(bounds: window.bounds, format: format).image { _ in
+            window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+        }
+    }
+
     private func attach(_ name: String, _ make: () -> XCTAttachment) {
         let a = make()
         a.name = name
@@ -70,13 +80,7 @@ final class DeviceWalkTests: XCTestCase {
                 try await Task.sleep(for: .seconds(Double(arg) ?? 1))
             case "shot":
                 guard let window else { continue }
-                // a un punto per pixel: basta per guardarle e pesano un nono
-                let format = UIGraphicsImageRendererFormat()
-                format.scale = 1
-                let image = UIGraphicsImageRenderer(bounds: window.bounds, format: format).image { _ in
-                    window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
-                }
-                attach(arg) { XCTAttachment(image: image) }
+                attach(arg) { XCTAttachment(image: Self.snapshot(window)) }
             case "dump":
                 let text = visible().map { "\($0.accessibilityLabel ?? "-") | \(Self.identifier($0)) | \($0.accessibilityFrame.integral)" }
                 attach(arg + ".txt") { XCTAttachment(string: text.joined(separator: "\n")) }
@@ -157,6 +161,60 @@ final class DeviceWalkTests: XCTestCase {
                 player.pause()
                 PrivateSession.shared.set(false)
                 print("CONNECT play \(song.title) - \(song.artist ?? ""): parte dopo \(String(format: "%.1f", first ?? -1)) s, file intero dopo \(String(format: "%.1f", arrived ?? -1)) s, a 90 s è a \(String(format: "%.1f", player.elapsed)), fermo più lungo \(String(format: "%.2f", worst)) s, salti: \(jumps)")
+            case "netdrop":
+                // la rete che cade, lenta e assente (`netdrop:http://ip-del-mac:8765|ricerca`), col proxy
+                // Scripts/flaky_proxy.py che si rompe a comando: il brano deve restare, mai passare ad altri
+                let bits = arg.split(separator: "|").map(String.init)
+                guard bits.count == 2, let proxy = URL(string: bits[0]), var credentials = CredentialStore.load(),
+                      let player = ConnectService.shared.player else { continue }
+                let real = SubsonicClient(credentials: credentials)
+                let songs = Array(((try? await real.search(bits[1]))?.songs ?? [])
+                    .filter { !AudioCache.shared.has($0, quality: .lossless) && !AudioCache.shared.has($0, quality: .high) }.prefix(4))
+                guard songs.count > 1 else { XCTFail("Brani non trovati"); continue }
+                credentials.baseURL = proxy
+                let savedClient = player.client, savedOffline = player.isOffline
+                PrivateSession.shared.set(true)
+                player.client = SubsonicClient(credentials: credentials)
+                func control(_ path: String) async {
+                    guard let url = URL(string: proxy.absoluteString + "/" + path) else { return }
+                    _ = try? await URLSession.shared.data(from: url)
+                }
+                let start = Date()
+                var log: [String] = []
+                func watch(_ seconds: Double, _ phase: String) async throws {
+                    let end = Date().addingTimeInterval(seconds)
+                    while Date() < end {
+                        let i = songs.firstIndex { $0.id == player.currentSong?.id } ?? -1
+                        log.append(String(format: "%5.1f %@ brano %d playing %d buffering %d t %.1f", -start.timeIntervalSinceNow, phase, i, player.isPlaying ? 1 : 0, player.isBuffering ? 1 : 0, player.elapsed))
+                        try await Task.sleep(for: .seconds(1))
+                    }
+                }
+                // 1. la rete cade mentre il primo brano sta partendo e torna dopo 12 s
+                player.play(songs: songs, context: .none)
+                try await Task.sleep(for: .seconds(0.3))
+                await control("__down?s=12")
+                try await watch(2, "giù")
+                attach("netdrop-giu") { XCTAttachment(image: Self.snapshot(window, scale: 3)) }
+                try await watch(3, "giù")
+                try await watch(17, "torna")
+                attach("netdrop-tornata") { XCTAttachment(image: Self.snapshot(window)) }
+                // 2. rete debole: 20 kB/s per 12 s su un brano nuovo
+                player.next()
+                await control("__slow?s=12&kbps=20")
+                try await watch(16, "lenta")
+                // 3. offline vero: nessuna rete per 20 s, il brano non è sul telefono
+                player.isOffline = { true }
+                await control("__down?s=40")
+                player.next()
+                try await Task.sleep(for: .seconds(0.8))
+                attach("netdrop-offline") { XCTAttachment(image: Self.snapshot(window)) }
+                try await watch(10, "offline")
+                player.isOffline = savedOffline
+                player.pause()
+                player.client = savedClient
+                PrivateSession.shared.set(false)
+                print("CONNECT netdrop brani \(songs.map(\.title))")
+                attach("netdrop.txt") { XCTAttachment(string: log.joined(separator: "\n")) }
             case "private":
                 // quello che suona durante il giro non finisce nella cronologia dell'utente
                 if arg == "on" { PrivateSession.shared.set(true) } else { PrivateSession.shared.set(false) }
