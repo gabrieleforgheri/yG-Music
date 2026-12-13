@@ -1,43 +1,92 @@
-# yG Music per iPhone e Mac
+<p align="center">
+  <img src="docs/icon.png" width="96" alt="yG Music icon">
+</p>
 
-App nativa (SwiftUI) di **yG Music** per iPhone e Mac. yG Music è un progetto a sé: usa
-[Ruscello](https://github.com/gabrieleforgheri/ruscello) come server, ma i due sono prodotti
-separati, e Ruscello funziona anche con qualsiasi altra app Subsonic. La versione web di
-yG Music sta nel repository di Ruscello (`app/`).
+<h1 align="center">yG Music</h1>
 
-Con un server Ruscello l'app ha tutte le funzioni di yG Music e si accede con l'account
-yrb4g.com; con un server Navidrome resta un client Subsonic classico (indirizzo, utente e
-password).
+<p align="center">
+  <b>A native music player for iPhone and Mac.</b><br>
+  SwiftUI, built for <a href="https://github.com/gabrieleforgheri/ruscello">Ruscello</a>, at home on any Subsonic server.
+</p>
 
-Nessun asset proprietario è incluso: icone da SF Symbols, tipografia
-[Plus Jakarta Sans](https://github.com/tokotype/PlusJakartaSans) (licenza SIL
-OFL, in `Resources/Fonts`), icona e logo di yG (`ruscello/brand/`).
+<p align="center">
+  <a href="https://github.com/gabrieleforgheri/yG-Music/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/gabrieleforgheri/yG-Music?color=1f6bff"></a>
+  <a href="https://github.com/gabrieleforgheri/yG-Music/commits/main"><img alt="Commit activity" src="https://img.shields.io/github/commit-activity/m/gabrieleforgheri/yG-Music/yg-music"></a>
+  <a href="https://github.com/gabrieleforgheri/yG-Music/commits/yg-music"><img alt="Last commit" src="https://img.shields.io/github/last-commit/gabrieleforgheri/yG-Music/yg-music"></a>
+  <img alt="iOS 17+" src="https://img.shields.io/badge/iOS-17%2B-000000?logo=apple&logoColor=white">
+  <img alt="Mac Catalyst" src="https://img.shields.io/badge/Mac-Catalyst-555555?logo=apple&logoColor=white">
+  <img alt="SwiftUI" src="https://img.shields.io/badge/SwiftUI-F05138?logo=swift&logoColor=white">
+  <a href="https://gabrieleforgheri.github.io/yG-Music/apps.json"><img alt="AltStore source" src="https://img.shields.io/badge/AltStore-source-1f6bff"></a>
+</p>
 
-## Temi
+<p align="center">
+  <img src=".github/assets/servers.svg" width="880" alt="yG Music talks to Ruscello, where it turns on home, mixes, Smart Shuffle, Connect and listening stats, or to Navidrome and any Subsonic server as a classic client">
+</p>
 
-Colori, carattere, misure e alcune varianti di impaginazione vengono dal tema
-attivo, scelto in Impostazioni → Aspetto. Inclusi: **yG Music** (predefinito,
-fondo `#121212` e verde `#1DB954`, come la webapp), **Ambra** (accento
-ambra), **Chiaro** e **Notte**
-(`Resources/Themes/theme-<id>.json`). "Importa tema…" legge un file JSON
-dall'app File; "Esporta tema attuale" produce il file completo, da usare come
-modello.
+## What it is
 
-Ogni chiave è facoltativa: quelle mancanti prendono il valore predefinito,
-quelle sconosciute sono ignorate, un valore sbagliato fa rifiutare il file con
-un messaggio che nomina la chiave.
+yG Music is a player app written natively in SwiftUI, for the iPhone and, through Mac Catalyst,
+for the Mac with a desktop layout of its own. It is a project of its own: it uses
+[Ruscello](https://github.com/gabrieleforgheri/ruscello) as its server, but the two are separate
+products, and Ruscello works with any other Subsonic app too. The web version of yG Music lives in
+Ruscello's repository (`app/`).
+
+What the app becomes depends on the server it talks to:
+
+- **With Ruscello** it is the whole of yG Music: you sign in with your account, and the extended
+  API turns on a personal home, mixes, Smart Shuffle, Connect and your listening stats.
+- **With Navidrome or any Subsonic server** it is a classic client: address, user and password,
+  your library, playlists, radio and offline downloads.
+
+## Highlights
+
+**Playing**
+- A queue you reorder by hand, shuffle that keeps your manual order, repeat, background playback,
+  lock-screen controls and AirPlay.
+- Synced lyrics, credits and, on Ruscello, the looping video canvases of a track.
+- **Resume**: close the app and it comes back with the same track, paused at the same second.
+- **Offline**: download albums, playlists and liked songs with their artwork and data; without
+  a network the app starts anyway and shows what is on the phone.
+
+**With Ruscello**
+- A personal **Home** composed by the server, mixes, charts, new releases and
+  genre playlists.
+- **Smart Shuffle** and **Autoplay**, which keep the music going with tracks that fit.
+- **Connect**: start on the iPhone, carry on on the Mac.
+- Your listening history and **stats**, hidden tracks, settings that follow you on every device.
+
+**With any Subsonic server**
+- **Made for you**: mixes built on the device from the genres and artists in your library,
+  regenerated on demand and saved as real playlists.
+- **Radio** from a track or an artist, with Navidrome's `sonicSimilarity`.
+- Playlist covers from your own photos (on Navidrome).
+
+**Everywhere**
+- Search as you type, with a top result, filters and recent searches; library in a list or a grid.
+- Album, artist, playlist and genre pages tinted with the artwork's colour.
+- Themes, gestures tested with real fingers, Italian and English.
+
+## Themes
+
+Colours, typeface, sizes and some layout variants come from the active theme, chosen in
+Settings › Appearance. Four are bundled (**yG Music**, **Ambra**, **Chiaro**, **Notte**, in
+`Resources/Themes/`). *Import theme…* reads a JSON file from the Files app; *Export current
+theme* writes the complete file, to use as a template.
+
+Every key is optional: missing keys take the default, unknown keys are ignored, and a wrong value
+rejects the file with a message that names the key.
 
 ```json
 {
-  "name": "Il mio tema",
+  "name": "My theme",
   "scheme": "dark",
   "font": "jakarta",
   "colors": { "accent": "#F5A524", "base": "#0F1115" },
   "metrics": { "artworkRadius": 6, "cardRadius": 10 },
   "layout": {
-    "tabBar": "classic",
+    "tabBar": "floating",
     "tabLabels": true,
-    "playerBackground": "gradient",
+    "playerBackground": "blur",
     "home": "shelves",
     "rowArtwork": true,
     "artistShape": "circle"
@@ -45,200 +94,53 @@ un messaggio che nomina la chiave.
 }
 ```
 
-| Chiave | Valori |
+| Key | Values |
 | --- | --- |
 | `scheme` | `dark`, `light` |
-| `font` | `jakarta` (incluso), `system`, `rounded`, `serif`, `mono` |
-| `colors.*` | `#RRGGBB` o `#RRGGBBAA`; i nomi sono quelli di `Theme.Color` (`base`, `surface`, `accent`, `textPrimary`, …) |
-| `metrics.*` | punti; i raggi fra 0 e 40, le altre misure fra metà e una volta e mezza il predefinito |
-| `layout.tabBar` | `classic` (barra a tutta larghezza), `floating` (capsula sospesa) |
+| `font` | `jakarta` (bundled), `system`, `rounded`, `serif`, `mono` |
+| `colors.*` | `#RRGGBB` or `#RRGGBBAA`; the names of `Theme.Color` (`base`, `surface`, `accent`, `textPrimary`, …) |
+| `metrics.*` | points; radii between 0 and 40, other sizes between half and one and a half times the default |
+| `layout.tabBar` | `classic` (full-width bar), `floating` (a floating capsule) |
 | `layout.tabLabels` | `true`, `false` |
-| `layout.playerBackground` | `gradient` (tinta della copertina), `blur` (copertina sfocata), `solid` (fondo della pagina) |
-| `layout.home` | `shelves` (file che scorrono), `grid` (due colonne) |
-| `layout.rowArtwork` | `true`, `false` (righe dei brani senza copertina) |
+| `layout.playerBackground` | `gradient` (artwork tint), `blur` (blurred artwork), `solid` (page background) |
+| `layout.home` | `shelves` (scrolling rows), `grid` (two columns) |
+| `layout.rowArtwork` | `true`, `false` |
 | `layout.artistShape` | `circle`, `rounded` |
 
-Il codice è in `Sources/DesignSystem/ThemeSpec.swift`; `Theme.Color` e
-`Theme.Metric` leggono dal tema attivo, quindi le viste non sanno da dove
-arrivano i valori.
+## Install
 
-## Lingue
+yG Music is not on the App Store. It is installed as an unsigned IPA, signed on install with your
+own Apple ID.
 
-Italiano e inglese. L'app segue la lingua del dispositivo e si può cambiare da
-Impostazioni di iOS → yG Music → Lingua. Con una lingua diversa dalle due si usa
-l'inglese.
+- **AltStore**: add the source `https://gabrieleforgheri.github.io/yG-Music/apps.json` and
+  install from there; new versions show up as updates.
+- **Sideloadly** or AltStore by hand: download `yGMusic.ipa` from the
+  [latest release](https://github.com/gabrieleforgheri/yG-Music/releases/latest).
 
-I testi in italiano nel codice fanno da chiave; le traduzioni stanno in
-`Resources/en.lproj/Localizable.strings`. Dove il testo passa da `Text("…")`
-SwiftUI traduce da sé, altrove si usa `t("…")` (vedi `Sources/DesignSystem/Localization.swift`).
+With a free Apple ID the app expires after 7 days: AltStore renews it while AltServer runs on a
+computer on the same network.
 
-## Requisiti
+Requirements: iOS 17 or later, and a Ruscello, Navidrome or other Subsonic server (the app speaks
+Subsonic 1.16.1). The app follows the device's language, Italian or English.
 
-- iPhone con iOS 17 o successivo
-- un server Ruscello o Navidrome raggiungibile (l'app parla il protocollo Subsonic 1.16.1)
-- per compilare: macOS con Xcode 26 e `xcodegen` (`brew install xcodegen`)
-
-## Compilare ed esportare l'IPA
+## Build it
 
 ```sh
-./Scripts/build_ipa.sh          # build/yGMusic.ipa (Release, non firmato)
-./Scripts/build_ipa.sh Debug    # variante con simboli di debug
+brew install xcodegen
+./Scripts/build_ipa.sh        # build/yGMusic.ipa, Release, unsigned
+./Scripts/run_mac.sh          # the Mac version
 ```
 
-Lo script rigenera il progetto Xcode, compila per `iphoneos` senza firma e
-impacchetta `Payload/yG Music.app` in un archivio `.ipa`.
+Xcode 26 or later. Tests, debug hooks and the rules learned on the way are in
+[DEVELOPMENT.md](DEVELOPMENT.md).
 
-## Installare sull'iPhone
+No proprietary assets are included: icons from SF Symbols, the
+[Plus Jakarta Sans](https://github.com/tokotype/PlusJakartaSans) typeface (SIL OFL, in
+`Resources/Fonts`).
 
-L'IPA non è firmato: la firma avviene al momento dell'installazione, con il tuo
-Apple ID.
+## Credits
 
-- **Sideloadly** — collega l'iPhone, trascina `build/yGMusic.ipa` nella finestra,
-  inserisci il tuo Apple ID, premi Start.
-- **AltStore** — `My Apps` → `+` → scegli `build/yGMusic.ipa`.
-
-Con un Apple ID gratuito l'app scade dopo 7 giorni: AltStore la rinnova da solo
-finché il computer con AltServer è acceso sulla stessa rete, altrimenti si
-reinstalla a mano.
-
-## Prove
-
-Per provare l'app sull'iPhone collegato: `./Scripts/install_device.sh` (Debug,
-firmata con l'Apple ID gratuito, poi aperta).
-
-Le prove si eseguono sull'iPhone collegato al Mac, mai sul simulatore:
-`./Scripts/test_device.sh` (tutte le prove unitarie) o
-`./Scripts/test_device.sh YGMusicTests/QueueOrderingTests`. Firma con l'Apple ID
-gratuito solo per la prova (`YGMUSIC_TEAM`, `YGMUSIC_DEVICE` per cambiarli).
-
-Due prove d'interfaccia coprono i comandi in fondo al lettore, nate da un
-difetto per cui il selettore dell'uscita audio apriva la pagina dell'artista:
-
-```sh
-TEST_RUNNER_YGMUSIC_SERVER=... TEST_RUNNER_YGMUSIC_USER=... \
-TEST_RUNNER_YGMUSIC_PASSWORD=... TEST_RUNNER_YGMUSIC_PLAY=<idAlbum>:full \
-xcodebuild test -project YGMusic.xcodeproj -scheme YGMusic \
-  -sdk iphonesimulator -destination 'id=<simulatore>' -only-testing:YGMusicUITests
-```
-
-Il prefisso `TEST_RUNNER_` serve perché Xcode propaga solo quelle variabili al
-processo di prova dentro il simulatore. `TEST_RUNNER_YGMUSIC_ALBUM` indica un
-album del server con almeno un brano.
-
-Le prove coprono: tocco su un brano in lista, comandi in fondo al lettore,
-play/pausa nella barra compatta, sorgente toccabile, ordine della coda manuale
-rispetto alla sorgente mescolata, sincronizzazione dei testi.
-
-### Numero di build
-
-`MARKETING_VERSION` è la versione mostrata (1.2); `CURRENT_PROJECT_VERSION` è
-la build, da alzare a ogni IPA consegnato: AltStore rifiuta un pacchetto con
-versione e build già installate. Le correzioni dentro una stessa versione
-alzano solo la build.
-
-## Struttura
-
-```
-Sources/
-  App/           avvio, sessione, struttura a schede, navigazione
-  DesignSystem/  temi, colori, metriche, tipografia
-  Networking/    client Subsonic, credenziali nel portachiavi, qualità audio
-  Models/        libreria, mix generati in locale, download offline
-  Player/        motore audio, coda, mini player
-  Components/    copertine, righe, card, menu contestuali
-  Features/      una cartella per sezione dell'app
-Resources/       Info.plist, privacy manifest, catalogo asset, font, temi inclusi
-Scripts/         build_ipa.sh
-```
-
-## Cosa fa
-
-- **Home** — accessi rapidi, mix generati dalla tua libreria, ascoltati di
-  recente, artisti preferiti, aggiunti di recente, scaffali per genere
-- **Cerca** — ricerca a digitazione con risultato principale e filtri per tipo,
-  generi da sfogliare, ricerche recenti
-- **La tua libreria** — filtri, ordinamento, lista o griglia, creazione playlist
-- **Playlist** — copertina caricabile dalle proprie foto, riordino dei brani, aggiunta per ricerca, ordinamento, nome e
-  descrizione, ricerca interna tirando giù la pagina
-- **Album, Artista, Playlist, Genere** — intestazioni con tinta presa dalla
-  copertina, liste tracce, discografia, biografia, artisti simili
-- **Riproduzione** — coda riordinabile, shuffle, ripetizione, testi
-  sincronizzati, controlli da schermata di blocco, riproduzione in background,
-  AirPlay
-- **Ripresa** — chiudendo l'app la sessione viene registrata: al riavvio il
-  mini player riappare con lo stesso brano, in pausa, nel punto in cui era
-- **Offline** — scaricamento di album, playlist e preferiti, con copertine e
-  dati salvati accanto ai file: senza server l'app parte lo stesso e mostra solo
-  quello che è già sul telefono
-
-## Copertina delle playlist
-
-Il protocollo Subsonic non prevede il caricamento di un'immagine per una
-playlist. Navidrome lo espone sulla propria API, con un'autenticazione diversa:
-`POST /api/playlist/<id>/image`, immagine nel campo `image` di un modulo,
-sessione aperta da `POST /auth/login`. È l'unica cosa per cui l'app esce dal
-protocollo Subsonic (vedi `Sources/Networking/NavidromeClient.swift`).
-
-## Sezioni adattate
-
-Podcast, DJ, Blend e radio algoritmica non hanno un corrispettivo in una
-libreria personale. Al loro posto, nelle stesse posizioni dell'originale:
-
-- **Fatti per te** — mix costruiti sui generi più presenti in libreria e sugli
-  artisti seguiti, rigenerabili e salvabili come playlist vere
-- **Radio** — coda costruita con `sonicSimilarity` di Navidrome, dal menu di un
-  brano o di un artista
-
-## Sviluppo
-
-`Scripts/build_ipa.sh` genera il progetto Xcode, che non è versionato.
-Per lavorarci da Xcode: `xcodegen generate && open YGMusic.xcodeproj`.
-
-In build di Debug l'app può accedere da sola leggendo le credenziali
-dall'ambiente di lancio, e aprire direttamente una pagina:
-
-| Variabile | Effetto |
-| --- | --- |
-| `YGMUSIC_SERVER`, `YGMUSIC_USER`, `YGMUSIC_PASSWORD` | accesso automatico |
-| `YGMUSIC_TAB` | `home`, `search`, `library` |
-| `YGMUSIC_ROUTE` | `album:<id>`, `artist:<id>`, `playlist:<id>`, `genre:<nome>`, `liked`, `settings` |
-| `YGMUSIC_PLAY` | `<idAlbum>` oppure `<idAlbum>:full` |
-| `YGMUSIC_QUEUE` | `1` per aprire subito la coda |
-| `YGMUSIC_UI` | `menu`, `create`, `search` |
-| `YGMUSIC_DOWNLOAD` | `<idAlbum>` da scaricare all'avvio, per provare la modalità non in linea |
-| `YGMUSIC_THEME` | `<id>` di un tema incluso, o percorso di un file `.json` del Mac, senza cambiare quello scelto |
-
-Questi agganci sono racchiusi in `#if DEBUG` e non finiscono nella build
-Release: verificabile con `strings` sul binario impacchettato.
-
-Le credenziali di sviluppo vanno in `DevConfig.local.json`, ignorato da git.
-
-## Gesti con tocchi veri
-
-Il mouse del simulatore e XCUITest producono tracciati dritti e mai annullati:
-parecchi difetti dei gesti (righe che restavano spostate, liste che non
-scorrevano sopra i brani, ritorno dal bordo che falliva) si vedevano solo sul
-telefono. `Scripts/finger.py` invia tocchi con un tracciato qualsiasi tramite
-[baguette](https://github.com/tddworks/baguette) (`brew install baguette`), e
-`Scripts/gesture_check.sh` ripete i casi critici salvando le schermate in
-`build/gestures/`. `Scripts/uitest.sh` esegue le prove XCUITest con credenziali
-e identificativi presi da `DevConfig.local.json` e dal server.
-
-Regola imparata: dentro uno `ScrollView`, un `DragGesture` su una riga deve
-avere `minimumDistance` maggiore di quella dello scorrimento (~10 punti), o
-parte per primo e blocca lo scorrimento sotto un dito vero; e lo stato del
-trascinamento va in un `@GestureState`, che si azzera anche quando il tocco è
-annullato. Vedi `Sources/Components/RowSwipe.swift` e `AxisDrag.swift`.
-
-Seconda regola imparata: `.transaction { $0.disablesAnimations = true }` senza
-`value:` spegne le animazioni di **tutto** il sottoalbero, non solo della
-presentazione a cui era destinato. Messo alla radice delle pagine (tramite
-`slideUpSheet`) toglieva la transizione a ogni spinta programmatica dello
-stack di navigazione. Usare sempre `.transaction(value:)`.
-
-## Crediti
-
-yG Music nasce da **Navify**, il client Navidrome per iPhone di
-**Federico Buffagni** ([@fredric27](https://github.com/fredric27)). La base dell'app è sua e
-i suoi commit restano nella storia di questo repository con il suo nome. Da lì yG Music è
-diventato un progetto separato, con il suo accordo ("Powered by Navify").
+yG Music started from **Navify**, the Navidrome client for iPhone by
+**Federico Buffagni** ([@fredric27](https://github.com/fredric27)). The base of the app is his,
+and his commits stay in this repository's history under his name. From there yG Music grew into
+a separate project, with his agreement ("Powered by Navify").
