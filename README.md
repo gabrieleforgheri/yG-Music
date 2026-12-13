@@ -1,11 +1,13 @@
-# yG Music per iPhone
+# yG Music per iPhone e Mac
 
-Versione nativa di [yG Music](https://music.yrb4g.com/app/), il player di
-[Ruscello](https://music.yrb4g.com), costruita sul fork di
-[Navify](https://github.com/fredric27/navify) di Federico Buffagni
-("Powered by Navify"). Con un server Ruscello l'app ha tutte le funzioni di
-yG Music e si accede con l'account yrb4g.com; con un server Navidrome resta il
-client Navify di sempre (indirizzo, utente e password).
+App nativa (SwiftUI) di **yG Music** per iPhone e Mac. yG Music è un progetto a sé: usa
+[Ruscello](https://github.com/gabrieleforgheri/ruscello) come server, ma i due sono prodotti
+separati, e Ruscello funziona anche con qualsiasi altra app Subsonic. La versione web di
+yG Music sta nel repository di Ruscello (`app/`).
+
+Con un server Ruscello l'app ha tutte le funzioni di yG Music e si accede con l'account
+yrb4g.com; con un server Navidrome resta un client Subsonic classico (indirizzo, utente e
+password).
 
 Nessun asset proprietario è incluso: icone da SF Symbols, tipografia
 [Plus Jakarta Sans](https://github.com/tokotype/PlusJakartaSans) (licenza SIL
@@ -73,7 +75,7 @@ SwiftUI traduce da sé, altrove si usa `t("…")` (vedi `Sources/DesignSystem/Lo
 ## Requisiti
 
 - iPhone con iOS 17 o successivo
-- un server Navidrome raggiungibile (l'app parla il protocollo Subsonic 1.16.1)
+- un server Ruscello o Navidrome raggiungibile (l'app parla il protocollo Subsonic 1.16.1)
 - per compilare: macOS con Xcode 26 e `xcodegen` (`brew install xcodegen`)
 
 ## Compilare ed esportare l'IPA
@@ -233,3 +235,10 @@ Seconda regola imparata: `.transaction { $0.disablesAnimations = true }` senza
 presentazione a cui era destinato. Messo alla radice delle pagine (tramite
 `slideUpSheet`) toglieva la transizione a ogni spinta programmatica dello
 stack di navigazione. Usare sempre `.transaction(value:)`.
+
+## Crediti
+
+yG Music nasce da **Navify**, il client Navidrome per iPhone di
+**Federico Buffagni** ([@fredric27](https://github.com/fredric27)). La base dell'app è sua e
+i suoi commit restano nella storia di questo repository con il suo nome. Da lì yG Music è
+diventato un progetto separato, con il suo accordo ("Powered by Navify").

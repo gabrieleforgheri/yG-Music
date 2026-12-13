@@ -19,3 +19,10 @@ DevConfig.local.json
 Scripts/.env
 build/
 .simudid
+
+# Working notes for the owner and for Claude Code: kept on the owner's Mac, out of the public repo
+.claude/
+CLAUDE.md
+HANDOFF*.md
+graphify-out/
+*.profraw
